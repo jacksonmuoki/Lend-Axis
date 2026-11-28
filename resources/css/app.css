@@ -1,0 +1,302 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    /* Surfaces */
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --head: #ffffff;
+    --btn: #f1f3f5;
+
+    /* Text and lines */
+    --text: #1a2332;
+    --muted: #5f6b7a;
+    --line: #dfe3e8;
+    --track: #e5e8ec;
+
+    /* Brand (kept the same variable names so existing markup still works) */
+    --navy: #1e3a5f;
+    --blue: #2b5c9e;
+    --teal: #3d6b80;
+
+    /* Status */
+    --good: #2f7a52;
+    --warn: #9a6a1a;
+    --bad: #a63a3a;
+
+    /* Tables */
+    --table-head: #f7f8fa;
+    --row-hover: #f5f7fa;
+    --row-stripe: #fafbfc;
+
+    --radius: 8px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+
+    color-scheme: light;
+}
+
+:root.dark {
+    --bg: #0f1419;
+    --card: #171d25;
+    --head: #171d25;
+    --btn: #1f2731;
+
+    --text: #e6eaef;
+    --muted: #9099a6;
+    --line: #2a323d;
+    --track: #2a323d;
+
+    --navy: #9db8d9;
+    --blue: #6e9bd1;
+    --teal: #7fa3b5;
+
+    --good: #5aa87e;
+    --warn: #d1a04d;
+    --bad: #d17474;
+
+    --table-head: #1b222b;
+    --row-hover: #1c242e;
+    --row-stripe: #141a21;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .3);
+
+    color-scheme: dark;
+}
+
+@layer base {
+    html {
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.5;
+        @apply antialiased;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+        font: inherit;
+    }
+
+    button {
+        @apply transition-colors duration-150;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+
+        * {
+            transition: none !important;
+            animation: none !important;
+        }
+    }
+}
+
+@layer components {
+    /* ---------- Cards ---------- */
+    .app-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+    }
+
+    /* ---------- Form controls ---------- */
+    .app-input {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        outline: none;
+    }
+
+    .app-input::placeholder {
+        color: var(--muted);
+        opacity: .8;
+    }
+
+    .app-input:focus {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
+    }
+
+    .app-muted {
+        color: var(--muted);
+    }
+
+    /* ---------- Buttons ---------- */
+    .app-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.875rem;
+        font-weight: 500;
+        color: var(--text);
+        background: var(--btn);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+    .app-btn:hover {
+        background: var(--track);
+    }
+
+    .app-btn-primary {
+        color: #ffffff;
+        background: var(--blue);
+        border-color: var(--blue);
+    }
+
+    .app-btn-primary:hover {
+        background: var(--navy);
+        border-color: var(--navy);
+    }
+
+    :root.dark .app-btn-primary {
+        color: #0f1419;
+    }
+
+    :root.dark .app-btn-primary:hover {
+        background: var(--navy);
+        border-color: var(--navy);
+    }
+
+    /* ---------- Status badges ---------- */
+    .app-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.125rem 0.5rem;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.5;
+        color: var(--muted);
+        background: var(--btn);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        white-space: nowrap;
+    }
+
+    .app-badge-good {
+        color: var(--good);
+        background: color-mix(in srgb, var(--good) 10%, transparent);
+        border-color: color-mix(in srgb, var(--good) 28%, transparent);
+    }
+
+    .app-badge-warn {
+        color: var(--warn);
+        background: color-mix(in srgb, var(--warn) 10%, transparent);
+        border-color: color-mix(in srgb, var(--warn) 28%, transparent);
+    }
+
+    .app-badge-bad {
+        color: var(--bad);
+        background: color-mix(in srgb, var(--bad) 10%, transparent);
+        border-color: color-mix(in srgb, var(--bad) 28%, transparent);
+    }
+
+    /* ---------- Tables ----------
+       Usage:
+       <div class="table-wrap">
+         <table class="app-table">
+           <thead><tr><th>Name</th><th class="num">Amount</th></tr></thead>
+           <tbody><tr><td>...</td><td class="num">...</td></tr></tbody>
+         </table>
+       </div>
+       Add .app-table-striped for alternating rows, .app-table-compact for denser rows.
+    */
+    .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+    }
+
+    .app-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 14px;
+        color: var(--text);
+    }
+
+    .app-table th,
+    .app-table td {
+        padding: 0.75rem 1rem;
+        text-align: left;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .app-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--table-head);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .app-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .app-table tbody tr:hover td {
+        background: var(--row-hover);
+    }
+
+    .app-table-striped tbody tr:nth-child(even) td {
+        background: var(--row-stripe);
+    }
+
+    .app-table-striped tbody tr:nth-child(even):hover td {
+        background: var(--row-hover);
+    }
+
+    .app-table-compact th,
+    .app-table-compact td {
+        padding: 0.5rem 0.75rem;
+    }
+
+    /* Numeric columns: right-aligned with fixed-width digits */
+    .app-table .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    /* Row-level status accents (subtle left marker) */
+    .app-table tr.row-good td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+    .app-table tr.row-warn td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+    .app-table tr.row-bad  td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+
+    /* Empty state */
+    .app-table-empty {
+        padding: 2rem 1rem;
+        text-align: center;
+        color: var(--muted);
+    }
+}
