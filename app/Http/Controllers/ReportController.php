@@ -2,37 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ReportSchema as S;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-/**
- * CORE SCHEMA ASSUMED:
- *   loans             id, loan_number, customer_id, branch_id, principal_amount,
- *                     outstanding_balance, arrears_amount, days_past_due,
- *                     status (active|closed|written_off), disbursed_at
- *   customers         id, name, branch_id, status, created_at
- *   branches          id, name
- *   repayments        id, loan_id, amount, paid_at
- *   loan_applications id, customer_id, amount, status, created_at
- *
- * OPTIONAL (a report that needs one of these shows a notice if it is missing):
- *   loans.loan_product_id + loan_products(id, name)
- *   loans.loan_officer_id (or officer_id / relationship_officer_id) + users(id, name)
- *   loans.maturity_date, customers.gender, customers.phone, repayments.payment_method
- *   loan_installments(loan_id, due_date, amount_due, amount_paid)
- *   savings(customer_id, balance)
- */
 class ReportController extends Controller
 {
-    private const ROW_LIMIT = 500;
-    private const EXPORT_LIMIT = 50000;
+    private const PER_PAGE = 100;
 
-    /**
-     * Loan classification and provisioning. Edit these to match your own
-     * policy or regulator: [name, min days, max days (null = no limit), rate]
-     */
+    /** [name, min days, max days (null = no limit), provision rate]. Edit to match your policy or regulator. */
     private const PROVISION_CLASSES = [
         ['Performing', 0, 0, 0.01],
         ['Watch', 1, 30, 0.05],
@@ -41,17 +21,9 @@ class ReportController extends Controller
         ['Loss', 181, null, 1.00],
     ];
 
-    private const SIZE_BANDS = "CASE
-        WHEN l.principal_amount IS NULL THEN 'Unknown'
-        WHEN l.principal_amount < 10000 THEN 'Below 10,000'
-        WHEN l.principal_amount < 50000 THEN '10,000 – 49,999'
-        WHEN l.principal_amount < 100000 THEN '50,000 – 99,999'
-        WHEN l.principal_amount < 500000 THEN '100,000 – 499,999'
-        ELSE '500,000 and above' END";
-
     /*
     |--------------------------------------------------------------------------
-    | Catalog. 'dated' = uses from/to. 'range' => 'year' = defaults to 12 months.
+    | Catalog
     |--------------------------------------------------------------------------
     */
 
@@ -59,43 +31,50 @@ class ReportController extends Controller
     {
         return [
             // Portfolio
-            'portfolio' => ['title' => 'Portfolio by branch', 'description' => 'Loans, outstanding balance and PAR per branch', 'group' => 'Portfolio', 'dated' => false],
-            'portfolio_product' => ['title' => 'Portfolio by loan product', 'description' => 'Outstanding balance and quality per product', 'group' => 'Portfolio', 'dated' => false],
-            'portfolio_officer' => ['title' => 'Portfolio by loan officer', 'description' => 'Officer portfolio size and PAR', 'group' => 'Portfolio', 'dated' => false],
-            'portfolio_size' => ['title' => 'Portfolio by loan size', 'description' => 'Distribution of loans across size bands', 'group' => 'Portfolio', 'dated' => false],
-            'portfolio_gender' => ['title' => 'Portfolio by gender', 'description' => 'Borrowers and balances by gender', 'group' => 'Portfolio', 'dated' => false],
+            'loan_register' => ['title' => 'Loan register', 'description' => 'Every loan on its own row, with balances, arrears and status', 'group' => 'Portfolio', 'dated' => false, 'status_default' => 'active'],
+            'portfolio_branch' => ['title' => 'Portfolio by branch', 'description' => 'Loans, balance and PAR per branch', 'group' => 'Portfolio', 'dated' => false],
+            'portfolio_product' => ['title' => 'Portfolio by loan product', 'description' => 'Loans, balance and PAR per product', 'group' => 'Portfolio', 'dated' => false],
+            'portfolio_officer' => ['title' => 'Portfolio by loan officer', 'description' => 'Loans, balance and PAR per officer', 'group' => 'Portfolio', 'dated' => false],
             'par' => ['title' => 'Portfolio at risk (PAR) ageing', 'description' => 'Outstanding balance by days past due', 'group' => 'Portfolio', 'dated' => false],
-            'provisioning' => ['title' => 'Loan classification and provisioning', 'description' => 'Loans by risk class with required provisions', 'group' => 'Portfolio', 'dated' => false],
+            'provisioning' => ['title' => 'Classification and provisioning', 'description' => 'Loans by risk class with required provision', 'group' => 'Portfolio', 'dated' => false],
 
-            // Risk
-            'arrears' => ['title' => 'Arrears', 'description' => 'All loans with overdue installments', 'group' => 'Risk', 'dated' => false],
-            'npl' => ['title' => 'Non-performing loans (NPL)', 'description' => 'Loans more than 90 days past due', 'group' => 'Risk', 'dated' => false],
-            'top_borrowers' => ['title' => 'Top 20 borrowers', 'description' => 'Largest exposures and portfolio concentration', 'group' => 'Risk', 'dated' => false],
-            'writeoffs' => ['title' => 'Written-off loans', 'description' => 'Loans written off, with amounts', 'group' => 'Risk', 'dated' => false],
-            'maturing' => ['title' => 'Loans maturing in 30 days', 'description' => 'Active loans reaching maturity soon', 'group' => 'Risk', 'dated' => false],
+            // Arrears and risk
+            'arrears' => ['title' => 'Arrears register', 'description' => 'Every loan in arrears, one per row', 'group' => 'Arrears and risk', 'dated' => false, 'status_default' => 'all'],
+            'npl' => ['title' => 'Non-performing loans (NPL)', 'description' => 'Every loan more than 90 days past due', 'group' => 'Arrears and risk', 'dated' => false],
+            'writeoffs' => ['title' => 'Written-off loans', 'description' => 'Every loan written off', 'group' => 'Arrears and risk', 'dated' => false],
+            'maturing' => ['title' => 'Loans maturing in 30 days', 'description' => 'Active loans reaching maturity soon', 'group' => 'Arrears and risk', 'dated' => false],
+            'top_borrowers' => ['title' => 'Top 20 borrowers', 'description' => 'Largest exposures and concentration', 'group' => 'Arrears and risk', 'dated' => false],
 
-            // Collections
-            'collections' => ['title' => 'Daily collections', 'description' => 'Repayments received per day', 'group' => 'Collections', 'dated' => true],
-            'collections_branch' => ['title' => 'Collections by branch', 'description' => 'Repayments received per branch', 'group' => 'Collections', 'dated' => true],
-            'collections_method' => ['title' => 'Collections by payment method', 'description' => 'Repayments by channel (cash, M-Pesa, bank...)', 'group' => 'Collections', 'dated' => true],
-            'collection_rate' => ['title' => 'Collection rate by branch', 'description' => 'Installments due vs collected', 'group' => 'Collections', 'dated' => true],
-            'upcoming_dues' => ['title' => 'Upcoming dues (7 days)', 'description' => 'Unpaid installments falling due this week', 'group' => 'Collections', 'dated' => false],
-            'monthly_trend' => ['title' => 'Disbursed vs collected by month', 'description' => 'Monthly loan activity', 'group' => 'Collections', 'dated' => true, 'range' => 'year'],
+            // Dues and collections
+            'dues' => ['title' => 'Installment dues', 'description' => 'Every installment due in the period, with amount paid and balance', 'group' => 'Dues and collections', 'dated' => true, 'range' => 'month_full', 'status_default' => 'all'],
+            'repayments' => ['title' => 'Repayments register', 'description' => 'Every payment received, one per row', 'group' => 'Dues and collections', 'dated' => true],
+            'collections_daily' => ['title' => 'Daily collections', 'description' => 'Total collected per day', 'group' => 'Dues and collections', 'dated' => true],
 
-            // Activity
-            'disbursements' => ['title' => 'Disbursements', 'description' => 'Every loan disbursed in the period', 'group' => 'Activity', 'dated' => true],
-            'disbursement_product' => ['title' => 'Disbursements by product', 'description' => 'Amount disbursed per loan product', 'group' => 'Activity', 'dated' => true],
-            'applications' => ['title' => 'Loan applications', 'description' => 'Applications by status', 'group' => 'Activity', 'dated' => true],
+            // Income
+            'income' => ['title' => 'Income register', 'description' => 'Interest, fees and penalties on every payment', 'group' => 'Income', 'dated' => true],
+            'income_summary' => ['title' => 'Income by month', 'description' => 'Interest, fee and penalty income per month', 'group' => 'Income', 'dated' => true, 'range' => 'year'],
+
+            // Disbursements
+            'disbursements' => ['title' => 'Disbursements register', 'description' => 'Every loan disbursed in the period', 'group' => 'Disbursements', 'dated' => true],
 
             // Clients
-            'customers' => ['title' => 'Customers by branch', 'description' => 'Active and inactive customers per branch', 'group' => 'Clients', 'dated' => false],
+            'customer_register' => ['title' => 'Customer register', 'description' => 'Every customer with active loans and balance', 'group' => 'Clients', 'dated' => false],
             'new_customers' => ['title' => 'New customers', 'description' => 'Customers registered in the period', 'group' => 'Clients', 'dated' => true],
-            'outreach' => ['title' => 'Client outreach by gender', 'description' => 'Clients and active borrowers by gender', 'group' => 'Clients', 'dated' => false],
             'dormant' => ['title' => 'Dormant clients', 'description' => 'Customers with no active loan', 'group' => 'Clients', 'dated' => false],
+            'applications' => ['title' => 'Loan applications register', 'description' => 'Every application in the period', 'group' => 'Clients', 'dated' => true],
 
             // Savings
-            'savings' => ['title' => 'Savings by branch', 'description' => 'Savings accounts and balances per branch', 'group' => 'Savings', 'dated' => false],
+            'savings_register' => ['title' => 'Savings accounts register', 'description' => 'Every savings account with balance', 'group' => 'Savings', 'dated' => false],
         ];
+    }
+
+    private function defaultRange(string $range): array
+    {
+        return match ($range) {
+            'year' => [now()->subMonths(11)->startOfMonth()->toDateString(), now()->toDateString()],
+            'month_full' => [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()],
+            default => [now()->startOfMonth()->toDateString(), now()->toDateString()],
+        };
     }
 
     /*
@@ -117,69 +96,133 @@ class ReportController extends Controller
         return view('reports.index', ['groups' => $groups, 'saved' => $saved]);
     }
 
+    public function diagnostics()
+    {
+        $tables = [];
+
+        foreach (array_keys(config('reports.tables')) as $logical) {
+            $table = S::table($logical);
+            $fields = [];
+
+            foreach (array_keys(config("reports.columns.$logical", [])) as $field) {
+                $fields[] = [
+                    'field' => $field,
+                    'column' => S::col($logical, $field),
+                    'looked' => implode(', ', (array) config("reports.columns.$logical.$field")),
+                ];
+            }
+
+            $tables[] = [
+                'logical' => $logical,
+                'table' => $table,
+                'rows' => $table ? DB::table($table)->count() : null,
+                'candidates' => implode(', ', (array) config("reports.tables.$logical")),
+                'fields' => $fields,
+            ];
+        }
+
+        return view('reports.diagnostics', [
+            'tables' => $tables,
+            'allStatuses' => S::allStatuses(),
+            'active' => S::statuses('active'),
+            'closed' => S::statuses('closed'),
+            'writtenOff' => S::statuses('written_off'),
+            'arrearsSource' => config('reports.arrears_source', 'auto'),
+        ]);
+    }
+
     public function show(Request $request, string $report)
     {
         $catalog = $this->catalog();
 
         abort_unless(isset($catalog[$report]), 404);
 
+        $meta = $catalog[$report];
+
         $request->validate([
             'from' => 'nullable|date',
-            'to' => 'nullable|date|after_or_equal:from',
+            'to' => 'nullable|date',
             'branch_id' => 'nullable|integer',
+            'status' => 'nullable|string|max:60',
+            'q' => 'nullable|string|max:100',
         ]);
 
-        $defaultFrom = ($catalog[$report]['range'] ?? 'month') === 'year'
-            ? now()->subMonths(11)->startOfMonth()->toDateString()
-            : now()->startOfMonth()->toDateString();
+        [$from, $to] = $this->defaultRange($meta['range'] ?? 'month');
 
         $filters = [
-            'from' => $request->input('from', $defaultFrom),
-            'to' => $request->input('to', now()->toDateString()),
+            'from' => $request->input('from') ?: $from,
+            'to' => $request->input('to') ?: $to,
             'branch_id' => $request->input('branch_id'),
+            'status' => (string) ($request->input('status') ?? ($meta['status_default'] ?? '')),
+            'q' => trim((string) $request->input('q', '')),
         ];
 
-        $export = $request->query('export') === 'csv';
-        $limit = $export ? self::EXPORT_LIMIT : self::ROW_LIMIT;
-
         // Safe: $report is validated against the catalog above.
-        $data = $this->{'build' . Str::studly($report)}($filters, $limit);
+        $data = $this->{'build' . Str::studly($report)}($filters);
 
-        if ($export) {
+        $data += [
+            'summary' => [], 'columns' => [], 'rows' => [], 'query' => null, 'totals' => [],
+            'notice' => null, 'status_options' => [], 'status_label' => 'Status', 'searchable' => false,
+        ];
+
+        if ($request->query('export') === 'csv') {
             return $this->csv($report, $data);
         }
 
+        if ($data['query']) {
+            $rows = $data['query']->paginate(self::PER_PAGE)->withQueryString();
+            $rows->through(fn($row) => (array) $row);
+            $data['rows'] = $rows;
+        } elseif (!$data['totals']) {
+            foreach ($data['columns'] as $col) {
+                if (!empty($col['total'])) {
+                    $data['totals'][$col['key']] = collect($data['rows'])->sum($col['key']);
+                }
+            }
+        }
+
+        $branchTable = S::table('branches');
+
         return view('reports.show', $data + [
             'slug' => $report,
-            'title' => $catalog[$report]['title'],
-            'description' => $catalog[$report]['description'],
-            'dated' => $catalog[$report]['dated'],
+            'title' => $meta['title'],
+            'description' => $meta['description'],
+            'dated' => $meta['dated'],
             'filters' => $filters,
-            'branches' => DB::table('branches')->orderBy('name')->get(['id', 'name']),
-            'truncated' => count($data['rows']) >= $limit,
-            'limit' => $limit,
+            'statusOptions' => $data['status_options'],
+            'statusLabel' => $data['status_label'],
+            'searchable' => $data['searchable'],
+            'branches' => $branchTable
+                ? DB::table($branchTable)->selectRaw('id, ' . (S::col('branches', 'name') ?? 'id') . ' as name')->orderBy('name')->get()
+                : collect(),
         ]);
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Helpers
+    | Shared helpers
     |--------------------------------------------------------------------------
     */
 
     private function csv(string $report, array $data)
     {
         $columns = $data['columns'];
-        $rows = $data['rows'];
+        $keys = array_column($columns, 'key');
 
-        return response()->streamDownload(function () use ($columns, $rows) {
+        return response()->streamDownload(function () use ($data, $columns, $keys) {
             $out = fopen('php://output', 'w');
 
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, array_column($columns, 'label'));
 
-            foreach ($rows as $row) {
-                fputcsv($out, array_map(fn($c) => $row[$c['key']] ?? '', $columns));
+            if ($data['query']) {
+                foreach ($data['query']->cursor() as $row) {
+                    fputcsv($out, array_map(fn($k) => $row->{$k} ?? '', $keys));
+                }
+            } else {
+                foreach ($data['rows'] as $row) {
+                    fputcsv($out, array_map(fn($k) => $row[$k] ?? '', $keys));
+                }
             }
 
             fclose($out);
@@ -188,35 +231,19 @@ class ReportController extends Controller
         ]);
     }
 
-    private function columnsOf(string $table): array
+    private function c(string $key, string $label, string $type, string $expr, bool $total = false): array
     {
-        static $cache = [];
-
-        return $cache[$table] ??= (Schema::hasTable($table) ? Schema::getColumnListing($table) : []);
+        return ['key' => $key, 'label' => $label, 'type' => $type, 'expr' => $expr, 'total' => $total];
     }
 
-    private function has(string $table, string $column): bool
+    private function n(string $expr): string
     {
-        return in_array($column, $this->columnsOf($table), true);
+        return $expr === 'NULL' ? '0' : "COALESCE($expr, 0)";
     }
 
-    private function result(array $summary, array $columns, array $rows, ?string $notice = null): array
+    private function pct($part, $whole): float
     {
-        return compact('summary', 'columns', 'rows', 'notice');
-    }
-
-    private function unavailable(string $why): array
-    {
-        return $this->result([], [], [], $why);
-    }
-
-    private function activeLoans(array $f)
-    {
-        return DB::table('loans as l')
-            ->leftJoin('customers as c', 'c.id', '=', 'l.customer_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'l.branch_id')
-            ->where('l.status', 'active')
-            ->when($f['branch_id'], fn($q, $id) => $q->where('l.branch_id', $id));
+        return $whole > 0 ? ((float) $part / (float) $whole) * 100 : 0;
     }
 
     private function period(array $f): array
@@ -229,28 +256,340 @@ class ReportController extends Controller
         return collect($collection)->map(fn($r) => (array) $r)->values()->all();
     }
 
-    private function pct($part, $whole): float
-    {
-        return $whole > 0 ? ((float) $part / (float) $whole) * 100 : 0;
-    }
-
     private function monthLabel(string $ym): string
     {
         return \Carbon\Carbon::createFromFormat('!Y-m', $ym)->format('M Y');
     }
 
-    private function installmentsAvailable(): bool
+    private function quoted(array $values): string
     {
-        foreach (['loan_id', 'due_date', 'amount_due', 'amount_paid'] as $col) {
-            if (!$this->has('loan_installments', $col)) {
-                return false;
+        $pdo = DB::connection()->getPdo();
+
+        return '(' . implode(',', array_map(fn($v) => $pdo->quote((string) $v), $values ?: ['__none__'])) . ')';
+    }
+
+    /** Returns a notice if any needed table/field is missing, otherwise null. */
+    private function need(array $pairs): ?string
+    {
+        $missing = [];
+
+        foreach ($pairs as [$logical, $field]) {
+            if (!S::table($logical)) {
+                $missing[] = "the {$logical} table";
+            } elseif (!S::col($logical, $field)) {
+                $missing[] = "{$logical}.{$field}";
             }
         }
 
-        return true;
+        if (!$missing) {
+            return null;
+        }
+
+        return 'This report cannot run yet because these were not found in your database: '
+            . implode(', ', array_unique($missing))
+            . '. Open Reports → Diagnostics to see what was detected, then add your real names to config/reports.php.';
     }
 
-    private const NO_INSTALLMENTS = 'This report needs a loan_installments table with loan_id, due_date, amount_due and amount_paid columns.';
+    private function blank(string $notice): array
+    {
+        return ['summary' => [], 'columns' => [], 'rows' => [], 'query' => null, 'totals' => [], 'notice' => $notice];
+    }
+
+    private function result(array $summary, array $columns, array $rows, ?string $notice = null): array
+    {
+        return ['summary' => $summary, 'columns' => $columns, 'rows' => $rows, 'query' => null, 'totals' => [], 'notice' => $notice];
+    }
+
+    /** One-record-per-row report: builds the row query, summary cards and grand totals. */
+    private function register(array $spec): array
+    {
+        $base = $spec['query'];
+        $cols = $spec['columns'];
+
+        $query = (clone $base)->select(array_map(
+            fn($c) => DB::raw($c['expr'] . ' as `' . $c['key'] . '`'),
+            $cols
+        ));
+
+        foreach ($spec['order'] as $order) {
+            $query->orderByRaw($order);
+        }
+
+        $summary = [];
+
+        if (!empty($spec['summary'])) {
+            $sql = [];
+
+            foreach ($spec['summary'] as $i => $s) {
+                $sql[] = $s['expr'] . ' as s' . $i;
+            }
+
+            $agg = (clone $base)->selectRaw(implode(', ', $sql))->first();
+
+            foreach ($spec['summary'] as $i => $s) {
+                $summary[] = ['label' => $s['label'], 'value' => $agg->{'s' . $i} ?? 0, 'type' => $s['type']];
+            }
+        }
+
+        $totals = [];
+        $sums = [];
+
+        foreach ($cols as $col) {
+            if (!empty($col['total']) && $col['expr'] !== 'NULL') {
+                $sums[] = 'COALESCE(SUM(' . $col['expr'] . '), 0) as `' . $col['key'] . '`';
+            }
+        }
+
+        if ($sums) {
+            $totals = (array) (clone $base)->selectRaw(implode(', ', $sums))->first();
+        }
+
+        return [
+            'summary' => $summary,
+            'columns' => $cols,
+            'query' => $query,
+            'rows' => [],
+            'totals' => $totals,
+            'notice' => $spec['notice'] ?? null,
+        ];
+    }
+
+    private function search($q, array $f, array $exprs): void
+    {
+        $exprs = array_values(array_filter($exprs, fn($e) => $e !== 'NULL'));
+
+        if ($f['q'] === '' || !$exprs) {
+            return;
+        }
+
+        $term = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $f['q']) . '%';
+
+        $q->where(function ($w) use ($exprs, $term) {
+            foreach ($exprs as $expr) {
+                $w->orWhereRaw("$expr LIKE ?", [$term]);
+            }
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Loan helpers (loans alias = l, customers = c, branches = b, products = p, officers = u)
+    |--------------------------------------------------------------------------
+    */
+
+    private function branchRef(): ?string
+    {
+        if ($col = S::col('loans', 'branch_id')) {
+            return "l.$col";
+        }
+
+        if (S::table('customers') && S::col('loans', 'customer_id') && ($col = S::col('customers', 'branch_id'))) {
+            return "c.$col";
+        }
+
+        return null;
+    }
+
+    private function joinsOk(string $what): bool
+    {
+        return match ($what) {
+            'customers' => (bool) (S::table('customers') && S::col('loans', 'customer_id')),
+            'branches' => (bool) (S::table('branches') && $this->branchRef()),
+            'products' => (bool) (S::table('products') && S::col('loans', 'product_id')),
+            'officers' => (bool) (S::table('users') && S::col('loans', 'officer_id')),
+            default => false,
+        };
+    }
+
+    private function withLoanJoins($q)
+    {
+        if ($this->joinsOk('customers')) {
+            $q->leftJoin(S::table('customers') . ' as c', 'c.id', '=', 'l.' . S::col('loans', 'customer_id'));
+        }
+
+        if ($this->joinsOk('branches')) {
+            $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', $this->branchRef());
+        }
+
+        if ($this->joinsOk('products')) {
+            $q->leftJoin(S::table('products') . ' as p', 'p.id', '=', 'l.' . S::col('loans', 'product_id'));
+        }
+
+        if ($this->joinsOk('officers')) {
+            $q->leftJoin(S::table('users') . ' as u', 'u.id', '=', 'l.' . S::col('loans', 'officer_id'));
+        }
+
+        return $q;
+    }
+
+    private function applyBranch($q, array $f): void
+    {
+        if (!empty($f['branch_id']) && ($ref = $this->branchRef())) {
+            $q->where($ref, $f['branch_id']);
+        }
+    }
+
+    private function loansBase(array $f, ?array $statuses = null)
+    {
+        $q = DB::table(S::table('loans') . ' as l');
+
+        $this->withLoanJoins($q);
+
+        if ($statuses !== null && ($sc = S::col('loans', 'status'))) {
+            $q->whereIn("l.$sc", $statuses ?: ['__none__']);
+        }
+
+        $this->applyBranch($q, $f);
+
+        return $q;
+    }
+
+    private function lf(string $field): string
+    {
+        return S::ex('loans', $field, 'l');
+    }
+
+    private function loanNo(): string
+    {
+        $col = S::col('loans', 'number');
+
+        return $col ? "l.$col" : 'CAST(l.id AS CHAR)';
+    }
+
+    private function cx(string $field): string
+    {
+        return $this->joinsOk('customers') ? S::ex('customers', $field, 'c') : 'NULL';
+    }
+
+    private function custName(): string
+    {
+        return $this->joinsOk('customers') ? S::personName('c') : 'NULL';
+    }
+
+    private function branchName(): string
+    {
+        return $this->joinsOk('branches') ? 'b.' . (S::col('branches', 'name') ?? 'id') : 'NULL';
+    }
+
+    private function productName(): string
+    {
+        return $this->joinsOk('products') ? S::ex('products', 'name', 'p') : 'NULL';
+    }
+
+    private function officerName(): string
+    {
+        return $this->joinsOk('officers') ? S::ex('users', 'name', 'u') : 'NULL';
+    }
+
+    private function feeExpr(): string
+    {
+        $parts = [];
+
+        foreach (['processing_fee', 'insurance_fee', 'other_fee'] as $field) {
+            if ($col = S::col('loans', $field)) {
+                $parts[] = "COALESCE(l.$col, 0)";
+            }
+        }
+
+        return $parts ? '(' . implode(' + ', $parts) . ')' : '0';
+    }
+
+    /* ------------------------- installment schedule ------------------------- */
+
+    private function sched(string $a = 's'): ?array
+    {
+        $table = S::table('schedule');
+        $loan = S::col('schedule', 'loan_id');
+        $date = S::col('schedule', 'due_date');
+        $due = S::col('schedule', 'due');
+
+        if (!$table || !$loan || !$date || !$due) {
+            return null;
+        }
+
+        $paidCol = S::col('schedule', 'paid');
+        $balCol = S::col('schedule', 'balance');
+        $dueX = "$a.$due";
+
+        $paid = $paidCol ? "COALESCE($a.$paidCol, 0)" : ($balCol ? "($dueX - COALESCE($a.$balCol, 0))" : '0');
+        $bal = $paidCol ? "($dueX - COALESCE($a.$paidCol, 0))" : ($balCol ? "COALESCE($a.$balCol, 0)" : $dueX);
+
+        return [
+            'table' => $table,
+            'loan' => "$a.$loan",
+            'date' => "$a.$date",
+            'due' => $dueX,
+            'paid' => $paid,
+            'bal' => $bal,
+            'tracked' => (bool) ($paidCol || $balCol),
+        ];
+    }
+
+    /** Days past due per loan: loan column, or computed from the installment schedule. */
+    private function dpd(): string
+    {
+        $col = S::col('loans', 'dpd');
+
+        if ($col && config('reports.arrears_source', 'auto') !== 'schedule') {
+            return "COALESCE(l.$col, 0)";
+        }
+
+        if ($s = $this->sched('sx')) {
+            return "(SELECT COALESCE(MAX(DATEDIFF(CURDATE(), {$s['date']})), 0) FROM {$s['table']} sx WHERE {$s['loan']} = l.id AND {$s['bal']} > 0 AND {$s['date']} < CURDATE())";
+        }
+
+        return $col ? "COALESCE(l.$col, 0)" : '0';
+    }
+
+    /** Arrears amount per loan: loan column, or overdue unpaid installments. */
+    private function arrears(): string
+    {
+        $col = S::col('loans', 'arrears');
+
+        if ($col && config('reports.arrears_source', 'auto') !== 'schedule') {
+            return "COALESCE(l.$col, 0)";
+        }
+
+        if ($s = $this->sched('sx')) {
+            return "(SELECT COALESCE(SUM({$s['bal']}), 0) FROM {$s['table']} sx WHERE {$s['loan']} = l.id AND {$s['bal']} > 0 AND {$s['date']} < CURDATE())";
+        }
+
+        return $col ? "COALESCE(l.$col, 0)" : '0';
+    }
+
+    private const NO_DPD = 'Days past due could not be determined: there is no days-past-due or arrears column on loans and no installment schedule was found, so ageing figures show zero. Open Reports → Diagnostics.';
+
+    /* ------------------------------ repayments ------------------------------ */
+
+    private function rx(string $field): string
+    {
+        return S::ex('repayments', $field, 'r');
+    }
+
+    private function repaymentsNeed(): ?string
+    {
+        return $this->need([['loans', 'principal'], ['repayments', 'loan_id'], ['repayments', 'amount'], ['repayments', 'paid_at']]);
+    }
+
+    private function repaymentsBase(array $f)
+    {
+        $q = DB::table(S::table('repayments') . ' as r')
+            ->join(S::table('loans') . ' as l', 'l.id', '=', 'r.' . S::col('repayments', 'loan_id'));
+
+        $this->withLoanJoins($q);
+        $this->applyBranch($q, $f);
+
+        return $q->whereBetween('r.' . S::col('repayments', 'paid_at'), $this->period($f));
+    }
+
+    private function incomeParts(): array
+    {
+        return array_filter([
+            'interest' => S::col('repayments', 'interest'),
+            'fees' => S::col('repayments', 'fees'),
+            'penalty' => S::col('repayments', 'penalty'),
+        ]);
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -258,45 +597,89 @@ class ReportController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    /** Shared builder: active portfolio grouped by any dimension. */
-    private function portfolioBy(
-        array $f,
-        int $limit,
-        string $labelExpr,
-        string $heading,
-        array $joins = [],
-        string $orderRaw = 'SUM(l.outstanding_balance) DESC'
-    ): array {
-        $q = $this->activeLoans($f);
-
-        foreach ($joins as [$table, $alias, $a, $b]) {
-            $q->leftJoin($table . ' as ' . $alias, $a, '=', $b);
+    private function buildLoanRegister(array $f): array
+    {
+        if ($m = $this->need([['loans', 'principal'], ['loans', 'outstanding']])) {
+            return $this->blank($m);
         }
 
+        $set = match ($f['status'] ?: 'active') {
+            'all' => null,
+            'closed' => S::statuses('closed'),
+            'written_off' => S::statuses('written_off'),
+            default => S::statuses('active'),
+        };
+
+        $q = $this->loansBase($f, $set);
+        $this->search($q, $f, [$this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        $pr = $this->n($this->lf('principal'));
+        $out = $this->n($this->lf('outstanding'));
+        $arr = $this->arrears();
+
+        $data = $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('product', 'Product', 'text', $this->productName()),
+                $this->c('officer', 'Loan officer', 'text', $this->officerName()),
+                $this->c('disbursed', 'Disbursed', 'date', $this->lf('disbursed_at')),
+                $this->c('maturity', 'Maturity', 'date', $this->lf('maturity')),
+                $this->c('principal', 'Principal', 'money', $pr, true),
+                $this->c('outstanding', 'Outstanding', 'money', $out, true),
+                $this->c('arrears', 'Arrears', 'money', $arr, true),
+                $this->c('dpd', 'Days past due', 'number', $this->dpd()),
+                $this->c('status', 'Status', 'text', $this->lf('status')),
+            ],
+            'order' => [$this->lf('disbursed_at') . ' DESC', 'l.id DESC'],
+            'summary' => [
+                ['label' => 'Loans', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Principal disbursed', 'expr' => "COALESCE(SUM($pr), 0)", 'type' => 'money'],
+                ['label' => 'Outstanding balance', 'expr' => "COALESCE(SUM($out), 0)", 'type' => 'money'],
+                ['label' => 'Arrears', 'expr' => "COALESCE(SUM($arr), 0)", 'type' => 'money'],
+            ],
+        ]);
+
+        return $data + [
+            'status_options' => ['active' => 'Active loans', 'all' => 'All loans', 'closed' => 'Closed loans', 'written_off' => 'Written-off loans'],
+            'status_label' => 'Show',
+            'searchable' => true,
+        ];
+    }
+
+    private function portfolioBy(array $f, string $label, string $heading): array
+    {
+        if ($m = $this->need([['loans', 'outstanding']])) {
+            return $this->blank($m);
+        }
+
+        $dpd = $this->dpd();
+        $out = $this->n($this->lf('outstanding'));
+        $cust = S::col('loans', 'customer_id');
+        $borrowers = $cust ? "COUNT(DISTINCT l.$cust)" : 'COUNT(*)';
+
+        $agg = "COUNT(*) as loans,
+                $borrowers as borrowers,
+                COALESCE(SUM($out), 0) as outstanding,
+                COALESCE(SUM(CASE WHEN $dpd > 0 THEN $out ELSE 0 END), 0) as at_risk,
+                COALESCE(SUM(CASE WHEN $dpd > 30 THEN $out ELSE 0 END), 0) as par30_amt,
+                COALESCE(SUM(CASE WHEN $dpd > 90 THEN $out ELSE 0 END), 0) as npl_amt";
+
+        $active = S::statuses('active');
+
         $rows = $this->toRows(
-            $q->groupByRaw($labelExpr)
-                ->orderByRaw($orderRaw)
-                ->limit($limit)
-                ->selectRaw("
-                    $labelExpr as label,
-                    COUNT(*) as loans,
-                    COUNT(DISTINCT l.customer_id) as borrowers,
-                    COALESCE(SUM(l.outstanding_balance), 0) as outstanding,
-                    COALESCE(SUM(CASE WHEN l.days_past_due > 0 THEN l.outstanding_balance ELSE 0 END), 0) as at_risk,
-                    COALESCE(SUM(CASE WHEN l.days_past_due > 30 THEN l.outstanding_balance ELSE 0 END), 0) as par30_amt,
-                    COALESCE(SUM(CASE WHEN l.days_past_due > 90 THEN l.outstanding_balance ELSE 0 END), 0) as npl_amt
-                ")
+            $this->loansBase($f, $active)
+                ->groupByRaw($label)
+                ->orderByRaw("SUM($out) DESC")
+                ->limit(200)
+                ->selectRaw("$label as label, $agg")
                 ->get()
         );
 
-        $t = $this->activeLoans($f)->selectRaw("
-            COUNT(*) as loans,
-            COUNT(DISTINCT l.customer_id) as borrowers,
-            COALESCE(SUM(l.outstanding_balance), 0) as outstanding,
-            COALESCE(SUM(CASE WHEN l.days_past_due > 0 THEN l.outstanding_balance ELSE 0 END), 0) as at_risk,
-            COALESCE(SUM(CASE WHEN l.days_past_due > 30 THEN l.outstanding_balance ELSE 0 END), 0) as par30_amt,
-            COALESCE(SUM(CASE WHEN l.days_past_due > 90 THEN l.outstanding_balance ELSE 0 END), 0) as npl_amt
-        ")->first();
+        $t = $this->loansBase($f, $active)->selectRaw($agg)->first();
 
         foreach ($rows as &$row) {
             $row['share'] = $this->pct($row['outstanding'], $t->outstanding);
@@ -323,71 +706,53 @@ class ReportController extends Controller
                 ['key' => 'par30', 'label' => 'PAR 30', 'type' => 'percent'],
                 ['key' => 'npl', 'label' => 'NPL (90+)', 'type' => 'percent'],
             ],
-            $rows
+            $rows,
+            $dpd === '0' ? self::NO_DPD : null
         );
     }
 
-    private function buildPortfolio(array $f, int $limit): array
+    private function buildPortfolioBranch(array $f): array
     {
-        return $this->portfolioBy($f, $limit, "COALESCE(b.name, 'Unassigned')", 'Branch');
+        return $this->portfolioBy($f, "COALESCE({$this->branchName()}, 'Unassigned')", 'Branch');
     }
 
-    private function buildPortfolioProduct(array $f, int $limit): array
+    private function buildPortfolioProduct(array $f): array
     {
-        if (!$this->has('loans', 'loan_product_id') || !$this->has('loan_products', 'name')) {
-            return $this->unavailable('This report needs loans.loan_product_id and a loan_products table with a name column.');
+        if (!$this->joinsOk('products')) {
+            return $this->blank($this->need([['products', 'name'], ['loans', 'product_id']]) ?? 'Loan products could not be linked to loans.');
         }
 
-        return $this->portfolioBy(
-            $f, $limit, "COALESCE(p.name, 'Unassigned')", 'Loan product',
-            [['loan_products', 'p', 'p.id', 'l.loan_product_id']]
-        );
+        return $this->portfolioBy($f, "COALESCE({$this->productName()}, 'Unassigned')", 'Loan product');
     }
 
-    private function buildPortfolioOfficer(array $f, int $limit): array
+    private function buildPortfolioOfficer(array $f): array
     {
-        $col = collect(['loan_officer_id', 'officer_id', 'relationship_officer_id'])
-            ->first(fn($c) => $this->has('loans', $c));
-
-        if (!$col || !$this->has('users', 'name')) {
-            return $this->unavailable('This report needs a loan officer column on loans (loan_officer_id or officer_id) and the users table.');
+        if (!$this->joinsOk('officers')) {
+            return $this->blank($this->need([['users', 'name'], ['loans', 'officer_id']]) ?? 'Loan officers could not be linked to loans.');
         }
 
-        return $this->portfolioBy(
-            $f, $limit, "COALESCE(u.name, 'Unassigned')", 'Loan officer',
-            [['users', 'u', 'u.id', 'l.' . $col]]
-        );
+        return $this->portfolioBy($f, "COALESCE({$this->officerName()}, 'Unassigned')", 'Loan officer');
     }
 
-    private function buildPortfolioSize(array $f, int $limit): array
+    private function buildPar(array $f): array
     {
-        return $this->portfolioBy(
-            $f, $limit, self::SIZE_BANDS, 'Loan size (principal)', [],
-            'MIN(l.principal_amount) ASC'
-        );
-    }
-
-    private function buildPortfolioGender(array $f, int $limit): array
-    {
-        if (!$this->has('customers', 'gender')) {
-            return $this->unavailable('This report needs a gender column on the customers table.');
+        if ($m = $this->need([['loans', 'outstanding']])) {
+            return $this->blank($m);
         }
 
-        return $this->portfolioBy($f, $limit, "COALESCE(NULLIF(c.gender, ''), 'Not recorded')", 'Gender');
-    }
+        $dpd = $this->dpd();
+        $out = $this->n($this->lf('outstanding'));
 
-    private function buildPar(array $f, int $limit): array
-    {
-        $t = $this->activeLoans($f)->selectRaw("
-            COALESCE(SUM(l.outstanding_balance), 0) as total,
-            COALESCE(SUM(CASE WHEN l.days_past_due BETWEEN 1 AND 30 THEN l.outstanding_balance ELSE 0 END), 0) as a1,
-            COUNT(CASE WHEN l.days_past_due BETWEEN 1 AND 30 THEN 1 END) as n1,
-            COALESCE(SUM(CASE WHEN l.days_past_due BETWEEN 31 AND 60 THEN l.outstanding_balance ELSE 0 END), 0) as a2,
-            COUNT(CASE WHEN l.days_past_due BETWEEN 31 AND 60 THEN 1 END) as n2,
-            COALESCE(SUM(CASE WHEN l.days_past_due BETWEEN 61 AND 90 THEN l.outstanding_balance ELSE 0 END), 0) as a3,
-            COUNT(CASE WHEN l.days_past_due BETWEEN 61 AND 90 THEN 1 END) as n3,
-            COALESCE(SUM(CASE WHEN l.days_past_due > 90 THEN l.outstanding_balance ELSE 0 END), 0) as a4,
-            COUNT(CASE WHEN l.days_past_due > 90 THEN 1 END) as n4
+        $t = $this->loansBase($f, S::statuses('active'))->selectRaw("
+            COALESCE(SUM($out), 0) as total,
+            COALESCE(SUM(CASE WHEN $dpd BETWEEN 1 AND 30 THEN $out ELSE 0 END), 0) as a1,
+            COUNT(CASE WHEN $dpd BETWEEN 1 AND 30 THEN 1 END) as n1,
+            COALESCE(SUM(CASE WHEN $dpd BETWEEN 31 AND 60 THEN $out ELSE 0 END), 0) as a2,
+            COUNT(CASE WHEN $dpd BETWEEN 31 AND 60 THEN 1 END) as n2,
+            COALESCE(SUM(CASE WHEN $dpd BETWEEN 61 AND 90 THEN $out ELSE 0 END), 0) as a3,
+            COUNT(CASE WHEN $dpd BETWEEN 61 AND 90 THEN 1 END) as n3,
+            COALESCE(SUM(CASE WHEN $dpd > 90 THEN $out ELSE 0 END), 0) as a4,
+            COUNT(CASE WHEN $dpd > 90 THEN 1 END) as n4
         ")->first();
 
         $total = (float) $t->total;
@@ -404,37 +769,43 @@ class ReportController extends Controller
         }
         unset($r);
 
-        $parAmount = array_sum(array_column($rows, 'amount'));
+        $par = array_sum(array_column($rows, 'amount'));
 
         return $this->result(
             [
                 ['label' => 'Outstanding balance', 'value' => $total, 'type' => 'money'],
-                ['label' => 'Total PAR amount', 'value' => $parAmount, 'type' => 'money'],
-                ['label' => 'Total PAR', 'value' => $this->pct($parAmount, $total), 'type' => 'percent'],
+                ['label' => 'Amount at risk', 'value' => $par, 'type' => 'money'],
+                ['label' => 'Total PAR', 'value' => $this->pct($par, $total), 'type' => 'percent'],
                 ['label' => 'Loans in arrears', 'value' => array_sum(array_column($rows, 'loans')), 'type' => 'number'],
             ],
             [
                 ['key' => 'bucket', 'label' => 'Days past due', 'type' => 'text'],
                 ['key' => 'loans', 'label' => 'Loans', 'type' => 'number', 'total' => true],
-                ['key' => 'amount', 'label' => 'Amount', 'type' => 'money', 'total' => true],
+                ['key' => 'amount', 'label' => 'Outstanding', 'type' => 'money', 'total' => true],
                 ['key' => 'percent', 'label' => '% of portfolio', 'type' => 'percent'],
             ],
-            $rows
+            $rows,
+            $dpd === '0' ? self::NO_DPD : null
         );
     }
 
-    private function buildProvisioning(array $f, int $limit): array
+    private function buildProvisioning(array $f): array
     {
-        $d = 'COALESCE(l.days_past_due, 0)';
+        if ($m = $this->need([['loans', 'outstanding']])) {
+            return $this->blank($m);
+        }
+
+        $dpd = $this->dpd();
+        $out = $this->n($this->lf('outstanding'));
         $selects = [];
 
         foreach (self::PROVISION_CLASSES as $i => [, $min, $max]) {
-            $cond = $max === null ? "$d >= $min" : "$d BETWEEN $min AND $max";
+            $cond = $max === null ? "$dpd >= $min" : "$dpd BETWEEN $min AND $max";
             $selects[] = "COUNT(CASE WHEN $cond THEN 1 END) as n$i";
-            $selects[] = "COALESCE(SUM(CASE WHEN $cond THEN l.outstanding_balance ELSE 0 END), 0) as a$i";
+            $selects[] = "COALESCE(SUM(CASE WHEN $cond THEN $out ELSE 0 END), 0) as a$i";
         }
 
-        $t = $this->activeLoans($f)->selectRaw(implode(', ', $selects))->first();
+        $t = $this->loansBase($f, S::statuses('active'))->selectRaw(implode(', ', $selects))->first();
 
         $rows = [];
 
@@ -443,7 +814,7 @@ class ReportController extends Controller
 
             $rows[] = [
                 'class' => $name,
-                'days' => $max === null ? "$min+ days" : ($min === $max ? "$min days (current)" : "$min–$max days"),
+                'days' => $max === null ? "$min+ days" : ($min === $max ? 'Current' : "$min–$max days"),
                 'loans' => $t->{'n' . $i},
                 'balance' => $balance,
                 'rate' => $rate * 100,
@@ -468,91 +839,195 @@ class ReportController extends Controller
                 ['key' => 'rate', 'label' => 'Provision rate', 'type' => 'percent'],
                 ['key' => 'provision', 'label' => 'Provision required', 'type' => 'money', 'total' => true],
             ],
-            $rows
+            $rows,
+            $dpd === '0' ? self::NO_DPD : null
         );
     }
 
     /*
     |--------------------------------------------------------------------------
-    | RISK
+    | ARREARS AND RISK
     |--------------------------------------------------------------------------
     */
 
-    private function overdueLoans(array $f, int $limit, int $minDays): array
+    private function overdue(array $f, int $minDpd, bool $buckets): array
     {
-        $base = $this->activeLoans($f)->where('l.days_past_due', '>=', $minDays);
+        if ($m = $this->need([['loans', 'outstanding']])) {
+            return $this->blank($m);
+        }
+
+        $dpd = $this->dpd();
+
+        if ($dpd === '0') {
+            return $this->blank(self::NO_DPD);
+        }
+
+        $out = $this->n($this->lf('outstanding'));
+        $arr = $this->arrears();
+
+        $q = $this->loansBase($f, S::statuses('active'))->whereRaw("$dpd >= ?", [$minDpd]);
+
+        if ($buckets) {
+            match ($f['status']) {
+                '1_30' => $q->whereRaw("$dpd BETWEEN 1 AND 30"),
+                '31_60' => $q->whereRaw("$dpd BETWEEN 31 AND 60"),
+                '61_90' => $q->whereRaw("$dpd BETWEEN 61 AND 90"),
+                '90_plus' => $q->whereRaw("$dpd > 90"),
+                default => null,
+            };
+        }
+
+        $this->search($q, $f, [$this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        $data = $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('officer', 'Loan officer', 'text', $this->officerName()),
+                $this->c('disbursed', 'Disbursed', 'date', $this->lf('disbursed_at')),
+                $this->c('outstanding', 'Outstanding', 'money', $out, true),
+                $this->c('arrears', 'Arrears', 'money', $arr, true),
+                $this->c('dpd', 'Days past due', 'number', $dpd),
+                $this->c('bucket', 'Ageing', 'text', "CASE WHEN $dpd > 90 THEN '90+ days' WHEN $dpd > 60 THEN '61–90 days' WHEN $dpd > 30 THEN '31–60 days' ELSE '1–30 days' END"),
+            ],
+            'order' => ["$dpd DESC", 'l.id'],
+            'summary' => [
+                ['label' => 'Loans', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Arrears amount', 'expr' => "COALESCE(SUM($arr), 0)", 'type' => 'money'],
+                ['label' => 'Outstanding balance', 'expr' => "COALESCE(SUM($out), 0)", 'type' => 'money'],
+            ],
+        ]);
+
+        $portfolio = (float) $this->loansBase($f, S::statuses('active'))->selectRaw("COALESCE(SUM($out), 0) as t")->value('t');
+        $atRisk = (float) ($data['summary'][2]['value'] ?? 0);
+
+        $data['summary'][] = ['label' => 'Share of portfolio', 'value' => $this->pct($atRisk, $portfolio), 'type' => 'percent'];
+
+        return $data + ['searchable' => true];
+    }
+
+    private function buildArrears(array $f): array
+    {
+        $data = $this->overdue($f, 1, true);
+
+        return $data + [
+            'status_options' => ['all' => 'All ageing', '1_30' => '1–30 days', '31_60' => '31–60 days', '61_90' => '61–90 days', '90_plus' => '90+ days'],
+            'status_label' => 'Ageing',
+        ];
+    }
+
+    private function buildNpl(array $f): array
+    {
+        return $this->overdue($f, 91, false);
+    }
+
+    private function buildWriteoffs(array $f): array
+    {
+        if ($m = $this->need([['loans', 'outstanding']])) {
+            return $this->blank($m);
+        }
+
+        $set = S::statuses('written_off');
+
+        if (!$set) {
+            return $this->blank('No loans with a written-off status were found. Statuses in your data: ' . (implode(', ', S::allStatuses()) ?: 'none') . '.');
+        }
+
+        $q = $this->loansBase($f, $set);
+        $this->search($q, $f, [$this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        $pr = $this->n($this->lf('principal'));
+        $out = $this->n($this->lf('outstanding'));
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('officer', 'Loan officer', 'text', $this->officerName()),
+                $this->c('disbursed', 'Disbursed', 'date', $this->lf('disbursed_at')),
+                $this->c('principal', 'Principal', 'money', $pr, true),
+                $this->c('written_off', 'Balance written off', 'money', $out, true),
+            ],
+            'order' => ["$out DESC", 'l.id'],
+            'summary' => [
+                ['label' => 'Loans written off', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Balance written off', 'expr' => "COALESCE(SUM($out), 0)", 'type' => 'money'],
+            ],
+        ]) + ['searchable' => true];
+    }
+
+    private function buildMaturing(array $f): array
+    {
+        if ($m = $this->need([['loans', 'outstanding'], ['loans', 'maturity']])) {
+            return $this->blank($m);
+        }
+
+        $mat = $this->lf('maturity');
+        $out = $this->n($this->lf('outstanding'));
+
+        $q = $this->loansBase($f, S::statuses('active'))
+            ->whereRaw("$mat BETWEEN ? AND ?", [now()->toDateString() . ' 00:00:00', now()->addDays(30)->toDateString() . ' 23:59:59']);
+
+        $this->search($q, $f, [$this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('officer', 'Loan officer', 'text', $this->officerName()),
+                $this->c('maturity', 'Maturity date', 'date', $mat),
+                $this->c('days_left', 'Days left', 'number', "DATEDIFF($mat, CURDATE())"),
+                $this->c('outstanding', 'Outstanding', 'money', $out, true),
+                $this->c('arrears', 'Arrears', 'money', $this->arrears(), true),
+            ],
+            'order' => ["$mat ASC", 'l.id'],
+            'summary' => [
+                ['label' => 'Loans maturing', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Balance at maturity', 'expr' => "COALESCE(SUM($out), 0)", 'type' => 'money'],
+            ],
+        ]) + ['searchable' => true];
+    }
+
+    private function buildTopBorrowers(array $f): array
+    {
+        if ($m = $this->need([['loans', 'outstanding'], ['loans', 'customer_id']])) {
+            return $this->blank($m);
+        }
+
+        $cust = S::col('loans', 'customer_id');
+        $out = $this->n($this->lf('outstanding'));
+        $active = S::statuses('active');
 
         $rows = $this->toRows(
-            (clone $base)
-                ->orderByDesc('l.days_past_due')
-                ->limit($limit)
+            $this->loansBase($f, $active)
+                ->groupBy("l.$cust")
+                ->orderByRaw("SUM($out) DESC")
+                ->limit(20)
                 ->selectRaw("
-                    l.loan_number,
-                    COALESCE(c.name, '—') as customer,
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    l.days_past_due,
-                    COALESCE(l.arrears_amount, 0) as arrears,
-                    COALESCE(l.outstanding_balance, 0) as balance
-                ")
-                ->get()
-        );
-
-        $t = (clone $base)->selectRaw("
-            COUNT(*) as loans,
-            COALESCE(SUM(l.arrears_amount), 0) as arrears,
-            COALESCE(SUM(l.outstanding_balance), 0) as balance
-        ")->first();
-
-        return $this->result(
-            [
-                ['label' => 'Loans', 'value' => $t->loans, 'type' => 'number'],
-                ['label' => 'Arrears amount', 'value' => $t->arrears, 'type' => 'money'],
-                ['label' => 'Outstanding balance', 'value' => $t->balance, 'type' => 'money'],
-            ],
-            [
-                ['key' => 'loan_number', 'label' => 'Loan', 'type' => 'text'],
-                ['key' => 'customer', 'label' => 'Customer', 'type' => 'text'],
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'days_past_due', 'label' => 'Days past due', 'type' => 'number'],
-                ['key' => 'arrears', 'label' => 'Arrears', 'type' => 'money', 'total' => true],
-                ['key' => 'balance', 'label' => 'Outstanding', 'type' => 'money', 'total' => true],
-            ],
-            $rows
-        );
-    }
-
-    private function buildArrears(array $f, int $limit): array
-    {
-        return $this->overdueLoans($f, $limit, 1);
-    }
-
-    private function buildNpl(array $f, int $limit): array
-    {
-        return $this->overdueLoans($f, $limit, 91);
-    }
-
-    private function buildTopBorrowers(array $f, int $limit): array
-    {
-        $totalOutstanding = (float) $this->activeLoans($f)->sum('l.outstanding_balance');
-
-        $rows = $this->toRows(
-            $this->activeLoans($f)
-                ->groupBy('c.id', 'c.name', 'b.name')
-                ->orderByRaw('SUM(l.outstanding_balance) DESC')
-                ->limit(min($limit, 20))
-                ->selectRaw("
-                    COALESCE(c.name, '—') as customer,
-                    COALESCE(b.name, 'Unassigned') as branch,
+                    MAX({$this->custName()}) as customer,
+                    MAX({$this->cx('phone')}) as phone,
+                    MAX({$this->branchName()}) as branch,
                     COUNT(*) as loans,
-                    COALESCE(SUM(l.outstanding_balance), 0) as outstanding,
-                    COALESCE(SUM(l.arrears_amount), 0) as arrears,
-                    COALESCE(MAX(l.days_past_due), 0) as max_dpd
+                    COALESCE(SUM($out), 0) as outstanding,
+                    COALESCE(SUM({$this->arrears()}), 0) as arrears,
+                    COALESCE(MAX({$this->dpd()}), 0) as max_dpd
                 ")
                 ->get()
         );
+
+        $portfolio = (float) $this->loansBase($f, $active)->selectRaw("COALESCE(SUM($out), 0) as t")->value('t');
 
         foreach ($rows as &$r) {
-            $r['share'] = $this->pct($r['outstanding'], $totalOutstanding);
+            $r['share'] = $this->pct($r['outstanding'], $portfolio);
         }
         unset($r);
 
@@ -561,11 +1036,12 @@ class ReportController extends Controller
         return $this->result(
             [
                 ['label' => 'Top 20 exposure', 'value' => $top, 'type' => 'money'],
-                ['label' => 'Share of portfolio', 'value' => $this->pct($top, $totalOutstanding), 'type' => 'percent'],
+                ['label' => 'Share of portfolio', 'value' => $this->pct($top, $portfolio), 'type' => 'percent'],
                 ['label' => 'Largest single exposure', 'value' => $rows[0]['outstanding'] ?? 0, 'type' => 'money'],
             ],
             [
                 ['key' => 'customer', 'label' => 'Customer', 'type' => 'text'],
+                ['key' => 'phone', 'label' => 'Phone', 'type' => 'text'],
                 ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
                 ['key' => 'loans', 'label' => 'Loans', 'type' => 'number', 'total' => true],
                 ['key' => 'outstanding', 'label' => 'Outstanding', 'type' => 'money', 'total' => true],
@@ -577,348 +1053,155 @@ class ReportController extends Controller
         );
     }
 
-    private function buildWriteoffs(array $f, int $limit): array
-    {
-        $base = DB::table('loans as l')
-            ->leftJoin('customers as c', 'c.id', '=', 'l.customer_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'l.branch_id')
-            ->where('l.status', 'written_off')
-            ->when($f['branch_id'], fn($q, $id) => $q->where('l.branch_id', $id));
-
-        $rows = $this->toRows(
-            (clone $base)
-                ->orderByDesc('l.outstanding_balance')
-                ->limit($limit)
-                ->selectRaw("
-                    l.loan_number,
-                    COALESCE(c.name, '—') as customer,
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    l.disbursed_at,
-                    COALESCE(l.principal_amount, 0) as principal,
-                    COALESCE(l.outstanding_balance, 0) as written_off
-                ")
-                ->get()
-        );
-
-        $t = (clone $base)->selectRaw('COUNT(*) as loans, COALESCE(SUM(l.outstanding_balance), 0) as amount')->first();
-
-        return $this->result(
-            [
-                ['label' => 'Loans written off', 'value' => $t->loans, 'type' => 'number'],
-                ['label' => 'Amount written off', 'value' => $t->amount, 'type' => 'money'],
-            ],
-            [
-                ['key' => 'loan_number', 'label' => 'Loan', 'type' => 'text'],
-                ['key' => 'customer', 'label' => 'Customer', 'type' => 'text'],
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'disbursed_at', 'label' => 'Disbursed', 'type' => 'date'],
-                ['key' => 'principal', 'label' => 'Principal', 'type' => 'money', 'total' => true],
-                ['key' => 'written_off', 'label' => 'Amount written off', 'type' => 'money', 'total' => true],
-            ],
-            $rows
-        );
-    }
-
-    private function buildMaturing(array $f, int $limit): array
-    {
-        if (!$this->has('loans', 'maturity_date')) {
-            return $this->unavailable('This report needs a maturity_date column on the loans table.');
-        }
-
-        $base = $this->activeLoans($f)->whereBetween('l.maturity_date', [
-            now()->toDateString() . ' 00:00:00',
-            now()->addDays(30)->toDateString() . ' 23:59:59',
-        ]);
-
-        $rows = $this->toRows(
-            (clone $base)
-                ->orderBy('l.maturity_date')
-                ->limit($limit)
-                ->selectRaw("
-                    l.loan_number,
-                    COALESCE(c.name, '—') as customer,
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    l.maturity_date,
-                    DATEDIFF(l.maturity_date, CURDATE()) as days_left,
-                    COALESCE(l.outstanding_balance, 0) as balance
-                ")
-                ->get()
-        );
-
-        $t = (clone $base)->selectRaw('COUNT(*) as loans, COALESCE(SUM(l.outstanding_balance), 0) as balance')->first();
-
-        return $this->result(
-            [
-                ['label' => 'Loans maturing', 'value' => $t->loans, 'type' => 'number'],
-                ['label' => 'Balance at maturity', 'value' => $t->balance, 'type' => 'money'],
-            ],
-            [
-                ['key' => 'loan_number', 'label' => 'Loan', 'type' => 'text'],
-                ['key' => 'customer', 'label' => 'Customer', 'type' => 'text'],
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'maturity_date', 'label' => 'Maturity date', 'type' => 'date'],
-                ['key' => 'days_left', 'label' => 'Days left', 'type' => 'number'],
-                ['key' => 'balance', 'label' => 'Outstanding', 'type' => 'money', 'total' => true],
-            ],
-            $rows
-        );
-    }
-
     /*
     |--------------------------------------------------------------------------
-    | COLLECTIONS
+    | DUES AND COLLECTIONS
     |--------------------------------------------------------------------------
     */
 
-    private function repaymentsBase(array $f)
+    private function buildDues(array $f): array
     {
-        return DB::table('repayments as r')
-            ->join('loans as l', 'l.id', '=', 'r.loan_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'l.branch_id')
-            ->whereBetween('r.paid_at', $this->period($f))
-            ->when($f['branch_id'], fn($q, $id) => $q->where('l.branch_id', $id));
+        $s = $this->sched('s');
+
+        if (!$s || !S::table('loans')) {
+            return $this->blank('No installment schedule was found. This report needs a table with loan_id, due_date and an installment amount. Open Reports → Diagnostics and add your real names to config/reports.php.');
+        }
+
+        $q = DB::table($s['table'] . ' as s')->join(S::table('loans') . ' as l', 'l.id', '=', $s['loan']);
+
+        $this->withLoanJoins($q);
+        $this->applyBranch($q, $f);
+        $q->whereBetween($s['date'], $this->period($f));
+
+        match ($f['status']) {
+            'unpaid' => $q->whereRaw("{$s['bal']} > 0"),
+            'overdue' => $q->whereRaw("{$s['bal']} > 0 AND {$s['date']} < CURDATE()"),
+            'paid' => $q->whereRaw("{$s['bal']} <= 0"),
+            default => null,
+        };
+
+        $this->search($q, $f, [$this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        $due = $s['due'];
+
+        $data = $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('due_date', 'Due date', 'date', $s['date']),
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('officer', 'Loan officer', 'text', $this->officerName()),
+                $this->c('installment', 'Installment no.', 'number', S::ex('schedule', 'number', 's')),
+                $this->c('principal_due', 'Principal', 'money', S::ex('schedule', 'principal_due', 's'), true),
+                $this->c('interest_due', 'Interest', 'money', S::ex('schedule', 'interest_due', 's'), true),
+                $this->c('due', 'Amount due', 'money', $due, true),
+                $this->c('paid', 'Paid', 'money', $s['paid'], true),
+                $this->c('balance', 'Balance', 'money', $s['bal'], true),
+                $this->c('days_overdue', 'Days overdue', 'number', "CASE WHEN {$s['bal']} > 0 AND {$s['date']} < CURDATE() THEN DATEDIFF(CURDATE(), {$s['date']}) ELSE 0 END"),
+                $this->c('state', 'Status', 'text', "CASE WHEN {$s['bal']} <= 0 THEN 'Paid' WHEN {$s['date']} < CURDATE() THEN 'Overdue' ELSE 'Due' END"),
+            ],
+            'order' => [$s['date'] . ' ASC', 'l.id'],
+            'summary' => [
+                ['label' => 'Installments', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Amount due', 'expr' => "COALESCE(SUM($due), 0)", 'type' => 'money'],
+                ['label' => 'Paid', 'expr' => "COALESCE(SUM({$s['paid']}), 0)", 'type' => 'money'],
+                ['label' => 'Balance', 'expr' => "COALESCE(SUM({$s['bal']}), 0)", 'type' => 'money'],
+            ],
+            'notice' => $s['tracked'] ? null : 'The installment table has no paid or balance column, so every installment is treated as unpaid.',
+        ]);
+
+        return $data + [
+            'status_options' => ['all' => 'All installments', 'unpaid' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid'],
+            'status_label' => 'Show',
+            'searchable' => true,
+        ];
     }
 
-    private function buildCollections(array $f, int $limit): array
+    private function buildRepayments(array $f): array
     {
+        if ($m = $this->repaymentsNeed()) {
+            return $this->blank($m);
+        }
+
+        $q = $this->repaymentsBase($f);
+
+        $methodCol = S::col('repayments', 'method');
+
+        if ($methodCol && $f['status'] !== '') {
+            $q->where("r.$methodCol", $f['status']);
+        }
+
+        $this->search($q, $f, [$this->rx('reference'), $this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        $amt = $this->n($this->rx('amount'));
+
+        $methods = $methodCol
+            ? DB::table(S::table('repayments'))->whereNotNull($methodCol)->distinct()->orderBy($methodCol)->limit(50)->pluck($methodCol)->all()
+            : [];
+
+        $data = $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('paid_at', 'Paid on', 'datetime', $this->rx('paid_at')),
+                $this->c('reference', 'Reference', 'text', $this->rx('reference')),
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('method', 'Method', 'text', $this->rx('method')),
+                $this->c('amount', 'Amount received', 'money', $amt, true),
+                $this->c('principal', 'Principal', 'money', $this->rx('principal'), true),
+                $this->c('interest', 'Interest', 'money', $this->rx('interest'), true),
+                $this->c('fees', 'Fees', 'money', $this->rx('fees'), true),
+                $this->c('penalty', 'Penalty', 'money', $this->rx('penalty'), true),
+            ],
+            'order' => [$this->rx('paid_at') . ' DESC', 'r.id DESC'],
+            'summary' => [
+                ['label' => 'Payments', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Total received', 'expr' => "COALESCE(SUM($amt), 0)", 'type' => 'money'],
+                ['label' => 'Average payment', 'expr' => "COALESCE(AVG($amt), 0)", 'type' => 'money'],
+            ],
+        ]);
+
+        return $data + [
+            'status_options' => ['' => 'All methods'] + array_combine($methods, $methods),
+            'status_label' => 'Payment method',
+            'searchable' => true,
+        ];
+    }
+
+    private function buildCollectionsDaily(array $f): array
+    {
+        if ($m = $this->repaymentsNeed()) {
+            return $this->blank($m);
+        }
+
+        $paid = 'r.' . S::col('repayments', 'paid_at');
+        $amt = $this->n($this->rx('amount'));
+
         $rows = $this->toRows(
             $this->repaymentsBase($f)
-                ->groupByRaw('DATE(r.paid_at)')
-                ->orderByRaw('DATE(r.paid_at) DESC')
-                ->limit($limit)
-                ->selectRaw('DATE(r.paid_at) as day, COUNT(*) as payments, COALESCE(SUM(r.amount), 0) as collected')
+                ->groupByRaw("DATE($paid)")
+                ->orderByRaw("DATE($paid) DESC")
+                ->limit(1000)
+                ->selectRaw("DATE($paid) as day, COUNT(*) as payments, COUNT(DISTINCT l.id) as loans, COALESCE(SUM($amt), 0) as collected")
                 ->get()
         );
 
         $collected = array_sum(array_column($rows, 'collected'));
-        $days = max(1, count($rows));
 
         return $this->result(
             [
                 ['label' => 'Total collected', 'value' => $collected, 'type' => 'money'],
-                ['label' => 'Payments received', 'value' => array_sum(array_column($rows, 'payments')), 'type' => 'number'],
-                ['label' => 'Average per day', 'value' => $collected / $days, 'type' => 'money'],
+                ['label' => 'Payments', 'value' => array_sum(array_column($rows, 'payments')), 'type' => 'number'],
+                ['label' => 'Average per day', 'value' => count($rows) ? $collected / count($rows) : 0, 'type' => 'money'],
             ],
             [
                 ['key' => 'day', 'label' => 'Date', 'type' => 'date'],
+                ['key' => 'loans', 'label' => 'Loans paid', 'type' => 'number'],
                 ['key' => 'payments', 'label' => 'Payments', 'type' => 'number', 'total' => true],
-                ['key' => 'collected', 'label' => 'Collected', 'type' => 'money', 'total' => true],
-            ],
-            $rows
-        );
-    }
-
-    private function buildCollectionsBranch(array $f, int $limit): array
-    {
-        $rows = $this->toRows(
-            $this->repaymentsBase($f)
-                ->groupBy('b.id', 'b.name')
-                ->orderByRaw('SUM(r.amount) DESC')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    COUNT(*) as payments,
-                    COALESCE(SUM(r.amount), 0) as collected,
-                    COALESCE(AVG(r.amount), 0) as average
-                ")
-                ->get()
-        );
-
-        $collected = array_sum(array_column($rows, 'collected'));
-
-        foreach ($rows as &$r) {
-            $r['share'] = $this->pct($r['collected'], $collected);
-        }
-        unset($r);
-
-        return $this->result(
-            [
-                ['label' => 'Total collected', 'value' => $collected, 'type' => 'money'],
-                ['label' => 'Payments received', 'value' => array_sum(array_column($rows, 'payments')), 'type' => 'number'],
-            ],
-            [
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'payments', 'label' => 'Payments', 'type' => 'number', 'total' => true],
-                ['key' => 'collected', 'label' => 'Collected', 'type' => 'money', 'total' => true],
-                ['key' => 'average', 'label' => 'Average payment', 'type' => 'money'],
-                ['key' => 'share', 'label' => '% of collections', 'type' => 'percent'],
-            ],
-            $rows
-        );
-    }
-
-    private function buildCollectionsMethod(array $f, int $limit): array
-    {
-        if (!$this->has('repayments', 'payment_method')) {
-            return $this->unavailable('This report needs a payment_method column on the repayments table.');
-        }
-
-        $rows = $this->toRows(
-            $this->repaymentsBase($f)
-                ->groupByRaw("COALESCE(NULLIF(r.payment_method, ''), 'Not recorded')")
-                ->orderByRaw('SUM(r.amount) DESC')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(NULLIF(r.payment_method, ''), 'Not recorded') as method,
-                    COUNT(*) as payments,
-                    COALESCE(SUM(r.amount), 0) as collected
-                ")
-                ->get()
-        );
-
-        $collected = array_sum(array_column($rows, 'collected'));
-
-        foreach ($rows as &$r) {
-            $r['share'] = $this->pct($r['collected'], $collected);
-        }
-        unset($r);
-
-        return $this->result(
-            [
-                ['label' => 'Total collected', 'value' => $collected, 'type' => 'money'],
-                ['label' => 'Payment methods', 'value' => count($rows), 'type' => 'number'],
-            ],
-            [
-                ['key' => 'method', 'label' => 'Payment method', 'type' => 'text'],
-                ['key' => 'payments', 'label' => 'Payments', 'type' => 'number', 'total' => true],
-                ['key' => 'collected', 'label' => 'Collected', 'type' => 'money', 'total' => true],
-                ['key' => 'share', 'label' => '% of collections', 'type' => 'percent'],
-            ],
-            $rows
-        );
-    }
-
-    private function buildCollectionRate(array $f, int $limit): array
-    {
-        if (!$this->installmentsAvailable()) {
-            return $this->unavailable(self::NO_INSTALLMENTS);
-        }
-
-        $rows = $this->toRows(
-            DB::table('loan_installments as i')
-                ->join('loans as l', 'l.id', '=', 'i.loan_id')
-                ->leftJoin('branches as b', 'b.id', '=', 'l.branch_id')
-                ->whereBetween('i.due_date', $this->period($f))
-                ->when($f['branch_id'], fn($q, $id) => $q->where('l.branch_id', $id))
-                ->groupBy('b.id', 'b.name')
-                ->orderBy('b.name')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    COUNT(*) as installments,
-                    COALESCE(SUM(i.amount_due), 0) as due,
-                    COALESCE(SUM(i.amount_paid), 0) as collected
-                ")
-                ->get()
-        );
-
-        foreach ($rows as &$r) {
-            $r['rate'] = $this->pct($r['collected'], $r['due']);
-            $r['unpaid'] = max(0, $r['due'] - $r['collected']);
-        }
-        unset($r);
-
-        $due = array_sum(array_column($rows, 'due'));
-        $collected = array_sum(array_column($rows, 'collected'));
-
-        return $this->result(
-            [
-                ['label' => 'Due in period', 'value' => $due, 'type' => 'money'],
-                ['label' => 'Collected', 'value' => $collected, 'type' => 'money'],
-                ['label' => 'Collection rate', 'value' => $this->pct($collected, $due), 'type' => 'percent'],
-            ],
-            [
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'installments', 'label' => 'Installments', 'type' => 'number', 'total' => true],
-                ['key' => 'due', 'label' => 'Due', 'type' => 'money', 'total' => true],
-                ['key' => 'collected', 'label' => 'Collected', 'type' => 'money', 'total' => true],
-                ['key' => 'unpaid', 'label' => 'Unpaid', 'type' => 'money', 'total' => true],
-                ['key' => 'rate', 'label' => 'Collection rate', 'type' => 'percent'],
-            ],
-            $rows
-        );
-    }
-
-    private function buildUpcomingDues(array $f, int $limit): array
-    {
-        if (!$this->installmentsAvailable()) {
-            return $this->unavailable(self::NO_INSTALLMENTS);
-        }
-
-        $rows = $this->toRows(
-            DB::table('loan_installments as i')
-                ->join('loans as l', 'l.id', '=', 'i.loan_id')
-                ->where('l.status', 'active')
-                ->whereRaw('i.amount_due > COALESCE(i.amount_paid, 0)')
-                ->whereBetween('i.due_date', [
-                    now()->toDateString() . ' 00:00:00',
-                    now()->addDays(7)->toDateString() . ' 23:59:59',
-                ])
-                ->when($f['branch_id'], fn($q, $id) => $q->where('l.branch_id', $id))
-                ->groupByRaw('DATE(i.due_date)')
-                ->orderByRaw('DATE(i.due_date)')
-                ->limit($limit)
-                ->selectRaw('
-                    DATE(i.due_date) as day,
-                    COUNT(*) as installments,
-                    COUNT(DISTINCT i.loan_id) as loans,
-                    COALESCE(SUM(i.amount_due - COALESCE(i.amount_paid, 0)), 0) as due
-                ')
-                ->get()
-        );
-
-        return $this->result(
-            [
-                ['label' => 'Installments due', 'value' => array_sum(array_column($rows, 'installments')), 'type' => 'number'],
-                ['label' => 'Amount due', 'value' => array_sum(array_column($rows, 'due')), 'type' => 'money'],
-            ],
-            [
-                ['key' => 'day', 'label' => 'Due date', 'type' => 'date'],
-                ['key' => 'loans', 'label' => 'Loans', 'type' => 'number'],
-                ['key' => 'installments', 'label' => 'Installments', 'type' => 'number', 'total' => true],
-                ['key' => 'due', 'label' => 'Unpaid amount due', 'type' => 'money', 'total' => true],
-            ],
-            $rows
-        );
-    }
-
-    private function buildMonthlyTrend(array $f, int $limit): array
-    {
-        $branch = $f['branch_id'];
-
-        $disbursed = DB::table('loans as l')
-            ->whereBetween('l.disbursed_at', $this->period($f))
-            ->when($branch, fn($q, $id) => $q->where('l.branch_id', $id))
-            ->groupByRaw("DATE_FORMAT(l.disbursed_at, '%Y-%m')")
-            ->selectRaw("DATE_FORMAT(l.disbursed_at, '%Y-%m') as ym, COUNT(*) as loans, COALESCE(SUM(l.principal_amount), 0) as amount")
-            ->get()
-            ->keyBy('ym');
-
-        $collected = $this->repaymentsBase($f)
-            ->groupByRaw("DATE_FORMAT(r.paid_at, '%Y-%m')")
-            ->selectRaw("DATE_FORMAT(r.paid_at, '%Y-%m') as ym, COALESCE(SUM(r.amount), 0) as amount")
-            ->get()
-            ->keyBy('ym');
-
-        $rows = $disbursed->keys()->merge($collected->keys())->unique()->sort()->values()
-            ->map(fn($ym) => [
-                'month' => $this->monthLabel($ym),
-                'loans' => $disbursed[$ym]->loans ?? 0,
-                'disbursed' => $disbursed[$ym]->amount ?? 0,
-                'collected' => $collected[$ym]->amount ?? 0,
-            ])
-            ->all();
-
-        return $this->result(
-            [
-                ['label' => 'Loans disbursed', 'value' => array_sum(array_column($rows, 'loans')), 'type' => 'number'],
-                ['label' => 'Total disbursed', 'value' => array_sum(array_column($rows, 'disbursed')), 'type' => 'money'],
-                ['label' => 'Total collected', 'value' => array_sum(array_column($rows, 'collected')), 'type' => 'money'],
-            ],
-            [
-                ['key' => 'month', 'label' => 'Month', 'type' => 'text'],
-                ['key' => 'loans', 'label' => 'Loans disbursed', 'type' => 'number', 'total' => true],
-                ['key' => 'disbursed', 'label' => 'Disbursed', 'type' => 'money', 'total' => true],
                 ['key' => 'collected', 'label' => 'Collected', 'type' => 'money', 'total' => true],
             ],
             $rows
@@ -927,131 +1210,170 @@ class ReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | ACTIVITY
+    | INCOME
     |--------------------------------------------------------------------------
     */
 
-    private function disbursedBase(array $f)
+    private function buildIncome(array $f): array
     {
-        return DB::table('loans as l')
-            ->leftJoin('customers as c', 'c.id', '=', 'l.customer_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'l.branch_id')
-            ->whereBetween('l.disbursed_at', $this->period($f))
-            ->when($f['branch_id'], fn($q, $id) => $q->where('l.branch_id', $id));
-    }
-
-    private function buildDisbursements(array $f, int $limit): array
-    {
-        $base = $this->disbursedBase($f);
-
-        $rows = $this->toRows(
-            (clone $base)
-                ->orderByDesc('l.disbursed_at')
-                ->limit($limit)
-                ->selectRaw("
-                    l.disbursed_at as disbursed_on,
-                    l.loan_number,
-                    COALESCE(c.name, '—') as customer,
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    COALESCE(l.principal_amount, 0) as amount,
-                    l.status
-                ")
-                ->get()
-        );
-
-        $t = (clone $base)->selectRaw('COUNT(*) as loans, COALESCE(SUM(l.principal_amount), 0) as amount')->first();
-
-        return $this->result(
-            [
-                ['label' => 'Loans disbursed', 'value' => $t->loans, 'type' => 'number'],
-                ['label' => 'Total disbursed', 'value' => $t->amount, 'type' => 'money'],
-                ['label' => 'Average loan size', 'value' => $t->loans > 0 ? $t->amount / $t->loans : 0, 'type' => 'money'],
-            ],
-            [
-                ['key' => 'disbursed_on', 'label' => 'Date', 'type' => 'date'],
-                ['key' => 'loan_number', 'label' => 'Loan', 'type' => 'text'],
-                ['key' => 'customer', 'label' => 'Customer', 'type' => 'text'],
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'amount', 'label' => 'Amount', 'type' => 'money', 'total' => true],
-                ['key' => 'status', 'label' => 'Status', 'type' => 'text'],
-            ],
-            $rows
-        );
-    }
-
-    private function buildDisbursementProduct(array $f, int $limit): array
-    {
-        if (!$this->has('loans', 'loan_product_id') || !$this->has('loan_products', 'name')) {
-            return $this->unavailable('This report needs loans.loan_product_id and a loan_products table with a name column.');
+        if ($m = $this->repaymentsNeed()) {
+            return $this->blank($m);
         }
 
-        $rows = $this->toRows(
-            $this->disbursedBase($f)
-                ->leftJoin('loan_products as p', 'p.id', '=', 'l.loan_product_id')
-                ->groupByRaw("COALESCE(p.name, 'Unassigned')")
-                ->orderByRaw('SUM(l.principal_amount) DESC')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(p.name, 'Unassigned') as product,
-                    COUNT(*) as loans,
-                    COALESCE(SUM(l.principal_amount), 0) as amount,
-                    COALESCE(AVG(l.principal_amount), 0) as average
-                ")
-                ->get()
-        );
+        $parts = $this->incomeParts();
 
-        $amount = array_sum(array_column($rows, 'amount'));
-
-        foreach ($rows as &$r) {
-            $r['share'] = $this->pct($r['amount'], $amount);
+        if (!$parts) {
+            return $this->blank('No interest, fee or penalty columns were found on the repayments table, so income cannot be separated from principal. Open Reports → Diagnostics and add your real column names to config/reports.php.');
         }
-        unset($r);
+
+        $income = '(' . implode(' + ', array_map(fn($c) => "COALESCE(r.$c, 0)", $parts)) . ')';
+
+        $q = $this->repaymentsBase($f)->whereRaw("$income > 0");
+
+        $this->search($q, $f, [$this->rx('reference'), $this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        $interest = $this->n($this->rx('interest'));
+        $fees = $this->n($this->rx('fees'));
+        $penalty = $this->n($this->rx('penalty'));
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('paid_at', 'Paid on', 'datetime', $this->rx('paid_at')),
+                $this->c('reference', 'Reference', 'text', $this->rx('reference')),
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('interest', 'Interest', 'money', $this->rx('interest'), true),
+                $this->c('fees', 'Fees', 'money', $this->rx('fees'), true),
+                $this->c('penalty', 'Penalty', 'money', $this->rx('penalty'), true),
+                $this->c('income', 'Total income', 'money', $income, true),
+                $this->c('amount', 'Payment received', 'money', $this->rx('amount'), true),
+            ],
+            'order' => [$this->rx('paid_at') . ' DESC', 'r.id DESC'],
+            'summary' => [
+                ['label' => 'Interest income', 'expr' => "COALESCE(SUM($interest), 0)", 'type' => 'money'],
+                ['label' => 'Fee income', 'expr' => "COALESCE(SUM($fees), 0)", 'type' => 'money'],
+                ['label' => 'Penalty income', 'expr' => "COALESCE(SUM($penalty), 0)", 'type' => 'money'],
+                ['label' => 'Total income', 'expr' => "COALESCE(SUM($income), 0)", 'type' => 'money'],
+            ],
+        ]) + ['searchable' => true];
+    }
+
+    private function buildIncomeSummary(array $f): array
+    {
+        $parts = $this->repaymentsNeed() ? [] : $this->incomeParts();
+        $hasLoanFees = $this->feeExpr() !== '0' && S::col('loans', 'disbursed_at');
+
+        if (!$parts && !$hasLoanFees) {
+            return $this->blank('No income columns were found (interest, fees or penalties on repayments, or fees on loans). Open Reports → Diagnostics and add your real column names to config/reports.php.');
+        }
+
+        $repay = collect();
+
+        if ($parts) {
+            $paid = 'r.' . S::col('repayments', 'paid_at');
+
+            $repay = $this->repaymentsBase($f)
+                ->groupByRaw("DATE_FORMAT($paid, '%Y-%m')")
+                ->selectRaw("DATE_FORMAT($paid, '%Y-%m') as ym,
+                    COALESCE(SUM({$this->n($this->rx('interest'))}), 0) as interest,
+                    COALESCE(SUM({$this->n($this->rx('fees'))}), 0) as fees,
+                    COALESCE(SUM({$this->n($this->rx('penalty'))}), 0) as penalty")
+                ->get()
+                ->keyBy('ym');
+        }
+
+        $disb = collect();
+
+        if ($hasLoanFees) {
+            $d = $this->lf('disbursed_at');
+
+            $disb = $this->loansBase($f)
+                ->whereBetween($d, $this->period($f))
+                ->groupByRaw("DATE_FORMAT($d, '%Y-%m')")
+                ->selectRaw("DATE_FORMAT($d, '%Y-%m') as ym, COALESCE(SUM({$this->feeExpr()}), 0) as fees")
+                ->get()
+                ->keyBy('ym');
+        }
+
+        $rows = $repay->keys()->merge($disb->keys())->unique()->sort()->values()->map(function ($ym) use ($repay, $disb) {
+            $interest = (float) ($repay[$ym]->interest ?? 0);
+            $fees = (float) ($repay[$ym]->fees ?? 0);
+            $penalty = (float) ($repay[$ym]->penalty ?? 0);
+            $upfront = (float) ($disb[$ym]->fees ?? 0);
+
+            return [
+                'month' => $this->monthLabel($ym),
+                'interest' => $interest,
+                'fees' => $fees,
+                'upfront' => $upfront,
+                'penalty' => $penalty,
+                'total' => $interest + $fees + $upfront + $penalty,
+            ];
+        })->all();
 
         return $this->result(
             [
-                ['label' => 'Total disbursed', 'value' => $amount, 'type' => 'money'],
-                ['label' => 'Loans disbursed', 'value' => array_sum(array_column($rows, 'loans')), 'type' => 'number'],
+                ['label' => 'Interest income', 'value' => array_sum(array_column($rows, 'interest')), 'type' => 'money'],
+                ['label' => 'Fee income', 'value' => array_sum(array_column($rows, 'fees')) + array_sum(array_column($rows, 'upfront')), 'type' => 'money'],
+                ['label' => 'Penalty income', 'value' => array_sum(array_column($rows, 'penalty')), 'type' => 'money'],
+                ['label' => 'Total income', 'value' => array_sum(array_column($rows, 'total')), 'type' => 'money'],
             ],
             [
-                ['key' => 'product', 'label' => 'Loan product', 'type' => 'text'],
-                ['key' => 'loans', 'label' => 'Loans', 'type' => 'number', 'total' => true],
-                ['key' => 'amount', 'label' => 'Disbursed', 'type' => 'money', 'total' => true],
-                ['key' => 'average', 'label' => 'Average loan', 'type' => 'money'],
-                ['key' => 'share', 'label' => '% of disbursements', 'type' => 'percent'],
+                ['key' => 'month', 'label' => 'Month', 'type' => 'text'],
+                ['key' => 'interest', 'label' => 'Interest', 'type' => 'money', 'total' => true],
+                ['key' => 'fees', 'label' => 'Fees on repayments', 'type' => 'money', 'total' => true],
+                ['key' => 'upfront', 'label' => 'Fees at disbursement', 'type' => 'money', 'total' => true],
+                ['key' => 'penalty', 'label' => 'Penalties', 'type' => 'money', 'total' => true],
+                ['key' => 'total', 'label' => 'Total income', 'type' => 'money', 'total' => true],
             ],
             $rows
         );
     }
 
-    private function buildApplications(array $f, int $limit): array
+    /*
+    |--------------------------------------------------------------------------
+    | DISBURSEMENTS
+    |--------------------------------------------------------------------------
+    */
+
+    private function buildDisbursements(array $f): array
     {
-        $rows = $this->toRows(
-            DB::table('loan_applications as a')
-                ->leftJoin('customers as c', 'c.id', '=', 'a.customer_id')
-                ->whereBetween('a.created_at', $this->period($f))
-                ->when($f['branch_id'], fn($q, $id) => $q->where('c.branch_id', $id))
-                ->groupBy('a.status')
-                ->orderByRaw('COUNT(*) DESC')
-                ->limit($limit)
-                ->selectRaw('a.status, COUNT(*) as applications, COALESCE(SUM(a.amount), 0) as amount')
-                ->get()
-        );
+        if ($m = $this->need([['loans', 'principal'], ['loans', 'disbursed_at']])) {
+            return $this->blank($m);
+        }
 
-        $pending = collect($rows)->firstWhere('status', 'pending');
+        $d = $this->lf('disbursed_at');
+        $pr = $this->n($this->lf('principal'));
+        $fees = $this->feeExpr();
 
-        return $this->result(
-            [
-                ['label' => 'Total applications', 'value' => array_sum(array_column($rows, 'applications')), 'type' => 'number'],
-                ['label' => 'Pending', 'value' => $pending['applications'] ?? 0, 'type' => 'number'],
-                ['label' => 'Total requested', 'value' => array_sum(array_column($rows, 'amount')), 'type' => 'money'],
+        $q = $this->loansBase($f)->whereBetween($d, $this->period($f));
+        $this->search($q, $f, [$this->loanNo(), $this->custName(), $this->cx('phone')]);
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('disbursed', 'Disbursed on', 'date', $d),
+                $this->c('loan_number', 'Loan', 'text', $this->loanNo()),
+                $this->c('customer', 'Customer', 'text', $this->custName()),
+                $this->c('phone', 'Phone', 'text', $this->cx('phone')),
+                $this->c('branch', 'Branch', 'text', $this->branchName()),
+                $this->c('product', 'Product', 'text', $this->productName()),
+                $this->c('officer', 'Loan officer', 'text', $this->officerName()),
+                $this->c('principal', 'Principal', 'money', $pr, true),
+                $this->c('rate', 'Interest rate', 'percent', $this->lf('rate')),
+                $this->c('term', 'Term', 'number', $this->lf('term')),
+                $this->c('fees', 'Fees charged', 'money', $fees === '0' ? 'NULL' : $fees, true),
+                $this->c('status', 'Status', 'text', $this->lf('status')),
             ],
-            [
-                ['key' => 'status', 'label' => 'Status', 'type' => 'text'],
-                ['key' => 'applications', 'label' => 'Applications', 'type' => 'number', 'total' => true],
-                ['key' => 'amount', 'label' => 'Amount requested', 'type' => 'money', 'total' => true],
+            'order' => ["$d DESC", 'l.id DESC'],
+            'summary' => [
+                ['label' => 'Loans disbursed', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Total disbursed', 'expr' => "COALESCE(SUM($pr), 0)", 'type' => 'money'],
+                ['label' => 'Average loan size', 'expr' => "COALESCE(AVG($pr), 0)", 'type' => 'money'],
             ],
-            $rows
-        );
+        ]) + ['searchable' => true];
     }
 
     /*
@@ -1060,164 +1382,226 @@ class ReportController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    private function buildCustomers(array $f, int $limit): array
+    private function customerBase(array $f, bool $dated)
     {
-        $rows = $this->toRows(
-            DB::table('customers as c')
-                ->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')
-                ->when($f['branch_id'], fn($q, $id) => $q->where('c.branch_id', $id))
-                ->groupBy('b.id', 'b.name')
-                ->orderBy('b.name')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    COUNT(*) as total,
-                    SUM(CASE WHEN c.status = 'active' THEN 1 ELSE 0 END) as active,
-                    SUM(CASE WHEN c.status = 'active' THEN 0 ELSE 1 END) as inactive
-                ")
-                ->get()
-        );
+        $table = S::table('customers');
+        $q = DB::table("$table as c");
 
-        $total = array_sum(array_column($rows, 'total'));
-        $inactive = array_sum(array_column($rows, 'inactive'));
+        $branchCol = S::col('customers', 'branch_id');
 
-        return $this->result(
-            [
-                ['label' => 'Total customers', 'value' => $total, 'type' => 'number'],
-                ['label' => 'Active', 'value' => array_sum(array_column($rows, 'active')), 'type' => 'number'],
-                ['label' => 'Inactive', 'value' => $inactive, 'type' => 'number'],
-                ['label' => 'Inactive share', 'value' => $this->pct($inactive, $total), 'type' => 'percent'],
-            ],
-            [
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'total', 'label' => 'Total', 'type' => 'number', 'total' => true],
-                ['key' => 'active', 'label' => 'Active', 'type' => 'number', 'total' => true],
-                ['key' => 'inactive', 'label' => 'Inactive', 'type' => 'number', 'total' => true],
-            ],
-            $rows
-        );
-    }
-
-    private function buildNewCustomers(array $f, int $limit): array
-    {
-        $rows = $this->toRows(
-            DB::table('customers as c')
-                ->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')
-                ->whereBetween('c.created_at', $this->period($f))
-                ->when($f['branch_id'], fn($q, $id) => $q->where('c.branch_id', $id))
-                ->groupBy('b.id', 'b.name')
-                ->orderByRaw('COUNT(*) DESC')
-                ->limit($limit)
-                ->selectRaw("COALESCE(b.name, 'Unassigned') as branch, COUNT(*) as new_customers")
-                ->get()
-        );
-
-        $total = array_sum(array_column($rows, 'new_customers'));
-
-        foreach ($rows as &$r) {
-            $r['share'] = $this->pct($r['new_customers'], $total);
-        }
-        unset($r);
-
-        return $this->result(
-            [
-                ['label' => 'New customers', 'value' => $total, 'type' => 'number'],
-                ['label' => 'Branches with registrations', 'value' => count($rows), 'type' => 'number'],
-            ],
-            [
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'new_customers', 'label' => 'New customers', 'type' => 'number', 'total' => true],
-                ['key' => 'share', 'label' => '% of new customers', 'type' => 'percent'],
-            ],
-            $rows
-        );
-    }
-
-    private function buildOutreach(array $f, int $limit): array
-    {
-        if (!$this->has('customers', 'gender')) {
-            return $this->unavailable('This report needs a gender column on the customers table.');
+        if (S::table('branches') && $branchCol) {
+            $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', "c.$branchCol");
         }
 
-        $label = "COALESCE(NULLIF(c.gender, ''), 'Not recorded')";
-
-        $rows = $this->toRows(
-            DB::table('customers as c')
-                ->leftJoin('loans as l', function ($join) {
-                    $join->on('l.customer_id', '=', 'c.id')->where('l.status', '=', 'active');
-                })
-                ->when($f['branch_id'], fn($q, $id) => $q->where('c.branch_id', $id))
-                ->groupByRaw($label)
-                ->orderByRaw('COUNT(DISTINCT c.id) DESC')
-                ->limit($limit)
-                ->selectRaw("
-                    $label as gender,
-                    COUNT(DISTINCT c.id) as clients,
-                    COUNT(DISTINCT l.customer_id) as borrowers
-                ")
-                ->get()
-        );
-
-        $clients = array_sum(array_column($rows, 'clients'));
-        $borrowers = array_sum(array_column($rows, 'borrowers'));
-
-        foreach ($rows as &$r) {
-            $r['share'] = $this->pct($r['clients'], $clients);
+        if (!empty($f['branch_id']) && $branchCol) {
+            $q->where("c.$branchCol", $f['branch_id']);
         }
-        unset($r);
 
-        return $this->result(
-            [
-                ['label' => 'Total clients', 'value' => $clients, 'type' => 'number'],
-                ['label' => 'Active borrowers', 'value' => $borrowers, 'type' => 'number'],
-            ],
-            [
-                ['key' => 'gender', 'label' => 'Gender', 'type' => 'text'],
-                ['key' => 'clients', 'label' => 'Clients', 'type' => 'number', 'total' => true],
-                ['key' => 'share', 'label' => '% of clients', 'type' => 'percent'],
-                ['key' => 'borrowers', 'label' => 'Active borrowers', 'type' => 'number', 'total' => true],
-            ],
-            $rows
-        );
+        $created = S::col('customers', 'created_at');
+
+        if ($dated && $created) {
+            $q->whereBetween("c.$created", $this->period($f));
+        }
+
+        return $q;
     }
 
-    private function buildDormant(array $f, int $limit): array
+    private function custBranchName(): string
     {
-        $phone = $this->has('customers', 'phone') ? 'c.phone' : 'NULL';
+        return (S::table('branches') && S::col('customers', 'branch_id'))
+            ? 'b.' . (S::col('branches', 'name') ?? 'id')
+            : 'NULL';
+    }
 
-        $rows = $this->toRows(
-            DB::table('customers as c')
-                ->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')
-                ->leftJoin('loans as l', 'l.customer_id', '=', 'c.id')
-                ->when($f['branch_id'], fn($q, $id) => $q->where('c.branch_id', $id))
-                ->groupBy('c.id', 'c.name', 'b.name')
-                ->havingRaw("SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END) = 0")
-                ->orderByRaw('MAX(l.disbursed_at) DESC')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(c.name, '—') as customer,
-                    $phone as phone,
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    COUNT(l.id) as loans_taken,
-                    MAX(l.disbursed_at) as last_disbursed
-                ")
-                ->get()
-        );
+    private function loanSubs(): array
+    {
+        $lt = S::table('loans');
+        $lc = S::col('loans', 'customer_id');
+        $ls = S::col('loans', 'status');
+        $lo = S::col('loans', 'outstanding');
+        $ld = S::col('loans', 'disbursed_at');
 
-        return $this->result(
-            [
-                ['label' => 'Dormant clients', 'value' => count($rows), 'type' => 'number'],
-                ['label' => 'Never borrowed', 'value' => count(array_filter($rows, fn($r) => (int) $r['loans_taken'] === 0)), 'type' => 'number'],
+        if (!$lt || !$lc) {
+            return ['count' => 'NULL', 'balance' => 'NULL', 'taken' => 'NULL', 'last' => 'NULL', 'none_active' => '1 = 1'];
+        }
+
+        $statusSql = $ls ? " AND lx.$ls IN " . $this->quoted(S::statuses('active')) : '';
+
+        return [
+            'count' => "(SELECT COUNT(*) FROM $lt lx WHERE lx.$lc = c.id$statusSql)",
+            'balance' => $lo ? "(SELECT COALESCE(SUM(lx.$lo), 0) FROM $lt lx WHERE lx.$lc = c.id$statusSql)" : 'NULL',
+            'taken' => "(SELECT COUNT(*) FROM $lt lx WHERE lx.$lc = c.id)",
+            'last' => $ld ? "(SELECT MAX(lx.$ld) FROM $lt lx WHERE lx.$lc = c.id)" : 'NULL',
+            'none_active' => "NOT EXISTS (SELECT 1 FROM $lt lx WHERE lx.$lc = c.id$statusSql)",
+        ];
+    }
+
+    private function customerStatusOptions(): array
+    {
+        $col = S::col('customers', 'status');
+
+        if (!$col) {
+            return [];
+        }
+
+        $values = DB::table(S::table('customers'))->whereNotNull($col)->distinct()->orderBy($col)->limit(50)->pluck($col)->map(fn($v) => (string) $v)->all();
+
+        return ['' => 'All'] + array_combine($values, $values);
+    }
+
+    private function customerRegister(array $f, bool $dated): array
+    {
+        if (!S::table('customers')) {
+            return $this->blank('The customers table was not found. Open Reports → Diagnostics.');
+        }
+
+        $q = $this->customerBase($f, $dated);
+
+        $statusCol = S::col('customers', 'status');
+
+        if ($statusCol && $f['status'] !== '') {
+            $q->where("c.$statusCol", $f['status']);
+        }
+
+        $name = S::personName('c');
+        $phone = S::ex('customers', 'phone', 'c');
+        $nid = S::ex('customers', 'national_id', 'c');
+
+        $this->search($q, $f, [$name, $phone, $nid]);
+
+        $subs = $this->loanSubs();
+        $created = S::ex('customers', 'created_at', 'c');
+
+        $data = $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('customer', 'Customer', 'text', $name),
+                $this->c('phone', 'Phone', 'text', $phone),
+                $this->c('national_id', 'ID number', 'text', $nid),
+                $this->c('gender', 'Gender', 'text', S::ex('customers', 'gender', 'c')),
+                $this->c('branch', 'Branch', 'text', $this->custBranchName()),
+                $this->c('status', 'Status', 'text', S::ex('customers', 'status', 'c')),
+                $this->c('registered', 'Registered', 'date', $created),
+                $this->c('active_loans', 'Active loans', 'number', $subs['count'], true),
+                $this->c('balance', 'Outstanding balance', 'money', $subs['balance'], true),
             ],
-            [
-                ['key' => 'customer', 'label' => 'Customer', 'type' => 'text'],
-                ['key' => 'phone', 'label' => 'Phone', 'type' => 'text'],
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'loans_taken', 'label' => 'Loans taken', 'type' => 'number'],
-                ['key' => 'last_disbursed', 'label' => 'Last disbursed', 'type' => 'date'],
+            'order' => [$created . ' DESC', 'c.id DESC'],
+            'summary' => [['label' => 'Customers', 'expr' => 'COUNT(*)', 'type' => 'number']],
+        ]);
+
+        return $data + ['status_options' => $this->customerStatusOptions(), 'status_label' => 'Customer status', 'searchable' => true];
+    }
+
+    private function buildCustomerRegister(array $f): array
+    {
+        return $this->customerRegister($f, false);
+    }
+
+    private function buildNewCustomers(array $f): array
+    {
+        return $this->customerRegister($f, true);
+    }
+
+    private function buildDormant(array $f): array
+    {
+        if (!S::table('customers') || !S::table('loans') || !S::col('loans', 'customer_id')) {
+            return $this->blank('This report needs the customers and loans tables linked by customer_id. Open Reports → Diagnostics.');
+        }
+
+        $subs = $this->loanSubs();
+
+        $q = $this->customerBase($f, false)->whereRaw($subs['none_active']);
+
+        $name = S::personName('c');
+        $phone = S::ex('customers', 'phone', 'c');
+
+        $this->search($q, $f, [$name, $phone]);
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('customer', 'Customer', 'text', $name),
+                $this->c('phone', 'Phone', 'text', $phone),
+                $this->c('branch', 'Branch', 'text', $this->custBranchName()),
+                $this->c('registered', 'Registered', 'date', S::ex('customers', 'created_at', 'c')),
+                $this->c('taken', 'Loans taken', 'number', $subs['taken']),
+                $this->c('last', 'Last disbursed', 'date', $subs['last']),
             ],
-            $rows
-        );
+            'order' => [$subs['last'] . ' DESC', 'c.id DESC'],
+            'summary' => [['label' => 'Dormant clients', 'expr' => 'COUNT(*)', 'type' => 'number']],
+        ]) + ['searchable' => true];
+    }
+
+    private function buildApplications(array $f): array
+    {
+        if ($m = $this->need([['applications', 'customer_id']])) {
+            return $this->blank($m);
+        }
+
+        $at = S::table('applications');
+        $q = DB::table("$at as a");
+
+        $custTable = S::table('customers');
+        $branchCol = S::col('customers', 'branch_id');
+        $joinC = $custTable !== null;
+
+        if ($joinC) {
+            $q->leftJoin("$custTable as c", 'c.id', '=', 'a.' . S::col('applications', 'customer_id'));
+        }
+
+        $joinB = $joinC && S::table('branches') && $branchCol;
+
+        if ($joinB) {
+            $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', "c.$branchCol");
+        }
+
+        if (!empty($f['branch_id']) && $joinC && $branchCol) {
+            $q->where("c.$branchCol", $f['branch_id']);
+        }
+
+        $created = S::col('applications', 'created_at');
+
+        if ($created) {
+            $q->whereBetween("a.$created", $this->period($f));
+        }
+
+        $statusCol = S::col('applications', 'status');
+
+        if ($statusCol && $f['status'] !== '') {
+            $q->where("a.$statusCol", $f['status']);
+        }
+
+        $name = $joinC ? S::personName('c') : 'NULL';
+        $phone = $joinC ? S::ex('customers', 'phone', 'c') : 'NULL';
+        $amount = S::ex('applications', 'amount', 'a');
+
+        $this->search($q, $f, [$name, $phone, 'CAST(a.id AS CHAR)']);
+
+        $statuses = $statusCol
+            ? DB::table($at)->whereNotNull($statusCol)->distinct()->orderBy($statusCol)->limit(50)->pluck($statusCol)->map(fn($v) => (string) $v)->all()
+            : [];
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('applied', 'Applied on', 'datetime', S::ex('applications', 'created_at', 'a')),
+                $this->c('application', 'Application no.', 'number', 'a.id'),
+                $this->c('customer', 'Customer', 'text', $name),
+                $this->c('phone', 'Phone', 'text', $phone),
+                $this->c('branch', 'Branch', 'text', $joinB ? 'b.' . (S::col('branches', 'name') ?? 'id') : 'NULL'),
+                $this->c('amount', 'Amount requested', 'money', $amount, true),
+                $this->c('status', 'Status', 'text', S::ex('applications', 'status', 'a')),
+            ],
+            'order' => [S::ex('applications', 'created_at', 'a') . ' DESC', 'a.id DESC'],
+            'summary' => [
+                ['label' => 'Applications', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Total requested', 'expr' => "COALESCE(SUM($amount), 0)", 'type' => 'money'],
+            ],
+        ]) + [
+            'status_options' => ['' => 'All statuses'] + array_combine($statuses, $statuses),
+            'status_label' => 'Status',
+            'searchable' => true,
+        ];
     }
 
     /*
@@ -1226,45 +1610,71 @@ class ReportController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    private function buildSavings(array $f, int $limit): array
+    private function buildSavingsRegister(array $f): array
     {
-        if (!$this->has('savings', 'balance') || !$this->has('savings', 'customer_id')) {
-            return $this->unavailable('This report needs a savings table with customer_id and balance columns.');
+        if ($m = $this->need([['savings', 'customer_id'], ['savings', 'balance']])) {
+            return $this->blank($m);
         }
 
-        $rows = $this->toRows(
-            DB::table('savings as s')
-                ->join('customers as c', 'c.id', '=', 's.customer_id')
-                ->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')
-                ->when($f['branch_id'], fn($q, $id) => $q->where('c.branch_id', $id))
-                ->groupBy('b.id', 'b.name')
-                ->orderByRaw('SUM(s.balance) DESC')
-                ->limit($limit)
-                ->selectRaw("
-                    COALESCE(b.name, 'Unassigned') as branch,
-                    COUNT(*) as accounts,
-                    COALESCE(SUM(s.balance), 0) as balance,
-                    COALESCE(AVG(s.balance), 0) as average
-                ")
-                ->get()
-        );
+        $st = S::table('savings');
+        $q = DB::table("$st as sv");
 
-        $balance = array_sum(array_column($rows, 'balance'));
-        $accounts = array_sum(array_column($rows, 'accounts'));
+        $custTable = S::table('customers');
+        $branchCol = S::col('customers', 'branch_id');
+        $joinC = $custTable !== null;
 
-        return $this->result(
-            [
-                ['label' => 'Savings accounts', 'value' => $accounts, 'type' => 'number'],
-                ['label' => 'Total savings', 'value' => $balance, 'type' => 'money'],
-                ['label' => 'Average balance', 'value' => $accounts > 0 ? $balance / $accounts : 0, 'type' => 'money'],
+        if ($joinC) {
+            $q->leftJoin("$custTable as c", 'c.id', '=', 'sv.' . S::col('savings', 'customer_id'));
+        }
+
+        $joinB = $joinC && S::table('branches') && $branchCol;
+
+        if ($joinB) {
+            $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', "c.$branchCol");
+        }
+
+        if (!empty($f['branch_id']) && $joinC && $branchCol) {
+            $q->where("c.$branchCol", $f['branch_id']);
+        }
+
+        $statusCol = S::col('savings', 'status');
+
+        if ($statusCol && $f['status'] !== '') {
+            $q->where("sv.$statusCol", $f['status']);
+        }
+
+        $name = $joinC ? S::personName('c') : 'NULL';
+        $phone = $joinC ? S::ex('customers', 'phone', 'c') : 'NULL';
+        $number = S::col('savings', 'number') ? 'sv.' . S::col('savings', 'number') : 'CAST(sv.id AS CHAR)';
+        $balance = $this->n(S::ex('savings', 'balance', 'sv'));
+
+        $this->search($q, $f, [$name, $phone, $number]);
+
+        $statuses = $statusCol
+            ? DB::table($st)->whereNotNull($statusCol)->distinct()->orderBy($statusCol)->limit(50)->pluck($statusCol)->map(fn($v) => (string) $v)->all()
+            : [];
+
+        return $this->register([
+            'query' => $q,
+            'columns' => [
+                $this->c('account', 'Account', 'text', $number),
+                $this->c('customer', 'Customer', 'text', $name),
+                $this->c('phone', 'Phone', 'text', $phone),
+                $this->c('branch', 'Branch', 'text', $joinB ? 'b.' . (S::col('branches', 'name') ?? 'id') : 'NULL'),
+                $this->c('balance', 'Balance', 'money', $balance, true),
+                $this->c('status', 'Status', 'text', S::ex('savings', 'status', 'sv')),
+                $this->c('opened', 'Opened', 'date', S::ex('savings', 'created_at', 'sv')),
             ],
-            [
-                ['key' => 'branch', 'label' => 'Branch', 'type' => 'text'],
-                ['key' => 'accounts', 'label' => 'Accounts', 'type' => 'number', 'total' => true],
-                ['key' => 'balance', 'label' => 'Balance', 'type' => 'money', 'total' => true],
-                ['key' => 'average', 'label' => 'Average balance', 'type' => 'money'],
+            'order' => ["$balance DESC", 'sv.id'],
+            'summary' => [
+                ['label' => 'Accounts', 'expr' => 'COUNT(*)', 'type' => 'number'],
+                ['label' => 'Total savings', 'expr' => "COALESCE(SUM($balance), 0)", 'type' => 'money'],
+                ['label' => 'Average balance', 'expr' => "COALESCE(AVG($balance), 0)", 'type' => 'money'],
             ],
-            $rows
-        );
+        ]) + [
+            'status_options' => ['' => 'All statuses'] + array_combine($statuses, $statuses),
+            'status_label' => 'Status',
+            'searchable' => true,
+        ];
     }
 }

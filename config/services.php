@@ -22,6 +22,13 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+   'finoq' => [
+    'base_url' => env('FINOQ_BASE_URL', 'https://api.finoq.africa'),
+    'username' => env('FINOQ_API_USERNAME'),
+    'password' => env('FINOQ_API_PASSWORD'),
+    'webhook_secret' => env('FINOQ_WEBHOOK_SECRET'),
+],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

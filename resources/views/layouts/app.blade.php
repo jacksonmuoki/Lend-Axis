@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
       x-data="lendAxisLayout()"
@@ -38,6 +39,7 @@
             'cash' => 'Cash Management',
             'accounting' => 'Accounting',
             'mpesa' => 'M-Pesa Transactions',
+            'mpesa-transactions' => 'M-Pesa Transactions',
             'reports' => 'Reports',
             'settings' => 'System Settings',
             'audit' => 'Audit Trail',
@@ -67,6 +69,7 @@
             'cash' => 'Monitor cash balances and transactions.',
             'accounting' => 'Manage financial records and accounts.',
             'mpesa' => 'Monitor M-Pesa transactions.',
+            'mpesa-transactions' => 'Monitor M-Pesa collections, disbursements and payment reconciliation.',
             'reports' => 'Analyse portfolio and operational performance.',
             'settings' => 'Configure system settings.',
             'audit' => 'Review system activities and changes.',
@@ -100,14 +103,18 @@
 
         /*
         |--------------------------------------------------------------------------
-        | Navigation configuration
+        | Navigation helper
         |--------------------------------------------------------------------------
-        | $item(label, route, active pattern, lucide icon, permission)
-        | A null permission means every signed-in user can see the item.
-        | Pass role_access = true for items limited to privileged roles.
         */
 
-        $item = fn (string $label, string $route, string $active, string $icon, ?string $permission = null, bool $roleAccess = false) => [
+        $item = fn (
+            string $label,
+            string $route,
+            string $active,
+            string $icon,
+            ?string $permission = null,
+            bool $roleAccess = false
+        ) => [
             'label' => $label,
             'route' => $route,
             'active' => $active,
@@ -115,6 +122,12 @@
             'permission' => $permission,
             'role_access' => $roleAccess,
         ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Navigation
+        |--------------------------------------------------------------------------
+        */
 
         $navigation = [
 
@@ -140,22 +153,22 @@
             [
                 'heading' => 'Customers & Lending',
                 'items' => [
-    $item('Customers', 'customers.index', 'customers.*', 'contact', 'view customers'),
-    $item('Customer Approvals', 'customer-approvals.index', 'customer-approvals.*', 'user-check', 'view customer approvals'),
-    $item('KYC & Documents', 'kyc.index', 'kyc.*', 'file-check', 'view kyc'),
-    $item('Guarantors', 'guarantors.index', 'guarantors.*', 'users-round', 'view guarantors'),
-    $item('Guarantor Approvals', 'guarantor-approvals.index', 'guarantor-approvals.*', 'clipboard-check', 'view guarantor approvals'),
+                    $item('Customers', 'customers.index', 'customers.*', 'contact', 'view customers'),
+                    $item('Customer Approvals', 'customer-approvals.index', 'customer-approvals.*', 'user-check', 'view customer approvals'),
+                    $item('KYC & Documents', 'kyc.index', 'kyc.*', 'file-check', 'view kyc'),
+                    $item('Guarantors', 'guarantors.index', 'guarantors.*', 'users-round', 'view guarantors'),
+                    $item('Guarantor Approvals', 'guarantor-approvals.index', 'guarantor-approvals.*', 'clipboard-check', 'view guarantor approvals'),
 
-    $item('Loan Products', 'loan-products.index', 'loan-products.*', 'package', 'view loan products'),
-    $item('Book Loan', 'loan-applications.create', 'loan-applications.create', 'file-plus', 'create loan applications'),
-    $item('Loan Applications', 'loan-applications.index', 'loan-applications.*', 'file-text', 'view loan applications'),
-    $item('Loan Approvals', 'approvals.index', 'approvals.*', 'badge-check', 'view approvals'),
+                    $item('Loan Products', 'loan-products.index', 'loan-products.*', 'package', 'view loan products'),
+                    $item('Book Loan', 'loan-applications.create', 'loan-applications.create', 'file-plus', 'create loan applications'),
+                    $item('Loan Applications', 'loan-applications.index', 'loan-applications.*', 'file-text', 'view loan applications'),
+                    $item('Loan Approvals', 'approvals.index', 'approvals.*', 'badge-check', 'view approvals'),
 
-    $item('Disbursements', 'disbursements.index', 'disbursements.*', 'send', 'view disbursements'),
-    $item('Loans', 'loans.index', 'loans.*', 'wallet', 'view loans'),
-    $item('Repayments', 'repayments.index', 'repayments.*', 'banknote', 'view repayments'),
-    $item('Savings', 'savings.index', 'savings.*', 'piggy-bank', 'view savings'),
-],
+                    $item('Disbursements', 'disbursements.index', 'disbursements.*', 'send', 'view disbursements'),
+                    $item('Loans', 'loans.index', 'loans.*', 'wallet', 'view loans'),
+                    $item('Repayments', 'repayments.index', 'repayments.*', 'banknote', 'view repayments'),
+                    $item('Savings', 'savings.index', 'savings.*', 'piggy-bank', 'view savings'),
+                ],
             ],
 
             [
@@ -163,7 +176,16 @@
                 'items' => [
                     $item('Cash Management', 'cash.index', 'cash.*', 'wallet-cards', 'view cash'),
                     $item('Accounting', 'accounting.index', 'accounting.*', 'calculator', 'view accounting'),
-                    $item('M-Pesa Transactions', 'mpesa.index', 'mpesa.*', 'smartphone', 'view mpesa'),
+
+                    // Only Super Admin and Operations Manager
+                    $item(
+                        'M-Pesa Transactions',
+                        'mpesa-transactions.index',
+                        'mpesa-transactions.*',
+                        'smartphone',
+                        null,
+                        true
+                    ),
                 ],
             ],
 
@@ -190,8 +212,6 @@
         |--------------------------------------------------------------------------
         | Permission filtering
         |--------------------------------------------------------------------------
-        | Keep permitted navigation items visible even if their routes
-        | have not yet been implemented. They will show "Soon".
         */
 
         $navigation = collect($navigation)
@@ -303,7 +323,6 @@
             color: var(--text);
         }
 
-        /* Helper classes used across views */
         .app-text {
             color: var(--text);
         }
@@ -317,7 +336,8 @@
             border-color: var(--line);
         }
 
-        /* ---------- Sidebar ---------- */
+        /* Sidebar */
+
         .sidebar-link {
             position: relative;
             display: flex;
@@ -376,7 +396,8 @@
             border-radius: 10px;
         }
 
-        /* ---------- Topbar and menus ---------- */
+        /* Topbar and menus */
+
         .icon-btn {
             display: inline-flex;
             align-items: center;
@@ -425,7 +446,8 @@
             color: var(--bad);
         }
 
-        /* ---------- Alerts ---------- */
+        /* Alerts */
+
         .alert {
             display: flex;
             align-items: flex-start;
@@ -448,7 +470,8 @@
             border-color: color-mix(in srgb, var(--bad) 28%, transparent);
         }
 
-        /* ---------- Layout ---------- */
+        /* Layout */
+
         .app-content {
             min-height: calc(100vh - 64px - 61px);
         }

@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -19,11 +20,27 @@ use App\Http\Controllers\LoanApplicationSubmissionController;
 use App\Http\Controllers\LoanDisbursementController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportBrowserController;
 use App\Http\Controllers\CustomReportController;
+use App\Http\Controllers\MpesaTransactionController;
+
+
+/*
+|--------------------------------------------------------------------------
+| Public Routes
+|--------------------------------------------------------------------------
+*/
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
+
+
+/*
+|--------------------------------------------------------------------------
+| Guest Authentication Routes
+|--------------------------------------------------------------------------
+*/
 
 Route::middleware('guest')->group(function () {
 
@@ -32,9 +49,18 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:10,1');
+
 });
 
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated Application Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::middleware('auth')->group(function () {
+
 
     /*
     |--------------------------------------------------------------------------
@@ -45,9 +71,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
 
+
+
+        Route::middleware(['auth'])->group(function () {
+    Route::get('/mpesa-transactions', [MpesaTransactionController::class, 'index'])
+        ->name('mpesa-transactions.index');
+
+    Route::get('/mpesa-transactions/{mpesaTransaction}', [MpesaTransactionController::class, 'show'])
+        ->name('mpesa-transactions.show');
+});
     /*
     |--------------------------------------------------------------------------
-    | Reports (custom builder routes must come before /{report})
+    | Reports
     |--------------------------------------------------------------------------
     */
 
@@ -55,7 +90,17 @@ Route::middleware('auth')->group(function () {
         ->name('reports.')
         ->group(function () {
 
-            Route::get('/', [ReportController::class, 'index'])->name('index');
+            // Main reports dashboard
+            Route::get('/', [ReportController::class, 'index'])
+                ->name('index');
+
+            // Report browser
+            Route::get('/browser', [ReportBrowserController::class, 'index'])
+                ->name('browser');
+
+            // Report diagnostics
+            Route::get('/diagnostics', [ReportController::class, 'diagnostics'])
+                ->name('diagnostics');
 
             // Custom report builder
             Route::get('/custom', [CustomReportController::class, 'index'])
@@ -71,10 +116,12 @@ Route::middleware('auth')->group(function () {
                 ->whereNumber('id')
                 ->name('custom.destroy');
 
-            // Standard reports (portfolio, par, arrears, npl, collections, ...)
+            // Standard reports
             Route::get('/{report}', [ReportController::class, 'show'])
                 ->name('show');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -87,7 +134,8 @@ Route::middleware('auth')->group(function () {
         ->controller(LoanApplicationSubmissionController::class)
         ->group(function () {
 
-            Route::get('/', 'index')->name('index');
+            Route::get('/', 'index')
+                ->name('index');
 
             Route::get('/{application}', 'show')
                 ->whereNumber('application')
@@ -96,7 +144,9 @@ Route::middleware('auth')->group(function () {
             Route::patch('/{application}/submit', 'submit')
                 ->whereNumber('application')
                 ->name('submit');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -110,9 +160,15 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
-            Route::get('/applications/{application}', 'show')->name('show');
-            Route::post('/applications/{application}', 'store')->name('store');
+
+            Route::get('/applications/{application}', 'show')
+                ->name('show');
+
+            Route::post('/applications/{application}', 'store')
+                ->name('store');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -126,8 +182,11 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
+
             Route::get('/{loan}', 'show')->name('show');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -141,14 +200,21 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
+
             Route::get('/create', 'create')->name('create');
+
             Route::post('/', 'store')->name('store');
 
             Route::get('/{user}', 'show')->name('show');
+
             Route::get('/{user}/edit', 'edit')->name('edit');
+
             Route::put('/{user}', 'update')->name('update');
+
             Route::patch('/{user}/status', 'toggle')->name('toggle');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -194,7 +260,9 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('record')
             ->defaults('type', $type)
             ->name("{$type}.destroy");
+
     }
+
 
     /*
     |--------------------------------------------------------------------------
@@ -208,15 +276,21 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
+
             Route::get('/create', 'create')->name('create');
+
             Route::post('/', 'store')->name('store');
 
             Route::get('/{customer}', 'show')->name('show');
+
             Route::get('/{customer}/edit', 'edit')->name('edit');
+
             Route::put('/{customer}', 'update')->name('update');
 
             Route::patch('/{customer}/status', 'toggle')->name('toggle');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -236,7 +310,9 @@ Route::middleware('auth')->group(function () {
 
             Route::patch('/{customer}/reject', 'reject')
                 ->name('reject');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -250,18 +326,25 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
+
             Route::get('/create', 'create')->name('create');
+
             Route::post('/', 'store')->name('store');
 
             Route::get('/{guarantor}', 'show')->name('show');
+
             Route::get('/{guarantor}/edit', 'edit')->name('edit');
+
             Route::put('/{guarantor}', 'update')->name('update');
 
             Route::patch('/{guarantor}/status', 'updateStatus')
                 ->name('status');
 
-            Route::delete('/{guarantor}', 'destroy')->name('destroy');
+            Route::delete('/{guarantor}', 'destroy')
+                ->name('destroy');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -281,7 +364,9 @@ Route::middleware('auth')->group(function () {
 
             Route::patch('/{guarantor}/reject', 'reject')
                 ->name('reject');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -303,7 +388,9 @@ Route::middleware('auth')->group(function () {
 
             Route::post('/{savings}/deposit', 'storeDeposit')
                 ->name('deposit.store');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -317,11 +404,15 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
+
             Route::get('/create', 'create')->name('create');
+
             Route::post('/', 'store')->name('store');
 
             Route::get('/{loanProduct}', 'show')->name('show');
+
             Route::get('/{loanProduct}/edit', 'edit')->name('edit');
+
             Route::put('/{loanProduct}', 'update')->name('update');
 
             Route::patch('/{loanProduct}/status', 'toggle')
@@ -329,7 +420,9 @@ Route::middleware('auth')->group(function () {
 
             Route::delete('/{loanProduct}', 'destroy')
                 ->name('destroy');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -348,7 +441,9 @@ Route::middleware('auth')->group(function () {
                 ->name('customer-lookup');
 
             Route::post('/', 'store')->name('store');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -378,7 +473,9 @@ Route::middleware('auth')->group(function () {
             Route::patch('/{application}/return', 'returnApplication')
                 ->whereNumber('application')
                 ->name('return');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -392,13 +489,19 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
 
             Route::get('/', 'index')->name('index');
+
             Route::get('/create', 'create')->name('create');
+
             Route::post('/', 'store')->name('store');
 
             Route::get('/{role}/edit', 'edit')->name('edit');
+
             Route::put('/{role}', 'update')->name('update');
+
             Route::delete('/{role}', 'destroy')->name('destroy');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
@@ -408,4 +511,5 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
+
 });

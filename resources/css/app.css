@@ -1,6 +1,14 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* =========================================================
+   LENDAXIS - GLOBAL DESIGN SYSTEM
+   Professional Microfinance Management Platform
+   ========================================================= */
+
+/* ---------- LIGHT THEME ---------- */
 
 :root {
     /* Surfaces */
@@ -11,30 +19,35 @@
 
     /* Text and lines */
     --text: #1a2332;
-    --muted: #5f6b7a;
-    --line: #dfe3e8;
-    --track: #e5e8ec;
+    --muted: #647184;
+    --line: #e1e5eb;
+    --track: #e9edf2;
 
-    /* Brand (kept the same variable names so existing markup still works) */
+    /* Brand */
     --navy: #1e3a5f;
     --blue: #2b5c9e;
     --teal: #3d6b80;
 
     /* Status */
-    --good: #2f7a52;
-    --warn: #9a6a1a;
-    --bad: #a63a3a;
+    --good: #278052;
+    --warn: #a66b16;
+    --bad: #b33c3c;
+    --info: #3478b9;
 
     /* Tables */
     --table-head: #f7f8fa;
-    --row-hover: #f5f7fa;
-    --row-stripe: #fafbfc;
+    --row-hover: #f3f6fa;
+    --row-stripe: #fafbfd;
 
+    /* Borders and effects */
     --radius: 8px;
-    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+    --shadow: 0 1px 3px rgba(16, 24, 40, .06),
+              0 1px 2px rgba(16, 24, 40, .04);
 
     color-scheme: light;
 }
+
+/* ---------- DARK THEME ---------- */
 
 :root.dark {
     --bg: #0f1419;
@@ -45,7 +58,7 @@
     --text: #e6eaef;
     --muted: #9099a6;
     --line: #2a323d;
-    --track: #2a323d;
+    --track: #303a47;
 
     --navy: #9db8d9;
     --blue: #6e9bd1;
@@ -54,20 +67,28 @@
     --good: #5aa87e;
     --warn: #d1a04d;
     --bad: #d17474;
+    --info: #75a9db;
 
     --table-head: #1b222b;
-    --row-hover: #1c242e;
+    --row-hover: #202a36;
     --row-stripe: #141a21;
 
-    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .3);
+    --shadow: 0 1px 3px rgba(0, 0, 0, .3);
 
     color-scheme: dark;
 }
 
+/* =========================================================
+   BASE STYLES
+   ========================================================= */
+
 @layer base {
+
     html {
-        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        font-family: 'Inter', system-ui, -apple-system,
+                     'Segoe UI', Roboto, Arial, sans-serif;
         scroll-behavior: smooth;
+        font-size: 14px;
     }
 
     body {
@@ -89,6 +110,20 @@
         @apply transition-colors duration-150;
     }
 
+    input,
+    select,
+    textarea {
+        color: var(--text);
+    }
+
+    a {
+        transition: color .15s ease;
+    }
+
+    ::selection {
+        background: color-mix(in srgb, var(--blue) 20%, transparent);
+    }
+
     :focus-visible {
         outline: 2px solid var(--blue);
         outline-offset: 2px;
@@ -99,15 +134,25 @@
             scroll-behavior: auto;
         }
 
-        * {
+        *,
+        *::before,
+        *::after {
             transition: none !important;
             animation: none !important;
         }
     }
 }
 
+/* =========================================================
+   COMPONENTS
+   ========================================================= */
+
 @layer components {
-    /* ---------- Cards ---------- */
+
+    /* =====================================================
+       CARDS
+       ===================================================== */
+
     .app-card {
         background: var(--card);
         border: 1px solid var(--line);
@@ -115,15 +160,39 @@
         box-shadow: var(--shadow);
     }
 
-    /* ---------- Form controls ---------- */
+    .app-card-header {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+        background: var(--head);
+    }
+
+    .app-card-body {
+        padding: 16px 18px;
+    }
+
+    .app-card-footer {
+        padding: 12px 18px;
+        border-top: 1px solid var(--line);
+        background: var(--head);
+    }
+
+    /* =====================================================
+       FORM CONTROLS
+       ===================================================== */
+
     .app-input {
-        background: var(--card);
+        display: block;
+        width: 100%;
+        min-height: 38px;
+        padding: 8px 11px;
         color: var(--text);
+        background: var(--card);
         border: 1px solid var(--line);
         border-radius: 6px;
-        width: 100%;
-        padding: 0.5rem 0.75rem;
         outline: none;
+        font-size: 13px;
+        transition: border-color .15s ease,
+                    box-shadow .15s ease;
     }
 
     .app-input::placeholder {
@@ -133,30 +202,57 @@
 
     .app-input:focus {
         border-color: var(--blue);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
+        box-shadow: 0 0 0 3px
+            color-mix(in srgb, var(--blue) 15%, transparent);
+    }
+
+    .app-input:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+        background: var(--btn);
+    }
+
+    textarea.app-input {
+        min-height: 90px;
+        resize: vertical;
+    }
+
+    select.app-input {
+        cursor: pointer;
     }
 
     .app-muted {
         color: var(--muted);
     }
 
-    /* ---------- Buttons ---------- */
+    /* =====================================================
+       BUTTONS
+       ===================================================== */
+
     .app-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.875rem;
-        font-weight: 500;
+        gap: 7px;
+        padding: 8px 13px;
+        font-size: 13px;
+        font-weight: 600;
         color: var(--text);
         background: var(--btn);
         border: 1px solid var(--line);
         border-radius: 6px;
         cursor: pointer;
+        white-space: nowrap;
+        transition: all .15s ease;
     }
 
     .app-btn:hover {
         background: var(--track);
+    }
+
+    .app-btn:disabled {
+        opacity: .55;
+        cursor: not-allowed;
     }
 
     .app-btn-primary {
@@ -166,26 +262,55 @@
     }
 
     .app-btn-primary:hover {
+        color: #ffffff;
         background: var(--navy);
         border-color: var(--navy);
     }
 
     :root.dark .app-btn-primary {
-        color: #0f1419;
+        color: #101820;
     }
 
-    :root.dark .app-btn-primary:hover {
-        background: var(--navy);
-        border-color: var(--navy);
+    .app-btn-secondary {
+        color: var(--text);
+        background: var(--card);
+        border-color: var(--line);
     }
 
-    /* ---------- Status badges ---------- */
+    .app-btn-success {
+        color: #ffffff;
+        background: var(--good);
+        border-color: var(--good);
+    }
+
+    .app-btn-danger {
+        color: #ffffff;
+        background: var(--bad);
+        border-color: var(--bad);
+    }
+
+    .app-btn-sm {
+        padding: 5px 9px;
+        font-size: 12px;
+    }
+
+    .app-btn-lg {
+        padding: 10px 18px;
+        font-size: 14px;
+    }
+
+    /* =====================================================
+       STATUS BADGES
+       ===================================================== */
+
     .app-badge {
         display: inline-flex;
         align-items: center;
-        padding: 0.125rem 0.5rem;
-        font-size: 12px;
-        font-weight: 500;
+        justify-content: center;
+        gap: 5px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 600;
         line-height: 1.5;
         color: var(--muted);
         background: var(--btn);
@@ -197,76 +322,90 @@
     .app-badge-good {
         color: var(--good);
         background: color-mix(in srgb, var(--good) 10%, transparent);
-        border-color: color-mix(in srgb, var(--good) 28%, transparent);
+        border-color: color-mix(in srgb, var(--good) 25%, transparent);
     }
 
     .app-badge-warn {
         color: var(--warn);
         background: color-mix(in srgb, var(--warn) 10%, transparent);
-        border-color: color-mix(in srgb, var(--warn) 28%, transparent);
+        border-color: color-mix(in srgb, var(--warn) 25%, transparent);
     }
 
     .app-badge-bad {
         color: var(--bad);
         background: color-mix(in srgb, var(--bad) 10%, transparent);
-        border-color: color-mix(in srgb, var(--bad) 28%, transparent);
+        border-color: color-mix(in srgb, var(--bad) 25%, transparent);
     }
 
-    /* ---------- Tables ----------
-       Usage:
-       <div class="table-wrap">
-         <table class="app-table">
-           <thead><tr><th>Name</th><th class="num">Amount</th></tr></thead>
-           <tbody><tr><td>...</td><td class="num">...</td></tr></tbody>
-         </table>
-       </div>
-       Add .app-table-striped for alternating rows, .app-table-compact for denser rows.
-    */
+    .app-badge-info {
+        color: var(--info);
+        background: color-mix(in srgb, var(--info) 10%, transparent);
+        border-color: color-mix(in srgb, var(--info) 25%, transparent);
+    }
+
+    /* =====================================================
+       PROFESSIONAL TABLES
+       ===================================================== */
+
     .table-wrap {
         width: 100%;
         overflow-x: auto;
         background: var(--card);
         border: 1px solid var(--line);
-        border-radius: var(--radius);
+        border-radius: 8px;
         box-shadow: var(--shadow);
     }
 
     .app-table {
         width: 100%;
-        border-collapse: separate;
+        border-collapse: collapse;
         border-spacing: 0;
-        font-size: 14px;
+        font-size: 13px;
         color: var(--text);
     }
 
-    .app-table th,
-    .app-table td {
-        padding: 0.75rem 1rem;
-        text-align: left;
-        vertical-align: middle;
-        border-bottom: 1px solid var(--line);
-    }
+    /* Table header */
 
     .app-table thead th {
-        position: sticky;
-        top: 0;
-        z-index: 1;
+        padding: 10px 14px;
+        text-align: left;
+        vertical-align: middle;
         background: var(--table-head);
         color: var(--muted);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.01em;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .045em;
         white-space: nowrap;
         border-bottom: 1px solid var(--line);
     }
 
+    /* Table body */
+
+    .app-table tbody td {
+        padding: 9px 14px;
+        text-align: left;
+        vertical-align: middle;
+        font-size: 13px;
+        line-height: 1.4;
+        border-bottom: 1px solid var(--line);
+    }
+
     .app-table tbody tr:last-child td {
-        border-bottom: 0;
+        border-bottom: none;
+    }
+
+    /* Hover */
+
+    .app-table tbody tr {
+        transition: background .15s ease;
     }
 
     .app-table tbody tr:hover td {
         background: var(--row-hover);
     }
+
+    /* Striped rows */
 
     .app-table-striped tbody tr:nth-child(even) td {
         background: var(--row-stripe);
@@ -276,27 +415,302 @@
         background: var(--row-hover);
     }
 
-    .app-table-compact th,
-    .app-table-compact td {
-        padding: 0.5rem 0.75rem;
+    /* Compact tables */
+
+    .app-table-compact thead th {
+        padding: 7px 11px;
+        font-size: 10px;
     }
 
-    /* Numeric columns: right-aligned with fixed-width digits */
+    .app-table-compact tbody td {
+        padding: 7px 11px;
+        font-size: 12px;
+    }
+
+    /* Alignment */
+
     .app-table .num {
         text-align: right;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
 
-    /* Row-level status accents (subtle left marker) */
-    .app-table tr.row-good td:first-child { box-shadow: inset 3px 0 0 var(--good); }
-    .app-table tr.row-warn td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
-    .app-table tr.row-bad  td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+    .app-table .center {
+        text-align: center;
+    }
+
+    /* Row status indicators */
+
+    .app-table tr.row-good td:first-child {
+        box-shadow: inset 3px 0 0 var(--good);
+    }
+
+    .app-table tr.row-warn td:first-child {
+        box-shadow: inset 3px 0 0 var(--warn);
+    }
+
+    .app-table tr.row-bad td:first-child {
+        box-shadow: inset 3px 0 0 var(--bad);
+    }
+
+    /* Table links */
+
+    .app-table a {
+        color: var(--blue);
+        font-weight: 500;
+        text-decoration: none;
+    }
+
+    .app-table a:hover {
+        text-decoration: underline;
+    }
+
+    /* Table action buttons */
+
+    .app-table .app-btn {
+        padding: 5px 9px;
+        font-size: 11px;
+        border-radius: 5px;
+    }
 
     /* Empty state */
+
     .app-table-empty {
-        padding: 2rem 1rem;
+        padding: 32px 16px;
         text-align: center;
         color: var(--muted);
+        font-size: 13px;
+    }
+
+    /* =====================================================
+       TABLE PAGINATION
+       ===================================================== */
+
+    .table-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 11px 14px;
+        background: var(--card);
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    /* =====================================================
+       DIVIDERS
+       ===================================================== */
+
+    .app-divider {
+        height: 1px;
+        background: var(--line);
+        border: 0;
+        margin: 14px 0;
+    }
+
+    /* =====================================================
+       DROPDOWNS
+       ===================================================== */
+
+    .app-dropdown {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .10);
+        overflow: hidden;
+    }
+
+    .app-dropdown a,
+    .app-dropdown button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 9px 13px;
+        color: var(--text);
+        text-align: left;
+        font-size: 13px;
+    }
+
+    .app-dropdown a:hover,
+    .app-dropdown button:hover {
+        background: var(--row-hover);
+    }
+
+    /* =====================================================
+       ALERTS
+       ===================================================== */
+
+    .app-alert {
+        padding: 11px 14px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font-size: 13px;
+    }
+
+    .app-alert-success {
+        color: var(--good);
+        background: color-mix(in srgb, var(--good) 9%, transparent);
+        border-color: color-mix(in srgb, var(--good) 25%, transparent);
+    }
+
+    .app-alert-warning {
+        color: var(--warn);
+        background: color-mix(in srgb, var(--warn) 9%, transparent);
+        border-color: color-mix(in srgb, var(--warn) 25%, transparent);
+    }
+
+    .app-alert-danger {
+        color: var(--bad);
+        background: color-mix(in srgb, var(--bad) 9%, transparent);
+        border-color: color-mix(in srgb, var(--bad) 25%, transparent);
+    }
+
+    .app-alert-info {
+        color: var(--info);
+        background: color-mix(in srgb, var(--info) 9%, transparent);
+        border-color: color-mix(in srgb, var(--info) 25%, transparent);
+    }
+
+    /* =====================================================
+       STATISTIC CARDS
+       ===================================================== */
+
+    .stat-card {
+        padding: 16px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    .stat-value {
+        margin-top: 5px;
+        color: var(--text);
+        font-size: 23px;
+        font-weight: 700;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .stat-description {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 11px;
+    }
+
+    /* =====================================================
+       PAGE HEADERS
+       ===================================================== */
+
+    .page-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .page-title {
+        color: var(--text);
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -.025em;
+    }
+
+    .page-subtitle {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    /* =====================================================
+       SCROLLBARS
+       ===================================================== */
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--track) transparent;
+    }
+
+    *::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+
+    *::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        background: var(--track);
+        border-radius: 10px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background: var(--muted);
+    }
+}
+
+/* =========================================================
+   RESPONSIVE STYLES
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+    .page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .page-title {
+        font-size: 19px;
+    }
+
+    .app-card-body {
+        padding: 13px;
+    }
+
+    .app-table {
+        min-width: 700px;
+    }
+
+    .app-table thead th,
+    .app-table tbody td {
+        padding: 8px 10px;
+    }
+
+    .stat-value {
+        font-size: 20px;
+    }
+
+    .table-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 480px) {
+
+    body {
+        font-size: 13px;
+    }
+
+    .app-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+
+    .app-input {
+        min-height: 36px;
     }
 }

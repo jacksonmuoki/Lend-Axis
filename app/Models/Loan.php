@@ -86,6 +86,11 @@ class Loan extends Model
         return $this->hasOne(LoanDisbursement::class);
     }
 
+    public function repayments(): HasMany
+    {
+        return $this->hasMany(LoanRepayment::class);
+    }
+
     public function repaymentSchedules(): HasMany
     {
         return $this->hasMany(LoanRepaymentSchedule::class);

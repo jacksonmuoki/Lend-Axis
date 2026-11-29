@@ -1,0 +1,568 @@
+
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Logical tables
+    |--------------------------------------------------------------------------
+    */
+
+    'tables' => [
+        'loans' => ['loans'],
+        'customers' => ['customers'],
+        'branches' => ['branches'],
+        'regions' => ['regions'],
+        'areas' => ['areas'],
+        'products' => ['loan_products'],
+        'users' => ['users'],
+
+        'repayments' => ['loan_repayments'],
+        'allocations' => ['loan_repayment_allocations'],
+        'schedule' => ['loan_repayment_schedules'],
+        'disbursements' => ['loan_disbursements'],
+
+        'applications' => ['loan_applications'],
+        'application_approvals' => ['loan_application_approvals'],
+        'approval_logs' => ['loan_application_approval_logs'],
+        'processing_fee_payments' => ['loan_processing_fee_payments'],
+
+        'savings' => ['savings_accounts'],
+        'savings_transactions' => ['savings_transactions'],
+
+        'businesses' => ['customer_businesses'],
+        'guarantors' => ['guarantors'],
+        'customer_documents' => ['customer_documents'],
+        'customer_addresses' => ['customer_addresses'],
+        'customer_employments' => ['customer_employments'],
+        'customer_next_of_kin' => ['customer_next_of_kin'],
+        'customer_guarantors' => ['customer_guarantors'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Logical columns
+    |--------------------------------------------------------------------------
+    */
+
+    'columns' => [
+
+        'loans' => [
+            'id' => ['id'],
+            'application_id' => ['loan_application_id'],
+            'number' => ['loan_number'],
+            'customer_id' => ['customer_id'],
+            'branch_id' => ['branch_id'],
+            'product_id' => ['loan_product_id'],
+            'officer_id' => ['loan_officer_id'],
+            'disbursed_by' => ['disbursed_by'],
+
+            'principal' => ['principal_amount'],
+            'rate' => ['interest_rate'],
+            'interest_method' => ['interest_method'],
+            'rate_basis' => ['interest_rate_basis'],
+            'frequency' => ['repayment_frequency'],
+            'term' => ['repayment_term'],
+
+            'total_interest' => ['total_interest'],
+            'total_repayable' => ['total_repayable'],
+            'installment_amount' => ['installment_amount'],
+
+            'outstanding_principal' => ['outstanding_principal'],
+            'outstanding_interest' => ['outstanding_interest'],
+            'outstanding' => ['outstanding_balance'],
+
+            'first_payment_date' => ['first_payment_date'],
+            'maturity' => ['maturity_date'],
+            'disbursed_at' => ['disbursed_at'],
+            'status' => ['status'],
+
+            'created_at' => ['created_at'],
+            'updated_at' => ['updated_at'],
+        ],
+
+        'customers' => [
+            'id' => ['id'],
+            'number' => ['customer_number'],
+            'name' => ['name', 'full_name'],
+            'first_name' => ['first_name'],
+            'middle_name' => ['middle_name'],
+            'last_name' => ['last_name'],
+
+            'national_id' => ['national_id'],
+            'national_id_type' => ['national_id_type'],
+            'passport_number' => ['passport_number'],
+            'kra_pin' => ['kra_pin'],
+
+            'gender' => ['gender'],
+            'date_of_birth' => ['date_of_birth'],
+            'marital_status' => ['marital_status'],
+
+            'phone' => ['phone'],
+            'alternative_phone' => ['alternative_phone'],
+            'email' => ['email'],
+
+            'county' => ['county'],
+            'sub_county' => ['sub_county'],
+            'ward' => ['ward'],
+            'village' => ['village'],
+            'estate' => ['estate'],
+            'physical_address' => ['physical_address'],
+            'postal_address' => ['postal_address'],
+
+            'employment_status' => ['employment_status'],
+            'occupation' => ['occupation'],
+            'employer_name' => ['employer_name'],
+            'business_name' => ['business_name'],
+            'business_type' => ['business_type'],
+            'monthly_income' => ['monthly_income'],
+            'monthly_expenses' => ['monthly_expenses'],
+            'work_address' => ['work_address'],
+
+            'next_of_kin_name' => ['next_of_kin_name'],
+            'next_of_kin_relationship' => ['next_of_kin_relationship'],
+            'next_of_kin_phone' => ['next_of_kin_phone'],
+            'next_of_kin_id_number' => ['next_of_kin_id_number'],
+            'next_of_kin_address' => ['next_of_kin_address'],
+
+            'branch_id' => ['branch_id'],
+            'officer_id' => ['loan_officer_id'],
+            'status' => ['status'],
+            'is_active' => ['is_active'],
+            'blacklisted' => ['blacklisted'],
+            'blacklist_reason' => ['blacklist_reason'],
+            'created_by' => ['created_by'],
+            'created_at' => ['created_at'],
+            'updated_at' => ['updated_at'],
+        ],
+
+        'branches' => [
+            'id' => ['id'],
+            'area_id' => ['area_id'],
+            'name' => ['name'],
+            'code' => ['code'],
+            'phone' => ['phone'],
+            'email' => ['email'],
+            'address' => ['address'],
+            'city' => ['city'],
+            'is_head_office' => ['is_head_office'],
+            'is_active' => ['is_active'],
+            'created_at' => ['created_at'],
+        ],
+
+        'regions' => [
+            'id' => ['id'],
+            'name' => ['name'],
+            'code' => ['code'],
+            'description' => ['description'],
+            'is_active' => ['is_active'],
+            'created_at' => ['created_at'],
+        ],
+
+        'areas' => [
+            'id' => ['id'],
+            'region_id' => ['region_id'],
+            'name' => ['name'],
+            'code' => ['code'],
+            'description' => ['description'],
+            'is_active' => ['is_active'],
+            'created_at' => ['created_at'],
+        ],
+
+        'products' => [
+            'id' => ['id'],
+            'name' => ['name'],
+            'code' => ['code'],
+            'description' => ['description'],
+            'minimum_amount' => ['minimum_amount'],
+            'maximum_amount' => ['maximum_amount'],
+            'rate' => ['interest_rate'],
+            'interest_method' => ['interest_method'],
+            'rate_basis' => ['interest_rate_basis'],
+            'minimum_term' => ['minimum_term'],
+            'maximum_term' => ['maximum_term'],
+            'frequency' => ['repayment_frequency'],
+            'processing_fee_type' => ['processing_fee_type'],
+            'processing_fee_value' => ['processing_fee_value'],
+            'minimum_processing_fee' => ['minimum_processing_fee'],
+            'maximum_processing_fee' => ['maximum_processing_fee'],
+            'requires_guarantor' => ['requires_guarantor'],
+            'minimum_guarantors' => ['minimum_guarantors'],
+            'is_active' => ['is_active'],
+            'created_by' => ['created_by'],
+            'created_at' => ['created_at'],
+        ],
+
+        'users' => [
+            'id' => ['id'],
+            'name' => ['name'],
+            'email' => ['email'],
+            'employee_number' => ['employee_number'],
+            'phone' => ['phone'],
+            'job_title' => ['job_title'],
+            'branch_id' => ['branch_id'],
+            'area_id' => ['area_id'],
+            'region_id' => ['region_id'],
+            'is_active' => ['is_active'],
+            'created_at' => ['created_at'],
+        ],
+
+        'repayments' => [
+            'id' => ['id'],
+            'loan_id' => ['loan_id'],
+            'customer_id' => ['customer_id'],
+            'receipt_number' => ['receipt_number'],
+            'amount' => ['amount'],
+            'method' => ['payment_method'],
+            'reference' => ['reference'],
+            'received_by' => ['received_by'],
+            'paid_at' => ['paid_at'],
+            'notes' => ['notes'],
+            'status' => ['status'],
+            'created_at' => ['created_at'],
+        ],
+
+        'allocations' => [
+            'id' => ['id'],
+            'repayment_id' => ['loan_repayment_id'],
+            'schedule_id' => ['loan_repayment_schedule_id'],
+            'principal' => ['principal_amount'],
+            'interest' => ['interest_amount'],
+            'amount' => ['amount'],
+            'created_at' => ['created_at'],
+        ],
+
+        'schedule' => [
+            'id' => ['id'],
+            'loan_id' => ['loan_id'],
+            'number' => ['installment_number'],
+            'due_date' => ['due_date'],
+            'principal_due' => ['principal_due'],
+            'interest_due' => ['interest_due'],
+            'due' => ['total_due'],
+            'principal_paid' => ['principal_paid'],
+            'interest_paid' => ['interest_paid'],
+            'paid' => ['total_paid'],
+            'balance' => ['balance_after'],
+            'status' => ['status'],
+            'paid_at' => ['paid_at'],
+            'created_at' => ['created_at'],
+        ],
+
+        'disbursements' => [
+            'id' => ['id'],
+            'loan_id' => ['loan_id'],
+            'application_id' => ['loan_application_id'],
+            'amount' => ['amount'],
+            'method' => ['payment_method'],
+            'reference' => ['reference'],
+            'disbursed_by' => ['disbursed_by'],
+            'disbursed_at' => ['disbursed_at'],
+            'notes' => ['notes'],
+            'created_at' => ['created_at'],
+        ],
+
+        'applications' => [
+            'id' => ['id'],
+            'number' => ['application_number'],
+            'customer_id' => ['customer_id'],
+            'product_id' => ['loan_product_id'],
+            'branch_id' => ['branch_id'],
+            'officer_id' => ['loan_officer_id'],
+            'booked_by' => ['booked_by'],
+
+            'amount' => ['requested_amount'],
+            'requested_amount' => ['requested_amount'],
+            'term' => ['repayment_term'],
+            'frequency' => ['repayment_frequency'],
+
+            'rate' => ['interest_rate'],
+            'interest_method' => ['interest_method'],
+            'rate_basis' => ['interest_rate_basis'],
+
+            'processing_fee_type' => ['processing_fee_type'],
+            'processing_fee_value' => ['processing_fee_value'],
+            'processing_fee_amount' => ['processing_fee_amount'],
+            'processing_fee_status' => ['processing_fee_status'],
+            'processing_fee_paid_at' => ['processing_fee_paid_at'],
+
+            'status' => ['status'],
+            'approved_amount' => ['approved_amount'],
+            'approved_term' => ['approved_term'],
+            'disbursed_amount' => ['disbursed_amount'],
+            'disbursed_at' => ['disbursed_at'],
+            'disbursement_method' => ['disbursement_method'],
+            'disbursement_reference' => ['disbursement_reference'],
+            'disbursed_by' => ['disbursed_by'],
+            'officer_notes' => ['loan_officer_notes'],
+            'submitted_at' => ['submitted_at'],
+            'created_at' => ['created_at'],
+            'updated_at' => ['updated_at'],
+        ],
+
+        'application_approvals' => [
+            'id' => ['id'],
+            'application_id' => ['loan_application_id'],
+            'stage' => ['stage'],
+            'decision' => ['decision'],
+            'approver_id' => ['approver_id'],
+            'comments' => ['comments'],
+            'decided_at' => ['decided_at'],
+            'created_at' => ['created_at'],
+        ],
+
+        'approval_logs' => [
+            'id' => ['id'],
+            'application_id' => ['loan_application_id'],
+            'stage' => ['stage'],
+            'action' => ['action'],
+            'performed_by' => ['performed_by'],
+            'comments' => ['comments'],
+            'previous_status' => ['previous_status'],
+            'new_status' => ['new_status'],
+            'performed_at' => ['performed_at'],
+            'created_at' => ['created_at'],
+        ],
+
+        'processing_fee_payments' => [
+            'id' => ['id'],
+            'application_id' => ['loan_application_id'],
+            'amount' => ['amount'],
+            'method' => ['payment_method'],
+            'reference' => ['transaction_reference'],
+            'status' => ['status'],
+            'received_by' => ['received_by'],
+            'confirmed_by' => ['confirmed_by'],
+            'paid_at' => ['paid_at'],
+            'confirmed_at' => ['confirmed_at'],
+            'notes' => ['notes'],
+            'created_at' => ['created_at'],
+        ],
+
+        'savings' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'branch_id' => ['branch_id'],
+            'number' => ['account_number'],
+            'balance' => ['balance'],
+            'status' => ['status'],
+            'opened_by' => ['opened_by'],
+            'opened_at' => ['opened_at'],
+            'created_at' => ['created_at'],
+        ],
+
+        'savings_transactions' => [
+            'id' => ['id'],
+            'account_id' => ['savings_account_id'],
+            'number' => ['transaction_number'],
+            'type' => ['type'],
+            'amount' => ['amount'],
+            'balance_before' => ['balance_before'],
+            'balance_after' => ['balance_after'],
+            'method' => ['payment_method'],
+            'reference' => ['reference'],
+            'application_id' => ['related_loan_application_id'],
+            'received_by' => ['received_by'],
+            'notes' => ['notes'],
+            'status' => ['status'],
+            'created_at' => ['created_at'],
+        ],
+
+        'businesses' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'name' => ['business_name'],
+            'type' => ['business_type'],
+            'category' => ['business_category'],
+            'registration_number' => ['registration_number'],
+            'ownership_type' => ['ownership_type'],
+            'owner_position' => ['owner_position'],
+            'number_of_owners' => ['number_of_owners'],
+            'nature' => ['nature_of_business'],
+            'products_services' => ['products_services'],
+            'established_date' => ['established_date'],
+            'county' => ['county'],
+            'sub_county' => ['sub_county'],
+            'ward' => ['ward'],
+            'village' => ['village'],
+            'estate' => ['estate'],
+            'physical_address' => ['physical_address'],
+            'phone' => ['business_phone'],
+            'email' => ['business_email'],
+            'monthly_sales' => ['monthly_sales'],
+            'monthly_expenses' => ['monthly_expenses'],
+            'monthly_profit' => ['monthly_profit'],
+            'employees' => ['number_of_employees'],
+            'permanent_employees' => ['permanent_employees'],
+            'casual_employees' => ['casual_employees'],
+            'premises_type' => ['premises_type'],
+            'monthly_rent' => ['monthly_rent'],
+            'landlord_name' => ['landlord_name'],
+            'landlord_phone' => ['landlord_phone'],
+            'permit_number' => ['business_permit_number'],
+            'permit_expiry' => ['permit_expiry_date'],
+            'description' => ['business_description'],
+            'is_active' => ['is_active'],
+            'created_at' => ['created_at'],
+        ],
+
+        'guarantors' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'registered_customer_id' => ['registered_guarantor_id'],
+            'name' => ['full_name'],
+            'national_id' => ['national_id'],
+            'phone' => ['phone'],
+            'alternative_phone' => ['alternative_phone'],
+            'email' => ['email'],
+            'relationship' => ['relationship'],
+            'county' => ['county'],
+            'sub_county' => ['sub_county'],
+            'ward' => ['ward'],
+            'village' => ['village'],
+            'address' => ['physical_address'],
+            'occupation' => ['occupation'],
+            'employer' => ['employer_name'],
+            'monthly_income' => ['monthly_income'],
+            'guarantee_amount' => ['guarantee_amount'],
+            'status' => ['status'],
+            'notes' => ['notes'],
+            'created_by' => ['created_by'],
+            'approved_by' => ['approved_by'],
+            'approved_at' => ['approved_at'],
+            'rejected_by' => ['rejected_by'],
+            'rejection_reason' => ['rejection_reason'],
+            'created_at' => ['created_at'],
+        ],
+
+        'customer_documents' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'type' => ['document_type'],
+            'name' => ['document_name'],
+            'file_path' => ['file_path'],
+            'mime_type' => ['mime_type'],
+            'file_size' => ['file_size'],
+            'uploaded_by' => ['uploaded_by'],
+            'created_at' => ['created_at'],
+        ],
+
+        'customer_addresses' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'type' => ['address_type'],
+            'county' => ['county'],
+            'sub_county' => ['sub_county'],
+            'ward' => ['ward'],
+            'village' => ['village'],
+            'estate' => ['estate'],
+            'physical_address' => ['physical_address'],
+            'postal_address' => ['postal_address'],
+            'effective_from' => ['effective_from'],
+            'effective_to' => ['effective_to'],
+            'is_current' => ['is_current'],
+            'created_at' => ['created_at'],
+        ],
+
+        'customer_employments' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'status' => ['employment_status'],
+            'occupation' => ['occupation'],
+            'employer' => ['employer_name'],
+            'business_name' => ['business_name'],
+            'business_type' => ['business_type'],
+            'monthly_income' => ['monthly_income'],
+            'monthly_expenses' => ['monthly_expenses'],
+            'work_address' => ['work_address'],
+            'started_at' => ['started_at'],
+            'ended_at' => ['ended_at'],
+            'is_current' => ['is_current'],
+            'created_at' => ['created_at'],
+        ],
+
+        'customer_next_of_kin' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'name' => ['full_name'],
+            'relationship' => ['relationship'],
+            'phone' => ['phone'],
+            'national_id' => ['national_id'],
+            'address' => ['address'],
+            'is_primary' => ['is_primary'],
+            'created_at' => ['created_at'],
+        ],
+
+        'customer_guarantors' => [
+            'id' => ['id'],
+            'customer_id' => ['customer_id'],
+            'guarantor_customer_id' => ['guarantor_customer_id'],
+            'name' => ['full_name'],
+            'national_id' => ['national_id'],
+            'phone' => ['phone'],
+            'relationship' => ['relationship'],
+            'address' => ['address'],
+            'status' => ['status'],
+            'created_at' => ['created_at'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Loan status groups
+    |--------------------------------------------------------------------------
+    */
+
+    'status' => [
+        'active' => [
+            'active',
+            'disbursed',
+            'running',
+            'open',
+            'current',
+            'ongoing',
+            'performing',
+        ],
+
+        'closed' => [
+            'closed',
+            'paid',
+            'cleared',
+            'completed',
+            'settled',
+            'fully_paid',
+            'repaid',
+        ],
+
+        'written_off' => [
+            'written_off',
+            'writtenoff',
+            'write_off',
+            'charged_off',
+        ],
+
+        'other' => [
+            'pending',
+            'rejected',
+            'draft',
+            'approved',
+            'submitted',
+            'cancelled',
+            'canceled',
+            'declined',
+            'returned',
+            'pending_disbursement',
+            'awaiting_disbursement',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Arrears calculation source
+    |--------------------------------------------------------------------------
+    */
+
+    'arrears_source' => 'auto',
+
+];
