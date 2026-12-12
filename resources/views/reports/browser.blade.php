@@ -1,240 +1,158 @@
-@extends('layouts.app')
+<?php
 
-@section('title', 'Reports')
+// app/Http/Controllers/Concerns/BrowsesReports.php
+// Used inside ReportController, so it can call that class's report builders.
 
-@section('content')
-<style>
-.report-page{padding:16px;min-width:0;color:#243447}
-.report-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
-.report-head h1{font-size:20px;font-weight:700;margin:0}
-.report-panel{background:#fff;border:1px solid #d9e2ec;border-radius:7px;padding:13px;margin-bottom:14px}
-.report-filters{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px}
-.report-filters label{display:block;font-size:11px;font-weight:700;color:#526273;margin-bottom:4px}
-.report-filters input,.report-filters select{width:100%;height:34px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;background:#fff}
-.report-actions{display:flex;gap:7px;align-items:end;flex-wrap:wrap}
-.report-btn{border:1px solid #cbd5e1;border-radius:4px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;background:#f8fafc;color:#243447;cursor:pointer}
-.report-btn.primary{background:#155e9a;color:#fff;border-color:#155e9a}
-.report-title{font-size:16px;font-weight:700;margin:0 0 3px}
-.report-sub{font-size:11px;color:#64748b;margin-bottom:10px}
-.report-table-wrap{width:100%;overflow:auto;border:1px solid #cbd5e1}
-.report-table{border-collapse:collapse;width:100%;min-width:1100px;font-size:11px;white-space:nowrap}
-.report-table th{background:#dcecf8;color:#173b59;font-weight:700;text-align:left;border:1px solid #b9ccdc;padding:7px 8px;position:sticky;top:0}
-.report-table td{border:1px solid #d6dee6;padding:6px 8px;vertical-align:top}
-.report-table tbody tr:nth-child(even){background:#f7fafc}
-.report-empty{padding:25px;text-align:center;color:#64748b;font-size:13px}
-.report-notice{padding:8px 10px;background:#fff8e6;border:1px solid #f0d58a;color:#765500;font-size:12px;margin-bottom:10px}
-.report-quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px}
-.report-quick a{display:block;border:1px solid #d9e2ec;border-radius:6px;padding:11px;text-decoration:none;color:#243447;background:#fff}
-.report-quick strong{display:block;font-size:12px}.report-quick small{font-size:11px;color:#64748b}
-@media(max-width:850px){.report-filters{grid-template-columns:repeat(2,minmax(130px,1fr))}}
-@media print{
- @page{size:landscape;margin:8mm}
- body{background:#fff!important}
- .report-page{padding:0}
- .no-print,.report-filters,.report-head .report-btn{display:none!important}
- .report-panel{border:0;padding:0}
- .report-table-wrap{overflow:visible;border:0}
- .report-table{min-width:0;width:100%;font-size:8px;white-space:normal}
- .report-table th,.report-table td{padding:3px;border:1px solid #999}
+namespace App\Http\Controllers\Concerns;
+
+use App\Support\ReportAccess;
+use App\Support\ReportSchema as S;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+trait BrowsesReports
+{
+    public function browser(Request $request)
+    {
+        $input = $request->validate([
+            'report' => 'nullable|string|max:60',
+            'major' => 'nullable|string|max:60',
+            'period' => 'nullable|in:today,week,month,quarter,year,custom',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date',
+            'branch_id' => 'nullable|integer',
+            'status' => 'nullable|string|max:60',
+            'q' => 'nullable|string|max:100',
+        ]);
+
+        $catalog = $this->catalog();
+
+        // Only the reports this user may open
+        $allowed = collect($catalog)
+            ->filter(fn ($meta, $key) => ReportAccess::allows($request->user(), $key));
+
+        $tree = $allowed
+            ->map(fn ($meta, $key) => ['key' => $key] + $meta)
+            ->groupBy('group')
+            ->map(fn ($items) => $items->all())
+            ->all();
+
+        $report = $input['report'] ?? null;
+        $meta = null;
+
+        if ($report) {
+            abort_unless(isset($catalog[$report]), 404);
+            abort_unless($allowed->has($report), 403, 'You do not have access to this report.');
+            $meta = $catalog[$report];
+        }
+
+        $range = $meta['range'] ?? 'month';
+        $period = $input['period'] ?? ($range === 'year' ? 'year' : 'month');
+        [$from, $to] = $this->periodRange($period, $range, $input);
+
+        $filters = [
+            'major' => $input['major'] ?? ($meta['group'] ?? ''),
+            'period' => $period,
+            'from' => $from,
+            'to' => $to,
+            'branch_id' => $input['branch_id'] ?? null,
+            'status' => (string) ($input['status'] ?? ($meta['status_default'] ?? '')),
+            'q' => trim((string) ($input['q'] ?? '')),
+        ];
+
+        $data = [];
+        $rows = null;
+
+        if ($report) {
+            $data = $this->{'build' . Str::studly($report)}($filters);
+
+            $data += ['columns' => [], 'rows' => [], 'query' => null, 'notice' => null, 'status_options' => []];
+
+            if ($request->query('export')) {
+                return $this->csv($report, $data);
+            }
+
+            $rows = $this->browserRows($request, $data);
+        }
+
+        $branchTable = S::table('branches');
+
+        return view('reports.index', [
+            'tree' => $tree,
+            'reportsMeta' => $allowed->map(fn ($m) => ['major' => $m['group'], 'title' => $m['title']])->all(),
+            'selectedReport' => $report,
+            'reportTitle' => $meta['title'] ?? null,
+            'filters' => $filters,
+            'periods' => ['today', 'week', 'month', 'quarter', 'year', 'custom'],
+            // Region and area filtering is not supported by the report builders yet
+            'regions' => [],
+            'areas' => [],
+            'branches' => $branchTable
+                ? DB::table($branchTable)
+                    ->selectRaw('id, NULL as area_id, ' . (S::col('branches', 'name') ?? 'id') . ' as name')
+                    ->orderBy('name')->get()
+                : [],
+            'statusMap' => collect(array_keys($data['status_options'] ?? []))
+                ->map(fn ($v) => (string) $v)->reject(fn ($v) => $v === '')->values()->all(),
+            'rows' => $rows,
+            'columns' => array_column($data['columns'] ?? [], 'label', 'key'),
+            'notices' => array_filter([$data['notice'] ?? null]),
+        ]);
+    }
+
+    private function periodRange(string $period, string $range, array $input): array
+    {
+        $today = now()->toDateString();
+        $monthStart = now()->startOfMonth()->toDateString();
+
+        return match ($period) {
+            'today' => [$today, $today],
+            'week' => [now()->startOfWeek()->toDateString(), $today],
+            'quarter' => [now()->startOfQuarter()->toDateString(), $today],
+            'year' => $this->defaultRange('year'),
+            'custom' => [$input['from'] ?? $monthStart, $input['to'] ?? $today],
+            default => $this->defaultRange($range === 'month_full' ? 'month_full' : 'month'),
+        };
+    }
+
+    private function browserRows(Request $request, array $data): LengthAwarePaginator
+    {
+        $types = array_column($data['columns'], 'type', 'key');
+
+        $format = function ($row) use ($types) {
+            $row = (array) $row;
+
+            foreach ($types as $key => $type) {
+                if (! isset($row[$key])) {
+                    continue;
+                }
+
+                $row[$key] = match ($type) {
+                    'money' => number_format((float) $row[$key], 2),
+                    'percent' => number_format((float) $row[$key], 1) . '%',
+                    'date' => substr((string) $row[$key], 0, 10),
+                    default => $row[$key],
+                };
+            }
+
+            return $row;
+        };
+
+        if ($data['query']) {
+            return $data['query']->paginate(self::PER_PAGE)->withQueryString()->through($format);
+        }
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $all = collect($data['rows']);
+
+        return new LengthAwarePaginator(
+            $all->forPage($page, self::PER_PAGE)->values()->map($format),
+            $all->count(),
+            self::PER_PAGE,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+    }
 }
-</style>
-
-<div class="report-page">
-    <div class="report-head">
-        <div>
-            <h1>Reports & Analytics</h1>
-            <div class="report-sub">Operational, portfolio, collections, customer and administration reports</div>
-        </div>
-        <a class="report-btn no-print" href="{{ route('reports.index') }}">Reports Home</a>
-    </div>
-
-    <form method="GET" action="{{ route('reports.browser') }}" class="report-panel no-print">
-        <div class="report-filters">
-            <div>
-                <label for="major">Report Category</label>
-                <select id="major" name="major">
-                    <option value="">All categories</option>
-                    @foreach(array_keys($tree) as $category)
-                        <option value="{{ $category }}" @selected(($filters['major'] ?? '') === $category)>{{ $category }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="report">Report</label>
-                <select id="report" name="report">
-                    <option value="">Select report</option>
-                    @foreach($reportsMeta as $key => $meta)
-                        <option value="{{ $key }}" data-major="{{ $meta['major'] }}" @selected($selectedReport === $key)>{{ $meta['title'] }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="period">Period</label>
-                <select id="period" name="period">
-                    @foreach($periods as $period)
-                        <option value="{{ $period }}" @selected(($filters['period'] ?? 'month') === $period)>{{ ucwords(str_replace('_',' ',$period)) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="q">Search</label>
-                <input id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Loan, customer, receipt, phone...">
-            </div>
-            <div>
-                <label for="from">From</label>
-                <input type="date" id="from" name="from" value="{{ $filters['from'] ?? '' }}">
-            </div>
-            <div>
-                <label for="to">To</label>
-                <input type="date" id="to" name="to" value="{{ $filters['to'] ?? '' }}">
-            </div>
-            <div>
-                <label for="region_id">Region</label>
-                <select id="region_id" name="region_id">
-                    <option value="">All regions</option>
-                    @foreach($regions as $region)
-                        <option value="{{ $region->id }}" @selected((string)($filters['region_id'] ?? '') === (string)$region->id)>{{ $region->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="area_id">Area</label>
-                <select id="area_id" name="area_id">
-                    <option value="">All areas</option>
-                    @foreach($areas as $area)
-                        <option value="{{ $area->id }}" data-region="{{ $area->region_id }}" @selected((string)($filters['area_id'] ?? '') === (string)$area->id)>{{ $area->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="branch_id">Branch</label>
-                <select id="branch_id" name="branch_id">
-                    <option value="">All branches</option>
-                    @foreach($branches as $branch)
-                        <option value="{{ $branch->id }}" data-area="{{ $branch->area_id }}" @selected((string)($filters['branch_id'] ?? '') === (string)$branch->id)>{{ $branch->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="status">Status</label>
-                <select id="status" name="status">
-                    <option value="">All statuses</option>
-                    @foreach($statusMap as $status)
-                        <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucwords(str_replace('_',' ',$status)) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="report-actions">
-                <button class="report-btn primary" type="submit">Run Report</button>
-                <a class="report-btn" href="{{ route('reports.browser') }}">Reset</a>
-            </div>
-        </div>
-    </form>
-
-    @if($selectedReport && $rows)
-        <div class="report-panel">
-            <div class="report-head">
-                <div>
-                    <h2 class="report-title">{{ $reportTitle }}</h2>
-                    <div class="report-sub">
-                        Period: {{ $filters['from'] ?? 'Any' }} to {{ $filters['to'] ?? 'Any' }}
-                        &nbsp; | &nbsp; Records: {{ number_format($rows->total()) }}
-                    </div>
-                </div>
-                <div class="report-actions no-print">
-                    <a class="report-btn primary" href="{{ request()->fullUrlWithQuery(['export'=>1]) }}">Export CSV</a>
-                    <button class="report-btn" type="button" onclick="window.print()">Print</button>
-                </div>
-            </div>
-
-            @foreach($notices as $notice)
-                <div class="report-notice">{{ $notice }}</div>
-            @endforeach
-
-            <div class="report-table-wrap">
-                <table class="report-table">
-                    <thead><tr>
-                        <th>#</th>
-                        @foreach($columns as $field => $label)
-                            <th>{{ $label }}</th>
-                        @endforeach
-                    </tr></thead>
-                    <tbody>
-                    @forelse($rows as $index => $row)
-                        <tr>
-                            <td>{{ $rows->firstItem() + $index }}</td>
-                            @foreach($columns as $field => $label)
-                                @php($value = data_get($row, $field))
-                                <td>
-                                    @if(is_numeric($value) && preg_match('/amount|balance|principal|income|due|paid/i', $field))
-                                        {{ number_format((float)$value, 2) }}
-                                    @elseif(is_bool($value) || in_array($field, ['is_active'], true))
-                                        {{ $value ? 'Yes' : 'No' }}
-                                    @else
-                                        {{ $value ?? '—' }}
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                    @empty
-                        <tr><td colspan="{{ count($columns) + 1 }}" class="report-empty">No records found for the selected filters.</td></tr>
-                    @endforelse
-                    </tbody>
-                </table>
-            </div>
-            <div class="no-print" style="margin-top:12px">{{ $rows->links() }}</div>
-        </div>
-    @elseif(!$selectedReport)
-        <div class="report-panel">
-            <h2 class="report-title">Choose a report</h2>
-            <div class="report-sub">Select a report above or open one of the available reports below.</div>
-            @foreach($tree as $category => $items)
-                <h3 style="font-size:13px;margin:14px 0 8px">{{ $category }}</h3>
-                <div class="report-quick">
-                    @foreach($items as $item)
-                        <a href="{{ route('reports.browser', ['report'=>$item['key']]) }}">
-                            <strong>{{ $item['title'] }}</strong>
-                            <small>{{ $item['description'] }}</small>
-                        </a>
-                    @endforeach
-                </div>
-            @endforeach
-        </div>
-    @endif
-</div>
-
-<script>
-(() => {
-    const major = document.getElementById('major');
-    const report = document.getElementById('report');
-    const region = document.getElementById('region_id');
-    const area = document.getElementById('area_id');
-    const branch = document.getElementById('branch_id');
-
-    major?.addEventListener('change', () => {
-        [...report.options].forEach((o, i) => {
-            if (!i) return;
-            o.hidden = !!major.value && o.dataset.major !== major.value;
-        });
-        report.value = '';
-    });
-
-    region?.addEventListener('change', () => {
-        [...area.options].forEach((o, i) => {
-            if (!i) return;
-            o.hidden = !!region.value && o.dataset.region !== region.value;
-        });
-        area.value = '';
-        area.dispatchEvent(new Event('change'));
-    });
-
-    area?.addEventListener('change', () => {
-        [...branch.options].forEach((o, i) => {
-            if (!i) return;
-            o.hidden = !!area.value && o.dataset.area !== area.value;
-        });
-        branch.value = '';
-    });
-})();
-</script>
-@endsection

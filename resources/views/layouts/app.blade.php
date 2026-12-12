@@ -35,11 +35,13 @@
             'disbursements' => 'Disbursements',
             'loans' => 'Loans',
             'repayments' => 'Repayments',
+            'manual-repayments' => 'Manual Repayments',
             'savings' => 'Savings',
             'cash' => 'Cash Management',
             'accounting' => 'Accounting',
             'mpesa' => 'M-Pesa Transactions',
             'mpesa-transactions' => 'M-Pesa Transactions',
+            'daraja' => 'Daraja Transactions',
             'reports' => 'Reports',
             'settings' => 'System Settings',
             'audit' => 'Audit Trail',
@@ -65,11 +67,13 @@
             'disbursements' => 'Manage approved loan disbursements.',
             'loans' => 'Monitor active and completed loans.',
             'repayments' => 'Manage loan repayment transactions.',
+            'manual-repayments' => 'Record, post and review manual loan repayments.',
             'savings' => 'Manage customer savings.',
             'cash' => 'Monitor cash balances and transactions.',
             'accounting' => 'Manage financial records and accounts.',
             'mpesa' => 'Monitor M-Pesa transactions.',
             'mpesa-transactions' => 'Monitor M-Pesa collections, disbursements and payment reconciliation.',
+            'daraja' => 'Monitor Safaricom Daraja collections, disbursements and reconciliation.',
             'reports' => 'Analyse portfolio and operational performance.',
             'settings' => 'Configure system settings.',
             'audit' => 'Review system activities and changes.',
@@ -101,12 +105,6 @@
             $workspace = $currentUser->region?->name ?? 'Regional Workspace';
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Navigation helper
-        |--------------------------------------------------------------------------
-        */
-
         $item = fn (
             string $label,
             string $route,
@@ -122,12 +120,6 @@
             'permission' => $permission,
             'role_access' => $roleAccess,
         ];
-
-        /*
-        |--------------------------------------------------------------------------
-        | Navigation
-        |--------------------------------------------------------------------------
-        */
 
         $navigation = [
 
@@ -158,15 +150,22 @@
                     $item('KYC & Documents', 'kyc.index', 'kyc.*', 'file-check', 'view kyc'),
                     $item('Guarantors', 'guarantors.index', 'guarantors.*', 'users-round', 'view guarantors'),
                     $item('Guarantor Approvals', 'guarantor-approvals.index', 'guarantor-approvals.*', 'clipboard-check', 'view guarantor approvals'),
-
                     $item('Loan Products', 'loan-products.index', 'loan-products.*', 'package', 'view loan products'),
                     $item('Book Loan', 'loan-applications.create', 'loan-applications.create', 'file-plus', 'create loan applications'),
                     $item('Loan Applications', 'loan-applications.index', 'loan-applications.*', 'file-text', 'view loan applications'),
                     $item('Loan Approvals', 'approvals.index', 'approvals.*', 'badge-check', 'view approvals'),
-
                     $item('Disbursements', 'disbursements.index', 'disbursements.*', 'send', 'view disbursements'),
                     $item('Loans', 'loans.index', 'loans.*', 'wallet', 'view loans'),
                     $item('Repayments', 'repayments.index', 'repayments.*', 'banknote', 'view repayments'),
+
+                    $item(
+                        'Manual Repayments',
+                        'manual-repayments.index',
+                        'manual-repayments.*',
+                        'hand-coins',
+                        'manage accounting'
+                    ),
+
                     $item('Savings', 'savings.index', 'savings.*', 'piggy-bank', 'view savings'),
                 ],
             ],
@@ -177,12 +176,29 @@
                     $item('Cash Management', 'cash.index', 'cash.*', 'wallet-cards', 'view cash'),
                     $item('Accounting', 'accounting.index', 'accounting.*', 'calculator', 'view accounting'),
 
-                    // Only Super Admin and Operations Manager
                     $item(
                         'M-Pesa Transactions',
                         'mpesa-transactions.index',
                         'mpesa-transactions.*',
                         'smartphone',
+                        null,
+                        true
+                    ),
+
+                    $item(
+                        'Daraja Transactions',
+                        'daraja.transactions.index',
+                        'daraja.transactions.*',
+                        'smartphone',
+                        null,
+                        true
+                    ),
+
+                    $item(
+                        'Daraja Reconciliation',
+                        'daraja.reconciliation',
+                        'daraja.reconciliation',
+                        'clipboard-check',
                         null,
                         true
                     ),
@@ -244,6 +260,28 @@
             ->filter(fn ($group) => count($group['items']) > 0)
             ->values()
             ->all();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Active navigation group
+        |--------------------------------------------------------------------------
+        */
+
+        $activeGroups = [];
+
+        foreach ($navigation as $group) {
+            $groupKey = Str::slug($group['heading']);
+
+            foreach ($group['items'] as $navItem) {
+                if (
+                    Route::has($navItem['route'])
+                    && request()->routeIs($navItem['active'])
+                ) {
+                    $activeGroups[] = $groupKey;
+                    break;
+                }
+            }
+        }
     @endphp
 
     <title>@yield('title', $pageTitle) | lendAxis</title>
@@ -260,6 +298,8 @@
                 darkMode: false,
                 sidebarOpen: false,
                 profileOpen: false,
+
+                openGroups: @json($activeGroups),
 
                 init() {
                     let savedTheme = 'light';
@@ -285,6 +325,18 @@
                     try {
                         localStorage.setItem('lendaxis-theme', this.darkMode ? 'dark' : 'light');
                     } catch (error) {}
+                },
+
+                toggleGroup(group) {
+                    if (this.openGroups.includes(group)) {
+                        this.openGroups = this.openGroups.filter(item => item !== group);
+                    } else {
+                        this.openGroups.push(group);
+                    }
+                },
+
+                isGroupOpen(group) {
+                    return this.openGroups.includes(group);
                 },
 
                 closeSidebar() {
@@ -336,8 +388,6 @@
             border-color: var(--line);
         }
 
-        /* Sidebar */
-
         .sidebar-link {
             position: relative;
             display: flex;
@@ -382,6 +432,30 @@
             color: var(--sidebar-muted);
         }
 
+        .sidebar-group-button {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 12px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: var(--sidebar-muted);
+            transition: color .15s ease, background .15s ease;
+        }
+
+        .sidebar-group-button:hover {
+            color: #ffffff;
+            background: rgba(255,255,255,.04);
+        }
+
+        .sidebar-group-button.group-active {
+            color: var(--sidebar-accent);
+        }
+
         .sidebar-scroll {
             scrollbar-width: thin;
             scrollbar-color: #3a4b62 transparent;
@@ -395,8 +469,6 @@
             background: #3a4b62;
             border-radius: 10px;
         }
-
-        /* Topbar and menus */
 
         .icon-btn {
             display: inline-flex;
@@ -446,8 +518,6 @@
             color: var(--bad);
         }
 
-        /* Alerts */
-
         .alert {
             display: flex;
             align-items: flex-start;
@@ -469,8 +539,6 @@
             background: color-mix(in srgb, var(--bad) 10%, transparent);
             border-color: color-mix(in srgb, var(--bad) 28%, transparent);
         }
-
-        /* Layout */
 
         .app-content {
             min-height: calc(100vh - 64px - 61px);
@@ -542,64 +610,92 @@
         </div>
 
         {{-- NAVIGATION --}}
-        <nav class="sidebar-scroll mt-1 flex-1 overflow-y-auto px-3 pb-6" aria-label="Main navigation">
+        <nav class="sidebar-scroll mt-1 flex-1 overflow-y-auto px-3 pb-6"
+             aria-label="Main navigation">
 
             @foreach($navigation as $group)
 
-                <div class="sidebar-heading">
-                    {{ $group['heading'] }}
-                </div>
+                @php
+                    $groupKey = Str::slug($group['heading']);
+                    $groupActive = in_array($groupKey, $activeGroups, true);
+                @endphp
 
-                <div class="space-y-0.5">
+                <div class="mt-1">
 
-                    @foreach($group['items'] as $item)
+                    <button
+                        type="button"
+                        @click="toggleGroup('{{ $groupKey }}')"
+                        class="sidebar-group-button {{ $groupActive ? 'group-active' : '' }}"
+                        :aria-expanded="isGroupOpen('{{ $groupKey }}')">
 
-                        @php
-                            $routeExists = Route::has($item['route']);
-                            $isActive = $routeExists && request()->routeIs($item['active']);
-                        @endphp
+                        <span>{{ $group['heading'] }}</span>
 
-                        @if($routeExists)
+                        <i
+                            data-lucide="chevron-down"
+                            class="h-4 w-4 transition-transform duration-200"
+                            :class="isGroupOpen('{{ $groupKey }}') ? 'rotate-180' : ''">
+                        </i>
 
-                            <a
-                                href="{{ route($item['route']) }}"
-                                @click="closeSidebar()"
-                                class="sidebar-link {{ $isActive ? 'active' : '' }}"
-                                @if($isActive) aria-current="page" @endif>
+                    </button>
 
-                                <i data-lucide="{{ $item['icon'] }}"
-                                   class="h-[17px] w-[17px] shrink-0"></i>
+                    <div
+                        x-cloak
+                        x-show="isGroupOpen('{{ $groupKey }}')"
+                        x-transition:enter="transition ease-out duration-150"
+                        x-transition:enter-start="opacity-0 -translate-y-1"
+                        x-transition:enter-end="opacity-100 translate-y-0"
+                        class="space-y-0.5">
 
-                                <span class="min-w-0 flex-1 truncate">
-                                    {{ $item['label'] }}
-                                </span>
+                        @foreach($group['items'] as $item)
 
-                            </a>
+                            @php
+                                $routeExists = Route::has($item['route']);
+                                $isActive = $routeExists && request()->routeIs($item['active']);
+                            @endphp
 
-                        @else
+                            @if($routeExists)
 
-                            <div
-                                class="sidebar-link coming-soon"
-                                title="This module is coming soon"
-                                aria-disabled="true">
+                                <a
+                                    href="{{ route($item['route']) }}"
+                                    @click="closeSidebar()"
+                                    class="sidebar-link {{ $isActive ? 'active' : '' }}"
+                                    @if($isActive) aria-current="page" @endif>
 
-                                <i data-lucide="{{ $item['icon'] }}"
-                                   class="h-[17px] w-[17px] shrink-0"></i>
+                                    <i data-lucide="{{ $item['icon'] }}"
+                                       class="h-[17px] w-[17px] shrink-0"></i>
 
-                                <span class="min-w-0 flex-1 truncate">
-                                    {{ $item['label'] }}
-                                </span>
+                                    <span class="min-w-0 flex-1 truncate">
+                                        {{ $item['label'] }}
+                                    </span>
 
-                                <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
-                                      style="background: rgba(255,255,255,.08); color: var(--sidebar-muted)">
-                                    Soon
-                                </span>
+                                </a>
 
-                            </div>
+                            @else
 
-                        @endif
+                                <div
+                                    class="sidebar-link coming-soon"
+                                    title="This module is coming soon"
+                                    aria-disabled="true">
 
-                    @endforeach
+                                    <i data-lucide="{{ $item['icon'] }}"
+                                       class="h-[17px] w-[17px] shrink-0"></i>
+
+                                    <span class="min-w-0 flex-1 truncate">
+                                        {{ $item['label'] }}
+                                    </span>
+
+                                    <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                                          style="background: rgba(255,255,255,.08); color: var(--sidebar-muted)">
+                                        Soon
+                                    </span>
+
+                                </div>
+
+                            @endif
+
+                        @endforeach
+
+                    </div>
 
                 </div>
 
@@ -799,56 +895,6 @@
 
             <div class="mx-auto max-w-[1440px]">
 
-                @if(session('success'))
-
-                    <div class="alert alert-success mb-5" role="status">
-
-                        <i data-lucide="check-circle" class="mt-0.5 h-5 w-5 shrink-0"></i>
-
-                        <span class="font-medium">{{ session('success') }}</span>
-
-                    </div>
-
-                @endif
-
-                @if(session('error'))
-
-                    <div class="alert alert-error mb-5" role="alert">
-
-                        <i data-lucide="alert-circle" class="mt-0.5 h-5 w-5 shrink-0"></i>
-
-                        <span class="font-medium">{{ session('error') }}</span>
-
-                    </div>
-
-                @endif
-
-                @if($errors->any())
-
-                    <div class="alert alert-error mb-5" role="alert">
-
-                        <i data-lucide="alert-circle" class="mt-0.5 h-5 w-5 shrink-0"></i>
-
-                        <div>
-
-                            <div class="mb-1 font-semibold">
-                                Please correct the following:
-                            </div>
-
-                            <ul class="list-inside list-disc space-y-1">
-
-                                @foreach($errors->all() as $error)
-                                    <li>{{ $error }}</li>
-                                @endforeach
-
-                            </ul>
-
-                        </div>
-
-                    </div>
-
-                @endif
-
                 @yield('content')
 
             </div>
@@ -860,7 +906,7 @@
             class="border-t px-4 py-4 text-center text-xs sm:px-6 lg:px-8"
             style="border-color: var(--line); color: var(--muted)">
 
-            &copy; {{ date('Y') }} lendAxis. Microfinance Management System.
+            &copy; {{ date('Y') }} lendAxis. Management System.
 
         </footer>
 

@@ -25,28 +25,6 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        @foreach([
-            ['label'=>'Total customers','value'=>$stats['total'],'icon'=>'users','tone'=>'blue'],
-            ['label'=>'Active customers','value'=>$stats['active'],'icon'=>'user-check','tone'=>'green'],
-            ['label'=>'Inactive customers','value'=>$stats['inactive'],'icon'=>'user-minus','tone'=>'amber'],
-            ['label'=>'Blacklisted customers','value'=>$stats['blacklisted'],'icon'=>'shield-alert','tone'=>'red'],
-        ] as $stat)
-            <div class="app-card p-5">
-                <div class="flex items-center justify-between">
-                    <span class="app-muted text-sm font-semibold">{{ $stat['label'] }}</span>
-                    <span class="h-10 w-10 rounded-xl flex items-center justify-center
-                        {{ $stat['tone']==='green' ? 'bg-green-50 text-green-700' : '' }}
-                        {{ $stat['tone']==='blue' ? 'bg-blue-50 text-blue-700' : '' }}
-                        {{ $stat['tone']==='amber' ? 'bg-amber-50 text-amber-700' : '' }}
-                        {{ $stat['tone']==='red' ? 'bg-red-50 text-red-700' : '' }}">
-                        <i data-lucide="{{ $stat['icon'] }}" class="w-5 h-5"></i>
-                    </span>
-                </div>
-                <p class="text-3xl font-extrabold mt-3">{{ number_format($stat['value']) }}</p>
-            </div>
-        @endforeach
-    </div>
 
     <div class="app-card p-4 sm:p-5">
         <form method="GET" action="{{ route('customers.index') }}"

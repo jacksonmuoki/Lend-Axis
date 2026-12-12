@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BrowsesReports;   // ← new
 use App\Support\ReportSchema as S;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
+
 class ReportController extends Controller
 {
+    use BrowsesReports;   // ← new
+
     private const PER_PAGE = 100;
 
     /** [name, min days, max days (null = no limit), provision rate]. Edit to match your policy or regulator. */
@@ -461,10 +465,10 @@ class ReportController extends Controller
         return $this->joinsOk('customers') ? S::ex('customers', $field, 'c') : 'NULL';
     }
 
-    private function custName(): string
-    {
-        return $this->joinsOk('customers') ? S::personName('c') : 'NULL';
-    }
+   private function custName(): string
+{
+    return $this->joinsOk('customers') ? S::personName('customers', 'c') : 'NULL';
+}
 
     private function branchName(): string
     {

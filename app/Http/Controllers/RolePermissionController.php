@@ -12,6 +12,16 @@ class RolePermissionController extends Controller
 {
     private array $protectedRoles = ['super_admin', 'operations_manager'];
 
+    /** Must match the keys in ReportController::catalog() */
+    private const REPORTS = [
+        'loan_register', 'portfolio_branch', 'portfolio_product', 'portfolio_officer', 'par', 'provisioning',
+        'arrears', 'npl', 'writeoffs', 'maturing', 'top_borrowers',
+        'dues', 'repayments', 'collections_daily',
+        'income', 'income_summary', 'disbursements',
+        'customer_register', 'new_customers', 'dormant', 'applications',
+        'savings_register',
+    ];
+
     private function authorizeAccess(): void
     {
         abort_unless(
@@ -30,8 +40,18 @@ class RolePermissionController extends Controller
         );
     }
 
+    /** Creates any missing report permission so it can be ticked on the role form. */
+    private function ensureReportPermissions(): void
+    {
+        foreach (self::REPORTS as $report) {
+            Permission::findOrCreate("reports.$report", 'web');
+        }
+    }
+
     private function permissionGroups()
     {
+        $this->ensureReportPermissions();
+
         $groups = [
             'Dashboard' => [],
             'Company' => [],
@@ -63,6 +83,8 @@ class RolePermissionController extends Controller
             $name = strtolower($permission->name);
 
             $group = match (true) {
+                // Must be first: names like reports.savings_register also match other groups
+                Str::startsWith($name, 'reports.') => 'Reports',
                 Str::contains($name, 'dashboard') => 'Dashboard',
                 Str::contains($name, 'company') => 'Company',
                 Str::contains($name, 'regions') => 'Regions',
@@ -93,9 +115,9 @@ class RolePermissionController extends Controller
             $groups[$group][] = $permission;
         }
 
-       return collect($groups)
-    ->filter(fn ($items) => count($items) > 0)
-    ->map(fn ($items) => collect($items));
+        return collect($groups)
+            ->filter(fn ($items) => count($items) > 0)
+            ->map(fn ($items) => collect($items));
     }
 
     public function index()

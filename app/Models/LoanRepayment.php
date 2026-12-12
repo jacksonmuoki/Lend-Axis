@@ -11,6 +11,7 @@ class LoanRepayment extends Model
     protected $fillable = [
         'loan_id',
         'customer_id',
+        'daraja_transaction_id',
         'receipt_number',
         'amount',
         'payment_method',
@@ -37,6 +38,14 @@ class LoanRepayment extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function darajaTransaction(): BelongsTo
+    {
+        return $this->belongsTo(
+            DarajaTransaction::class,
+            'daraja_transaction_id'
+        );
     }
 
     public function receivedBy(): BelongsTo

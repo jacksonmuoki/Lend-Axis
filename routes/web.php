@@ -20,9 +20,11 @@ use App\Http\Controllers\LoanApplicationSubmissionController;
 use App\Http\Controllers\LoanDisbursementController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ReportController;
-use App\Http\Controllers\ReportBrowserController;
 use App\Http\Controllers\CustomReportController;
 use App\Http\Controllers\MpesaTransactionController;
+use App\Http\Controllers\DarajaTransactionController;
+use App\Http\Middleware\EnsureReportAccess;
+use App\Http\Controllers\ManualLoanRepaymentController;
 
 
 /*
@@ -61,7 +63,6 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
 
-
     /*
     |--------------------------------------------------------------------------
     | Dashboard
@@ -72,37 +73,80 @@ Route::middleware('auth')->group(function () {
         ->name('dashboard');
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | M-Pesa Transactions
+    |--------------------------------------------------------------------------
+    */
 
-        Route::middleware(['auth'])->group(function () {
     Route::get('/mpesa-transactions', [MpesaTransactionController::class, 'index'])
         ->name('mpesa-transactions.index');
 
     Route::get('/mpesa-transactions/{mpesaTransaction}', [MpesaTransactionController::class, 'show'])
         ->name('mpesa-transactions.show');
-});
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Daraja Transactions and Reconciliation
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('daraja')
+        ->name('daraja.')
+        ->controller(DarajaTransactionController::class)
+        ->group(function () {
+
+            Route::get('/transactions', 'index')
+                ->name('transactions.index');
+
+            Route::get('/transactions/{transaction}', 'show')
+                ->whereNumber('transaction')
+                ->name('transactions.show');
+
+            Route::get('/reconciliation', 'reconciliation')
+                ->name('reconciliation');
+
+        });
+
+
     /*
     |--------------------------------------------------------------------------
     | Reports
     |--------------------------------------------------------------------------
     */
 
+    Route::prefix('manual-repayments')
+    ->name('manual-repayments.')
+    ->controller(ManualLoanRepaymentController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+
+        Route::get('/search-customers', 'searchCustomers')
+            ->name('search-customers');
+
+        Route::post('/', 'store')->name('store');
+
+        Route::get('/{repayment}', 'show')
+            ->whereNumber('repayment')
+            ->name('show');
+    });
+
     Route::prefix('reports')
         ->name('reports.')
+        ->middleware(EnsureReportAccess::class)
         ->group(function () {
 
-            // Main reports dashboard
-            Route::get('/', [ReportController::class, 'index'])
+            Route::get('/', [ReportController::class, 'browser'])
                 ->name('index');
 
-            // Report browser
-            Route::get('/browser', [ReportBrowserController::class, 'index'])
+            Route::get('/browser', [ReportController::class, 'browser'])
                 ->name('browser');
 
-            // Report diagnostics
             Route::get('/diagnostics', [ReportController::class, 'diagnostics'])
                 ->name('diagnostics');
 
-            // Custom report builder
             Route::get('/custom', [CustomReportController::class, 'index'])
                 ->name('custom');
 
@@ -116,7 +160,6 @@ Route::middleware('auth')->group(function () {
                 ->whereNumber('id')
                 ->name('custom.destroy');
 
-            // Standard reports
             Route::get('/{report}', [ReportController::class, 'show'])
                 ->name('show');
 
@@ -134,8 +177,7 @@ Route::middleware('auth')->group(function () {
         ->controller(LoanApplicationSubmissionController::class)
         ->group(function () {
 
-            Route::get('/', 'index')
-                ->name('index');
+            Route::get('/', 'index')->name('index');
 
             Route::get('/{application}', 'show')
                 ->whereNumber('application')
@@ -161,11 +203,15 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/', 'index')->name('index');
 
-            Route::get('/applications/{application}', 'show')
-                ->name('show');
+            Route::get('/applications/{application}', 'show')->name('show');
 
+            // Manual disbursement
             Route::post('/applications/{application}', 'store')
                 ->name('store');
+
+            // Safaricom Daraja B2C disbursement
+            Route::post('/applications/{application}/daraja', 'initiateMpesa')
+                ->name('daraja');
 
         });
 
@@ -305,11 +351,9 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/', 'index')->name('index');
 
-            Route::patch('/{customer}/approve', 'approve')
-                ->name('approve');
+            Route::patch('/{customer}/approve', 'approve')->name('approve');
 
-            Route::patch('/{customer}/reject', 'reject')
-                ->name('reject');
+            Route::patch('/{customer}/reject', 'reject')->name('reject');
 
         });
 
@@ -337,11 +381,9 @@ Route::middleware('auth')->group(function () {
 
             Route::put('/{guarantor}', 'update')->name('update');
 
-            Route::patch('/{guarantor}/status', 'updateStatus')
-                ->name('status');
+            Route::patch('/{guarantor}/status', 'updateStatus')->name('status');
 
-            Route::delete('/{guarantor}', 'destroy')
-                ->name('destroy');
+            Route::delete('/{guarantor}', 'destroy')->name('destroy');
 
         });
 
@@ -359,11 +401,9 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/', 'index')->name('index');
 
-            Route::patch('/{guarantor}/approve', 'approve')
-                ->name('approve');
+            Route::patch('/{guarantor}/approve', 'approve')->name('approve');
 
-            Route::patch('/{guarantor}/reject', 'reject')
-                ->name('reject');
+            Route::patch('/{guarantor}/reject', 'reject')->name('reject');
 
         });
 
@@ -383,11 +423,9 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/{savings}', 'show')->name('show');
 
-            Route::get('/{savings}/deposit', 'createDeposit')
-                ->name('deposit.create');
+            Route::get('/{savings}/deposit', 'createDeposit')->name('deposit.create');
 
-            Route::post('/{savings}/deposit', 'storeDeposit')
-                ->name('deposit.store');
+            Route::post('/{savings}/deposit', 'storeDeposit')->name('deposit.store');
 
         });
 
@@ -415,11 +453,9 @@ Route::middleware('auth')->group(function () {
 
             Route::put('/{loanProduct}', 'update')->name('update');
 
-            Route::patch('/{loanProduct}/status', 'toggle')
-                ->name('toggle');
+            Route::patch('/{loanProduct}/status', 'toggle')->name('toggle');
 
-            Route::delete('/{loanProduct}', 'destroy')
-                ->name('destroy');
+            Route::delete('/{loanProduct}', 'destroy')->name('destroy');
 
         });
 
@@ -437,8 +473,7 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/create', 'create')->name('create');
 
-            Route::get('/customer-lookup', 'lookupCustomer')
-                ->name('customer-lookup');
+            Route::get('/customer-lookup', 'lookupCustomer')->name('customer-lookup');
 
             Route::post('/', 'store')->name('store');
 

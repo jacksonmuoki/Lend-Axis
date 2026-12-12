@@ -1,149 +1,248 @@
-
 @extends('layouts.app')
 
 @section('title', 'Reports')
-@section('page-title', 'Reports & Analytics')
-@section('page-description', 'Portfolio, arrears, collections, disbursements, customers and savings reports')
 
 @section('content')
+<style>
+.report-page{padding:16px;min-width:0;color:#243447}
+.report-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.report-head h1{font-size:20px;font-weight:700;margin:0}
+.report-panel{background:#fff;border:1px solid #d9e2ec;border-radius:7px;padding:13px;margin-bottom:14px}
+.report-filters{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px}
+.report-filters label{display:block;font-size:11px;font-weight:700;color:#526273;margin-bottom:4px}
+.report-filters input,.report-filters select{width:100%;height:34px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;background:#fff}
+.report-actions{display:flex;gap:7px;align-items:end;flex-wrap:wrap}
+.report-btn{border:1px solid #cbd5e1;border-radius:4px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;background:#f8fafc;color:#243447;cursor:pointer}
+.report-btn.primary{background:#155e9a;color:#fff;border-color:#155e9a}
+.report-title{font-size:16px;font-weight:700;margin:0 0 3px}
+.report-sub{font-size:11px;color:#64748b;margin-bottom:10px}
+.report-table-wrap{width:100%;overflow:auto;border:1px solid #cbd5e1}
+.report-table{border-collapse:collapse;width:100%;min-width:1100px;font-size:11px;white-space:nowrap}
+.report-table th{background:#dcecf8;color:#173b59;font-weight:700;text-align:left;border:1px solid #b9ccdc;padding:7px 8px;position:sticky;top:0}
+.report-table td{border:1px solid #d6dee6;padding:6px 8px;vertical-align:top}
+.report-table tbody tr:nth-child(even){background:#f7fafc}
+.report-empty{padding:25px;text-align:center;color:#64748b;font-size:13px}
+.report-notice{padding:8px 10px;background:#fff8e6;border:1px solid #f0d58a;color:#765500;font-size:12px;margin-bottom:10px}
+.report-quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px}
+.report-quick a{display:block;border:1px solid #d9e2ec;border-radius:6px;padding:11px;text-decoration:none;color:#243447;background:#fff}
+.report-quick strong{display:block;font-size:12px}.report-quick small{font-size:11px;color:#64748b}
+@media(max-width:850px){.report-filters{grid-template-columns:repeat(2,minmax(130px,1fr))}}
+@media print{
+ @page{size:landscape;margin:8mm}
+ body{background:#fff!important}
+ .report-page{padding:0}
+ .no-print,.report-filters,.report-head .report-btn{display:none!important}
+ .report-panel{border:0;padding:0}
+ .report-table-wrap{overflow:visible;border:0}
+ .report-table{min-width:0;width:100%;font-size:8px;white-space:normal}
+ .report-table th,.report-table td{padding:3px;border:1px solid #999}
+}
+</style>
 
-@php
-    $saved = $saved ?? collect();
-    $groups = $groups ?? collect();
-    $totalReports = $groups->sum(fn($reports) => count($reports));
-@endphp
-
-<div class="space-y-6">
-
-    {{-- REPORT BROWSER --}}
-    <section class="app-card overflow-hidden">
-        <div class="border-b border-gray-200 p-5 sm:p-6">
-            <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="app-badge">REPORTING CENTRE</span>
-                        <span class="text-xs app-muted">Interactive reports</span>
-                    </div>
-
-                    <h2 class="mt-3 text-lg font-bold app-text">
-                        Report Browser
-                    </h2>
-
-                    <p class="mt-1 max-w-2xl text-sm app-muted">
-                        Generate detailed reports using report categories, date ranges,
-                        regions, areas, branches and status filters. View records in
-                        spreadsheet-style tables and export them to CSV.
-                    </p>
-                </div>
-
-                <a href="{{ route('reports.browser') }}"
-                   class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700">
-                    Open Report Browser
-                    <span aria-hidden="true">→</span>
-                </a>
-            </div>
+<div class="report-page">
+    <div class="report-head">
+        <div>
+            <h1>Reports & Analytics</h1>
+            <div class="report-sub">Operational, portfolio, collections, customer and administration reports</div>
         </div>
-
-        <div class="grid grid-cols-2 divide-x divide-gray-200 sm:grid-cols-4">
-            <div class="p-4">
-                <p class="text-xs app-muted">Standard reports</p>
-                <p class="mt-1 text-xl font-bold app-text">{{ $totalReports }}</p>
-            </div>
-
-            <div class="p-4">
-                <p class="text-xs app-muted">Saved reports</p>
-                <p class="mt-1 text-xl font-bold app-text">{{ $saved->count() }}</p>
-            </div>
-
-            <div class="p-4">
-                <p class="text-xs app-muted">Report filters</p>
-                <p class="mt-1 text-sm font-semibold app-text">Date & status</p>
-            </div>
-
-            <div class="p-4">
-                <p class="text-xs app-muted">Organisation filters</p>
-                <p class="mt-1 text-sm font-semibold app-text">Region / Area / Branch</p>
-            </div>
-        </div>
-    </section>
-
-
-    {{-- SAVED REPORTS --}}
-    @if($saved->isNotEmpty())
-        <section class="space-y-3">
-            <div class="flex items-center justify-between gap-3">
-                <h3 class="text-sm font-semibold app-text">Saved reports</h3>
-                <span class="app-badge">{{ $saved->count() }}</span>
-            </div>
-
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                @foreach($saved as $item)
-                    <a href="{{ route('reports.custom') }}?{{ $item->query }}"
-                       class="app-card block p-4 transition hover:opacity-90">
-                        <p class="text-sm font-semibold app-text">{{ $item->name }}</p>
-                        <p class="mt-1 text-xs app-muted">
-                            {{ ucfirst($item->dataset) }}
-                            · saved {{ \Carbon\Carbon::parse($item->created_at)->format('d M Y') }}
-                        </p>
-                    </a>
-                @endforeach
-            </div>
-        </section>
-    @endif
-
-
-    {{-- STANDARD REPORTS --}}
-    @foreach($groups as $group => $reports)
-        <section class="space-y-3">
-            <div class="flex items-center justify-between gap-3">
-                <h3 class="text-sm font-semibold app-text">{{ $group }}</h3>
-                <span class="app-badge">
-                    {{ count($reports) }}
-                    {{ \Illuminate\Support\Str::plural('report', count($reports)) }}
-                </span>
-            </div>
-
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                @foreach($reports as $report)
-                    <a href="{{ route('reports.show', $report['slug']) }}"
-                       class="app-card block p-5 transition hover:opacity-90">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <p class="text-sm font-semibold app-text">
-                                    {{ $report['title'] }}
-                                </p>
-                                <p class="mt-1 text-xs app-muted">
-                                    {{ $report['description'] }}
-                                </p>
-                            </div>
-
-                            <span class="app-badge shrink-0">
-                                {{ $report['dated'] ? 'Date range' : 'Live' }}
-                            </span>
-                        </div>
-
-                        <p class="mt-4 text-xs font-medium app-text">
-                            View report →
-                        </p>
-                    </a>
-                @endforeach
-            </div>
-        </section>
-    @endforeach
-
-
-    {{-- DIAGNOSTICS --}}
-    <div class="flex flex-col justify-between gap-2 border-t border-gray-200 pt-4 sm:flex-row sm:items-center">
-        <p class="text-xs app-muted">
-            {{ $totalReports }} standard reports available.
-        </p>
-
-        <a href="{{ route('reports.diagnostics') }}"
-           class="text-xs font-medium app-text underline">
-            View database report diagnostics
-        </a>
+        <a class="report-btn no-print" href="{{ route('reports.index') }}">Reports Home</a>
     </div>
 
+    <form method="GET" action="{{ route('reports.browser') }}" class="report-panel no-print">
+        <div class="report-filters">
+            <div>
+                <label for="major">Report Category</label>
+                <select id="major" name="major">
+                    <option value="">All categories</option>
+                    @foreach(array_keys($tree) as $category)
+                        <option value="{{ $category }}" @selected(($filters['major'] ?? '') === $category)>{{ $category }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="report">Report</label>
+                <select id="report" name="report">
+                    <option value="">Select report</option>
+                    @foreach($reportsMeta as $key => $meta)
+                        <option value="{{ $key }}" data-major="{{ $meta['major'] }}" @selected($selectedReport === $key)>{{ $meta['title'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="period">Period</label>
+                <select id="period" name="period">
+                    @foreach($periods as $period)
+                        <option value="{{ $period }}" @selected(($filters['period'] ?? 'month') === $period)>{{ ucwords(str_replace('_',' ',$period)) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="q">Search</label>
+                <input id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Loan, customer, receipt, phone...">
+            </div>
+            <div>
+                <label for="from">From</label>
+                <input type="date" id="from" name="from" value="{{ $filters['from'] ?? '' }}">
+            </div>
+            <div>
+                <label for="to">To</label>
+                <input type="date" id="to" name="to" value="{{ $filters['to'] ?? '' }}">
+            </div>
+            <div>
+                <label for="region_id">Region</label>
+                <select id="region_id" name="region_id">
+                    <option value="">All regions</option>
+                    @foreach($regions as $region)
+                        <option value="{{ $region->id }}" @selected((string)($filters['region_id'] ?? '') === (string)$region->id)>{{ $region->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="area_id">Area</label>
+                <select id="area_id" name="area_id">
+                    <option value="">All areas</option>
+                    @foreach($areas as $area)
+                        <option value="{{ $area->id }}" data-region="{{ $area->region_id }}" @selected((string)($filters['area_id'] ?? '') === (string)$area->id)>{{ $area->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="branch_id">Branch</label>
+                <select id="branch_id" name="branch_id">
+                    <option value="">All branches</option>
+                    @foreach($branches as $branch)
+                        <option value="{{ $branch->id }}" data-area="{{ $branch->area_id }}" @selected((string)($filters['branch_id'] ?? '') === (string)$branch->id)>{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="status">Status</label>
+                <select id="status" name="status">
+                    <option value="">All statuses</option>
+                    @foreach($statusMap as $status)
+                        <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucwords(str_replace('_',' ',$status)) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="report-actions">
+                <button class="report-btn primary" type="submit">Run Report</button>
+                <a class="report-btn" href="{{ route('reports.browser') }}">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    @if($selectedReport && $rows)
+        <div class="report-panel">
+            <div class="report-head">
+                <div>
+                    <h2 class="report-title">{{ $reportTitle }}</h2>
+                    <div class="report-sub">
+                        Period: {{ $filters['from'] ?? 'Any' }} to {{ $filters['to'] ?? 'Any' }}
+                        &nbsp; | &nbsp; Records: {{ number_format($rows->total()) }}
+                    </div>
+                </div>
+                <div class="report-actions no-print">
+                    <a class="report-btn primary" href="{{ request()->fullUrlWithQuery(['export'=>1]) }}">Export CSV</a>
+                    <button class="report-btn" type="button" onclick="window.print()">Print</button>
+                </div>
+            </div>
+
+            @foreach($notices as $notice)
+                <div class="report-notice">{{ $notice }}</div>
+            @endforeach
+
+            <div class="report-table-wrap">
+                <table class="report-table">
+                    <thead><tr>
+                        <th>#</th>
+                        @foreach($columns as $field => $label)
+                            <th>{{ $label }}</th>
+                        @endforeach
+                    </tr></thead>
+                    <tbody>
+                    @forelse($rows as $index => $row)
+                        <tr>
+                            <td>{{ $rows->firstItem() + $index }}</td>
+                            @foreach($columns as $field => $label)
+                                @php($value = data_get($row, $field))
+                                <td>
+                                    @if(is_numeric($value) && preg_match('/amount|balance|principal|income|due|paid/i', $field))
+                                        {{ number_format((float)$value, 2) }}
+                                    @elseif(is_bool($value) || in_array($field, ['is_active'], true))
+                                        {{ $value ? 'Yes' : 'No' }}
+                                    @else
+                                        {{ $value ?? '—' }}
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @empty
+                        <tr><td colspan="{{ count($columns) + 1 }}" class="report-empty">No records found for the selected filters.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="no-print" style="margin-top:12px">{{ $rows->links() }}</div>
+        </div>
+    @elseif(!$selectedReport)
+        <div class="report-panel">
+            <h2 class="report-title">Choose a report</h2>
+            <div class="report-sub">Select a report above or open one of the available reports below.</div>
+            @foreach($tree as $category => $items)
+                <h3 style="font-size:13px;margin:14px 0 8px">{{ $category }}</h3>
+                <div class="report-quick">
+                    @foreach($items as $item)
+                        <a href="{{ route('reports.browser', ['report'=>$item['key']]) }}">
+                            <strong>{{ $item['title'] }}</strong>
+                            <small>{{ $item['description'] }}</small>
+                        </a>
+                    @endforeach
+                </div>
+            @endforeach
+        </div>
+    @endif
 </div>
 
+<script>
+(() => {
+    const major = document.getElementById('major');
+    const report = document.getElementById('report');
+    const region = document.getElementById('region_id');
+    const area = document.getElementById('area_id');
+    const branch = document.getElementById('branch_id');
+
+    major?.addEventListener('change', () => {
+        [...report.options].forEach((o, i) => {
+            if (!i) return;
+            o.hidden = !!major.value && o.dataset.major !== major.value;
+        });
+        report.value = '';
+    });
+
+    region?.addEventListener('change', () => {
+        [...area.options].forEach((o, i) => {
+            if (!i) return;
+            o.hidden = !!region.value && o.dataset.region !== region.value;
+        });
+        area.value = '';
+        area.dispatchEvent(new Event('change'));
+    });
+
+    area?.addEventListener('change', () => {
+        [...branch.options].forEach((o, i) => {
+            if (!i) return;
+            o.hidden = !!area.value && o.dataset.area !== area.value;
+        });
+        branch.value = '';
+    });
+
+    // Typed dates switch the period to Custom; picking another period clears them
+    const period = document.getElementById('period');
+    const dates = [document.getElementById('from'), document.getElementById('to')];
+    dates.forEach(d => d?.addEventListener('change', () => period.value = 'custom'));
+    period?.addEventListener('change', () => {
+        if (period.value !== 'custom') dates.forEach(d => d.value = '');
+    });
+})();
+</script>
 @endsection

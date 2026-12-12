@@ -12,8 +12,7 @@
                 <span>/</span>
                 <span>Registration</span>
             </div>
-            <h1 class="text-2xl font-extrabold">Register new customer</h1>
-            <p class="app-muted text-sm mt-1">Capture personal, residential, employment and business information.</p>
+            <h1 class="text-2xl font-extrabold">Register customer</h1>
         </div>
         <a href="{{ route('customers.index') }}" class="text-sm font-bold app-muted hover:underline">Back to customers</a>
     </div>

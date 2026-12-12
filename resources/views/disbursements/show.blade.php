@@ -6,8 +6,19 @@
     $customer = $application->customer;
     $product = $application->product;
     $frequency = ucfirst($application->repayment_frequency);
-    $canDisburse = auth()->user()->hasAnyRole(['super_admin', 'accountant'])
-        && auth()->user()->can('disburse loans');
+
+    $user = auth()->user();
+
+    $canDisburse = $user
+        && $user->is_active
+        && $user->hasAnyRole(['super_admin', 'accountant'])
+        && $user->can('disburse loans');
+
+    $canUseDaraja = $canDisburse
+        && ! empty($customer?->phone)
+        && $application->processing_fee_status === 'paid';
+
+    $registeredPhone = $customer?->phone ?? 'Not registered';
 @endphp
 
 <div class="mx-auto max-w-6xl space-y-6">
@@ -37,11 +48,22 @@
     </div>
 
     {{-- Messages --}}
-    @if(session('error'))
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {{ session('error') }}
-        </div>
-    @endif
+    @foreach (['success', 'info', 'warning', 'error'] as $messageType)
+        @if(session($messageType))
+            @php
+                $messageClasses = [
+                    'success' => 'border-green-200 bg-green-50 text-green-800',
+                    'info' => 'border-blue-200 bg-blue-50 text-blue-800',
+                    'warning' => 'border-amber-200 bg-amber-50 text-amber-800',
+                    'error' => 'border-red-200 bg-red-50 text-red-800',
+                ];
+            @endphp
+
+            <div class="rounded-xl border px-4 py-3 text-sm {{ $messageClasses[$messageType] }}">
+                {{ session($messageType) }}
+            </div>
+        @endif
+    @endforeach
 
     @if($errors->any())
         <div class="rounded-xl border border-red-200 bg-red-50 p-4">
@@ -54,7 +76,7 @@
         </div>
     @endif
 
-    {{-- Loan and customer information --}}
+    {{-- Customer and loan information --}}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
         <div class="space-y-6 lg:col-span-2">
@@ -89,9 +111,9 @@
                     </div>
 
                     <div>
-                        <p class="text-xs text-[#66758a]">Phone</p>
+                        <p class="text-xs text-[#66758a]">Registered M-Pesa phone</p>
                         <p class="mt-1 font-semibold text-[#14233a]">
-                            {{ $customer?->phone ?? '—' }}
+                            {{ $registeredPhone }}
                         </p>
                     </div>
 
@@ -257,16 +279,107 @@
 
         </div>
 
-        {{-- Disbursement form --}}
-        <div class="lg:col-span-1">
-            <div class="sticky top-6 rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-sm">
+        {{-- Disbursement methods --}}
+        <div class="space-y-6 lg:col-span-1">
+
+            {{-- Daraja M-Pesa disbursement --}}
+            <div class="sticky top-6 rounded-[22px] border border-[#d5e5f5] bg-white p-5 shadow-sm">
+
+                <div class="mb-5 flex items-center gap-3">
+                    <div class="rounded-xl bg-green-50 p-2.5 text-green-700">
+                        <i data-lucide="smartphone" class="h-5 w-5"></i>
+                    </div>
+
+                    <div>
+                        <h2 class="text-lg font-extrabold text-[#14233a]">
+                            M-Pesa disbursement
+                        </h2>
+                        <p class="text-xs text-[#66758a]">
+                            Safaricom Daraja B2C
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mb-5 rounded-2xl bg-[#eef3f9] p-4">
+                    <p class="text-xs font-semibold text-[#66758a]">
+                        Amount to send
+                    </p>
+                    <p class="mt-2 text-2xl font-extrabold text-[#12305a]">
+                        KES {{ number_format((float) $application->approved_amount, 2) }}
+                    </p>
+                    <p class="mt-2 text-xs text-[#66758a]">
+                        To {{ $registeredPhone }}
+                    </p>
+                </div>
+
+                @if($canUseDaraja)
+
+                    <form method="POST"
+                          action="{{ route('disbursements.daraja', $application) }}"
+                          class="space-y-5">
+                        @csrf
+
+                        <div>
+                            <label for="daraja_first_payment_date"
+                                   class="mb-2 block text-sm font-semibold text-[#14233a]">
+                                First repayment date <span class="text-red-500">*</span>
+                            </label>
+
+                            <input type="date"
+                                   id="daraja_first_payment_date"
+                                   name="first_payment_date"
+                                   min="{{ now()->toDateString() }}"
+                                   value="{{ old('first_payment_date', now()->toDateString()) }}"
+                                   required
+                                   class="w-full rounded-xl border border-[#e2e8f0] px-4 py-3 text-sm text-[#14233a] focus:border-[#1f5fa8] focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </div>
+
+                        <div class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
+                            Funds will be sent to the customer's registered phone number. The loan and repayment schedule will only be created after Safaricom confirms a successful payout.
+                        </div>
+
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                            Do not submit another payout if the request times out or its status is uncertain. Check the Daraja transaction first.
+                        </div>
+
+                        <button type="submit"
+                                onclick="return confirm('Send KES {{ number_format((float) $application->approved_amount, 2) }} to {{ $registeredPhone }} through Safaricom M-Pesa?');"
+                                class="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-green-800">
+                            <i data-lucide="send" class="h-4 w-4"></i>
+                            Send via M-Pesa
+                        </button>
+                    </form>
+
+                @elseif(! $canDisburse)
+
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                        You can view this application, but you do not have permission to initiate a disbursement.
+                    </div>
+
+                @elseif($application->processing_fee_status !== 'paid')
+
+                    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                        M-Pesa disbursement is blocked because the processing fee has not been paid.
+                    </div>
+
+                @else
+
+                    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                        The customer does not have a registered phone number. Update the customer record before initiating M-Pesa disbursement.
+                    </div>
+
+                @endif
+            </div>
+
+            {{-- Existing manual disbursement --}}
+            <div class="rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-sm">
 
                 <div class="mb-5">
                     <h2 class="text-lg font-extrabold text-[#14233a]">
-                        Disbursement confirmation
+                        Manual disbursement
                     </h2>
                     <p class="mt-1 text-sm text-[#66758a]">
-                        Confirm how the approved loan will be released.
+                        Record a cash, bank or externally completed M-Pesa payment.
                     </p>
                 </div>
 
@@ -283,27 +396,25 @@
                 </div>
 
                 @if($canDisburse && $application->processing_fee_status === 'paid')
+
                     <form method="POST"
                           action="{{ route('disbursements.store', $application) }}"
                           class="space-y-5">
                         @csrf
 
                         <div>
-                            <label for="first_payment_date"
+                            <label for="manual_first_payment_date"
                                    class="mb-2 block text-sm font-semibold text-[#14233a]">
                                 First repayment date <span class="text-red-500">*</span>
                             </label>
 
                             <input type="date"
-                                   id="first_payment_date"
+                                   id="manual_first_payment_date"
                                    name="first_payment_date"
                                    min="{{ now()->toDateString() }}"
                                    value="{{ old('first_payment_date') }}"
                                    required
                                    class="w-full rounded-xl border border-[#e2e8f0] px-4 py-3 text-sm text-[#14233a] focus:border-[#1f5fa8] focus:outline-none focus:ring-2 focus:ring-blue-100">
-                            @error('first_payment_date')
-                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
                         </div>
 
                         <div>
@@ -317,13 +428,10 @@
                                     required
                                     class="w-full rounded-xl border border-[#e2e8f0] px-4 py-3 text-sm text-[#14233a] focus:border-[#1f5fa8] focus:outline-none focus:ring-2 focus:ring-blue-100">
                                 <option value="">Select method</option>
-                                <option value="mpesa" @selected(old('payment_method') === 'mpesa')>M-Pesa</option>
+                                <option value="mpesa" @selected(old('payment_method') === 'mpesa')>M-Pesa (external/manual)</option>
                                 <option value="bank" @selected(old('payment_method') === 'bank')>Bank transfer</option>
                                 <option value="cash" @selected(old('payment_method') === 'cash')>Cash</option>
                             </select>
-                            @error('payment_method')
-                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
                         </div>
 
                         <div>
@@ -339,9 +447,6 @@
                                    maxlength="150"
                                    placeholder="M-Pesa or bank reference"
                                    class="w-full rounded-xl border border-[#e2e8f0] px-4 py-3 text-sm text-[#14233a] focus:border-[#1f5fa8] focus:outline-none focus:ring-2 focus:ring-blue-100">
-                            @error('reference')
-                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
                         </div>
 
                         <div>
@@ -359,28 +464,30 @@
                         </div>
 
                         <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                            By confirming, you authorize creation of the active loan and its repayment schedule. This action should only be taken after the funds have actually been released.
+                            Only use this form after funds have actually been released. Do not use it to record a pending Daraja request.
                         </div>
 
                         <button type="submit"
-                                onclick="return confirm('Confirm that the approved loan funds have been released to the customer?');"
+                                onclick="return confirm('Confirm that the approved loan funds have already been released to the customer?');"
                                 class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#12305a] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#1f5fa8]">
                             <i data-lucide="banknote" class="h-4 w-4"></i>
-                            Confirm disbursement
+                            Confirm manual disbursement
                         </button>
                     </form>
 
                 @elseif(! $canDisburse)
+
                     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                        You can view this approved application, but you do not have permission to disburse it.
+                        You do not have permission to perform a disbursement.
                     </div>
 
                 @else
+
                     <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
                         Disbursement is blocked because the processing fee has not been paid.
                     </div>
-                @endif
 
+                @endif
             </div>
         </div>
 
