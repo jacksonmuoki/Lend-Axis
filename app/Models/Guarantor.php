@@ -42,26 +42,20 @@ class Guarantor extends Model
         ];
     }
 
+    /**
+     * The customer whose loan is being guaranteed.
+     */
     public function customer(): BelongsTo
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(
+            Customer::class,
+            'customer_id'
+        );
     }
 
-    public function approvedBy()
-    {
-        return $this->belongsTo(User::class, 'approved_by');
-    }
-
-    public function rejectedBy()
-    {
-        return $this->belongsTo(User::class, 'rejected_by');
-    }
-
-        public function guarantors()
-    {
-        return $this->hasMany(Guarantor::class, 'customer_id');
-    }
-
+    /**
+     * The guarantor, if they are already a registered customer.
+     */
     public function registeredGuarantor(): BelongsTo
     {
         return $this->belongsTo(
@@ -70,17 +64,49 @@ class Guarantor extends Model
         );
     }
 
+    /**
+     * User who created the guarantor record.
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'created_by'
+        );
+    }
+
+    /**
+     * User who approved the guarantor.
+     */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'approved_by'
+        );
+    }
+
+    /**
+     * User who rejected the guarantor.
+     */
+    public function rejectedBy(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'rejected_by'
+        );
+    }
+
+    /**
+     * Loan applications associated with this guarantor.
+     */
     public function loanApplications(): BelongsToMany
     {
         return $this->belongsToMany(
             LoanApplication::class,
             'loan_application_guarantors'
-        )->withPivot('guarantee_amount')
+        )
+            ->withPivot('guarantee_amount')
             ->withTimestamps();
-    }
-
-    public function createdBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
     }
 }

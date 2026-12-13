@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Guarantor;
 use App\Models\User;
@@ -33,7 +32,7 @@ class GuarantorController extends Controller
     }
 
     /**
-     * Return only customers within the signed-in user's organisation scope.
+     * Return customers within the signed-in user's organisation scope.
      */
     private function accessibleCustomers(User $user)
     {
@@ -108,6 +107,48 @@ class GuarantorController extends Controller
         }
 
         return $customer;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Direct guarantor record checks
+    |--------------------------------------------------------------------------
+    */
+
+    private function addGuarantorCount($query)
+    {
+        return $query->addSelect([
+            'guarantors_count' => Guarantor::query()
+                ->selectRaw('COUNT(*)')
+                ->whereColumn(
+                    'guarantors.customer_id',
+                    'customers.id'
+                ),
+        ]);
+    }
+
+    private function hasGuarantorRecords($query)
+    {
+        $guarantorQuery = Guarantor::query()
+            ->selectRaw('1')
+            ->whereColumn(
+                'guarantors.customer_id',
+                'customers.id'
+            );
+
+        return $query->whereExists($guarantorQuery->toBase());
+    }
+
+    private function hasNoGuarantorRecords($query)
+    {
+        $guarantorQuery = Guarantor::query()
+            ->selectRaw('1')
+            ->whereColumn(
+                'guarantors.customer_id',
+                'customers.id'
+            );
+
+        return $query->whereNotExists($guarantorQuery->toBase());
     }
 
     /*
@@ -229,8 +270,7 @@ class GuarantorController extends Controller
     }
 
     /**
-     * If the guarantor is already a registered customer,
-     * make sure that customer is also within the user's scope.
+     * Ensure a registered guarantor is also within the user's scope.
      */
     private function validateRegisteredGuarantor(
         User $user,
@@ -274,17 +314,19 @@ class GuarantorController extends Controller
             ->with([
                 'branch',
                 'loanOfficer',
-            ])
-            ->withCount('guarantors');
+                'guarantors' => function ($q) {
+                    $q->latest();
+                },
+            ]);
 
-        // Default listing: customers without guarantors.
+        $this->addGuarantorCount($query);
+
         if ($filter === 'without') {
-            $query->has('guarantors', '=', 0);
+            $this->hasNoGuarantorRecords($query);
         } elseif ($filter === 'with') {
-            $query->has('guarantors');
+            $this->hasGuarantorRecords($query);
         }
 
-        // Search customers.
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
 
@@ -303,19 +345,20 @@ class GuarantorController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        // Statistics are independent of the selected filter.
         $baseQuery = $this->accessibleCustomers($user);
 
+        $totalCustomers = (clone $baseQuery)->count();
+
+        $customersWithGuarantors = clone $baseQuery;
+        $this->hasGuarantorRecords($customersWithGuarantors);
+
+        $customersWithoutGuarantors = clone $baseQuery;
+        $this->hasNoGuarantorRecords($customersWithoutGuarantors);
+
         $stats = [
-            'total' => (clone $baseQuery)->count(),
-
-            'without' => (clone $baseQuery)
-                ->doesntHave('guarantors')
-                ->count(),
-
-            'with' => (clone $baseQuery)
-                ->has('guarantors')
-                ->count(),
+            'total' => $totalCustomers,
+            'without' => $customersWithoutGuarantors->count(),
+            'with' => $customersWithGuarantors->count(),
         ];
 
         return view('guarantors.index', compact(
@@ -338,9 +381,9 @@ class GuarantorController extends Controller
         $user = $request->user();
 
         $customers = $this->accessibleCustomers($user)
-    ->orderBy('first_name')
-    ->orderBy('last_name')
-    ->get();
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->get();
 
         $selectedCustomer = null;
 
@@ -381,10 +424,8 @@ class GuarantorController extends Controller
         $guarantor = DB::transaction(function () use ($data, $user) {
             return Guarantor::create([
                 ...$data,
-
                 'monthly_income' => $data['monthly_income'] ?? 0,
                 'guarantee_amount' => $data['guarantee_amount'] ?? 0,
-
                 'status' => 'pending',
                 'created_by' => $user->id,
             ]);
@@ -397,7 +438,7 @@ class GuarantorController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | View guarantor profile
+    | View all guarantors for the selected customer's records
     |--------------------------------------------------------------------------
     */
 
@@ -407,10 +448,30 @@ class GuarantorController extends Controller
     ) {
         $this->authorizePermission('view guarantors');
 
-        $guarantor = $this->accessibleGuarantors($request->user())
+        $user = $request->user();
+
+        /*
+         * First verify that the selected guarantor belongs to a customer
+         * the signed-in user is permitted to access.
+         */
+        $guarantor = $this->accessibleGuarantors($user)
             ->findOrFail($guarantor->id);
 
-        return view('guarantors.show', compact('guarantor'));
+        /*
+         * Load every guarantor belonging to the same principal customer.
+         * This is the important change: the page now displays the complete
+         * group instead of only the selected guarantor.
+         */
+        $guarantors = $this->accessibleGuarantors($user)
+            ->where('customer_id', $guarantor->customer_id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('guarantors.show', compact(
+            'guarantor',
+            'guarantors'
+        ));
     }
 
     /*
@@ -470,7 +531,6 @@ class GuarantorController extends Controller
         DB::transaction(function () use ($guarantor, $data) {
             $guarantor->update([
                 ...$data,
-
                 'monthly_income' => $data['monthly_income'] ?? 0,
                 'guarantee_amount' => $data['guarantee_amount'] ?? 0,
             ]);
@@ -539,10 +599,29 @@ class GuarantorController extends Controller
             ]);
         }
 
+        $customerId = $guarantor->customer_id;
+
         $guarantor->delete();
 
+        /*
+         * If other guarantors remain, return to the remaining group's
+         * details page. Otherwise return to the customer directory.
+         */
+        $remainingGuarantor = $this->accessibleGuarantors($request->user())
+            ->where('customer_id', $customerId)
+            ->latest()
+            ->first();
+
+        if ($remainingGuarantor) {
+            return redirect()
+                ->route('guarantors.show', $remainingGuarantor)
+                ->with('success', 'Guarantor record deleted successfully.');
+        }
+
         return redirect()
-            ->route('guarantors.index')
+            ->route('guarantors.index', [
+                'filter' => 'without',
+            ])
             ->with('success', 'Guarantor record deleted successfully.');
     }
 }

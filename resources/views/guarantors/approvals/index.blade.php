@@ -2,6 +2,29 @@
 @extends('layouts.app')
 
 @section('content')
+
+<style>
+    .guarantor-container {
+        border-radius: 8px !important;
+        box-shadow: none !important;
+    }
+
+    .guarantor-container.app-card {
+        border-radius: 8px !important;
+        box-shadow: none !important;
+    }
+
+    .guarantor-container button,
+    .guarantor-container textarea,
+    .guarantor-container summary,
+    .guarantor-container input,
+    .guarantor-container select,
+    .guarantor-container .app-input {
+        border-radius: 8px !important;
+        box-shadow: none !important;
+    }
+</style>
+
 <div class="space-y-6">
 
     <div>
@@ -12,13 +35,13 @@
     </div>
 
     @if(session('success'))
-        <div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">
+        <div class="guarantor-container rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">
             {{ session('success') }}
         </div>
     @endif
 
     @if($errors->any())
-        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div class="guarantor-container rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             <ul class="list-inside list-disc">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -30,32 +53,32 @@
     {{-- Statistics --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 
-        <div class="app-card p-5">
+        <div class="app-card guarantor-container p-5">
             <p class="text-sm font-semibold app-muted">Pending review</p>
             <p class="mt-3 text-3xl font-extrabold tabular-nums">
                 {{ number_format($pendingCount) }}
             </p>
-            <span class="mt-2 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+            <span class="guarantor-container mt-2 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
                 Awaiting decision
             </span>
         </div>
 
-        <div class="app-card p-5">
+        <div class="app-card guarantor-container p-5">
             <p class="text-sm font-semibold app-muted">Approved</p>
             <p class="mt-3 text-3xl font-extrabold tabular-nums">
                 {{ number_format($approvedCount) }}
             </p>
-            <span class="mt-2 inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+            <span class="guarantor-container mt-2 inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
                 Active guarantors
             </span>
         </div>
 
-        <div class="app-card p-5">
+        <div class="app-card guarantor-container p-5">
             <p class="text-sm font-semibold app-muted">Rejected</p>
             <p class="mt-3 text-3xl font-extrabold tabular-nums">
                 {{ number_format($rejectedCount) }}
             </p>
-            <span class="mt-2 inline-flex rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
+            <span class="guarantor-container mt-2 inline-flex rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
                 Not approved
             </span>
         </div>
@@ -63,7 +86,7 @@
     </div>
 
     {{-- Approval queue --}}
-    <div class="app-card overflow-hidden">
+    <div class="app-card guarantor-container overflow-hidden">
 
         <div class="border-b p-5" style="border-color:var(--line)">
             <h2 class="font-extrabold">Pending guarantor applications</h2>
@@ -157,21 +180,21 @@
                                         @method('PATCH')
 
                                         <button type="submit"
-                                                class="flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-green-800">
+                                                class="guarantor-container flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-green-800">
                                             <i data-lucide="check-circle" class="h-4 w-4"></i>
                                             Approve
                                         </button>
                                     </form>
 
                                     <details class="group">
-                                        <summary class="flex cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-xs font-bold text-red-700 hover:bg-red-50">
+                                        <summary class="guarantor-container flex cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-xs font-bold text-red-700 hover:bg-red-50">
                                             <i data-lucide="x-circle" class="h-4 w-4"></i>
                                             Reject
                                         </summary>
 
                                         <form action="{{ route('guarantor-approvals.reject', $guarantor) }}"
                                               method="POST"
-                                              class="mt-2 space-y-2 rounded-xl border p-3"
+                                              class="guarantor-container mt-2 space-y-2 rounded-xl border p-3"
                                               style="border-color:var(--line)">
                                             @csrf
                                             @method('PATCH')
@@ -185,12 +208,12 @@
                                                       required
                                                       minlength="5"
                                                       maxlength="2000"
-                                                      class="app-input text-xs"
+                                                      class="app-input guarantor-container text-xs"
                                                       placeholder="Explain why this guarantor is being rejected..."></textarea>
 
                                             <button type="submit"
                                                     onclick="return confirm('Reject this guarantor registration?')"
-                                                    class="w-full rounded-lg bg-red-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-red-800">
+                                                    class="guarantor-container w-full rounded-lg bg-red-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-red-800">
                                                 Confirm rejection
                                             </button>
                                         </form>
@@ -204,7 +227,7 @@
                     @empty
                         <tr>
                             <td colspan="7" class="px-5 py-16 text-center">
-                                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl"
+                                <div class="guarantor-container mx-auto flex h-14 w-14 items-center justify-center rounded-2xl"
                                      style="background:var(--bg)">
                                     <i data-lucide="clipboard-check" class="h-7 w-7 app-muted"></i>
                                 </div>

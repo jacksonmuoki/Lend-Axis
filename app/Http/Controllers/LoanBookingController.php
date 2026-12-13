@@ -476,15 +476,15 @@ class LoanBookingController extends Controller
     }
 
     private function generateApplicationNumber(): string
-    {
-        do {
-            $number = 'LA-' . now()->format('Ymd') . '-' . Str::upper(Str::random(6));
-        } while (
-            LoanApplication::where('application_number', $number)->exists()
-        );
+{
+    do {
+        $number = Str::upper(Str::random(5));
+    } while (
+        LoanApplication::where('application_number', $number)->exists()
+    );
 
-        return $number;
-    }
+    return $number;
+}
 
     private function generateSavingsTransactionNumber(): string
     {

@@ -170,20 +170,38 @@ class CustomerController extends Controller
 
     private function customerRules(?Customer $customer = null): array
     {
+        // Company-wide uniqueness: no branch restriction is applied.
+        $uniquePhone = Rule::unique('customers', 'phone');
         $uniqueNationalId = Rule::unique('customers', 'national_id');
         $uniquePassport = Rule::unique('customers', 'passport_number');
-        $uniqueKra = Rule::unique('customers', 'kra_pin');
 
         if ($customer) {
+            $uniquePhone->ignore($customer->id);
             $uniqueNationalId->ignore($customer->id);
             $uniquePassport->ignore($customer->id);
-            $uniqueKra->ignore($customer->id);
         }
 
         return [
-            'national_id' => ['nullable', 'string', 'max:100', $uniqueNationalId],
-            'passport_number' => ['nullable', 'string', 'max:100', $uniquePassport],
-            'kra_pin' => ['nullable', 'string', 'max:50', $uniqueKra],
+            'national_id' => [
+                'nullable',
+                'string',
+                'max:100',
+                $uniqueNationalId,
+            ],
+
+            'passport_number' => [
+                'nullable',
+                'string',
+                'max:100',
+                $uniquePassport,
+            ],
+
+            // KRA PIN is validated but is NOT required to be unique.
+            'kra_pin' => [
+                'nullable',
+                'string',
+                'max:50',
+            ],
 
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
@@ -192,7 +210,13 @@ class CustomerController extends Controller
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'marital_status' => ['nullable', 'string', 'max:30'],
 
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => [
+                'required',
+                'string',
+                'max:30',
+                $uniquePhone,
+            ],
+
             'alternative_phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:255'],
 
@@ -211,7 +235,12 @@ class CustomerController extends Controller
             'business_type' => ['nullable', 'string', 'max:100'],
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
             'monthly_expenses' => ['nullable', 'numeric', 'min:0'],
-            'loan_limit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'loan_limit' => [
+                'required',
+                'numeric',
+                'min:0',
+                'max:9999999999999.99',
+            ],
             'work_address' => ['nullable', 'string'],
 
             'next_of_kin_name' => ['nullable', 'string', 'max:150'],
@@ -512,14 +541,31 @@ class CustomerController extends Controller
             ->with('success', 'Customer registered successfully and submitted for Branch Manager approval.');
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Customer number generation
+    |--------------------------------------------------------------------------
+    */
+
     private function generateCustomerNumber(): string
     {
-        do {
-            $number = 'CUS-' . now()->format('Ymd') . '-' .
-                strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
-        } while (Customer::where('customer_number', $number)->exists());
+        $lastCustomer = Customer::query()
+            ->whereRaw("customer_number REGEXP '^[0-9]{6}$'")
+            ->lockForUpdate()
+            ->orderByRaw('CAST(customer_number AS UNSIGNED) DESC')
+            ->first();
 
-        return $number;
+        $nextNumber = $lastCustomer
+            ? ((int) $lastCustomer->customer_number + 1)
+            : 1;
+
+        if ($nextNumber > 999999) {
+            throw new \RuntimeException(
+                'Customer number limit reached. No more six-digit customer numbers are available.'
+            );
+        }
+
+        return str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
     }
 
     /*

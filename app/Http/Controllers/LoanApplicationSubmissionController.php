@@ -16,6 +16,18 @@ class LoanApplicationSubmissionController extends Controller
         'super_admin',
     ];
 
+    private const APPLICATION_STATUSES = [
+        'draft',
+        'returned',
+        'submitted',
+        'pending_branch_approval',
+        'pending_regional_approval',
+        'pending_super_admin_approval',
+        'approved',
+        'rejected',
+        'disbursed',
+    ];
+
     /**
      * Authorize Loan Officer access.
      */
@@ -41,33 +53,116 @@ class LoanApplicationSubmissionController extends Controller
 
     /**
      * Loan Officer application list.
+     *
+     * Supports:
+     * - Application status filtering.
+     * - Searching by loan ID.
+     * - Searching by application number.
+     * - Searching by customer ID.
+     * - Searching by customer first, middle and last names.
+     * - Searching by loan product name.
+     * - Preserving filters during pagination.
      */
-    public function index()
+    public function index(Request $request)
     {
         $this->authorizeOfficer();
 
-        $applications = LoanApplication::query()
+        $user = auth()->user();
+
+        $search = trim((string) $request->input('search', ''));
+        $status = trim((string) $request->input('status', ''));
+
+        /*
+         * Start with applications belonging to the
+         * authenticated Loan Officer and their branch.
+         */
+        $query = LoanApplication::query()
             ->with([
                 'customer',
                 'product',
                 'branch',
             ])
-            ->where('loan_officer_id', auth()->id())
-            ->where('branch_id', auth()->user()->branch_id)
-            ->whereIn('status', [
-                'draft',
-                'returned',
-                'pending_branch_approval',
-                'pending_regional_approval',
-                'pending_super_admin_approval',
-                'approved',
-                'rejected',
-                'disbursed',
-            ])
-            ->latest()
-            ->paginate(15);
+            ->where('loan_officer_id', $user->id)
+            ->where('branch_id', $user->branch_id);
 
-        return view('loan-applications.index', compact('applications'));
+        /*
+         * Apply status filter.
+         *
+         * Invalid status values are ignored.
+         */
+        if (
+            $status !== '' &&
+            in_array($status, self::APPLICATION_STATUSES, true)
+        ) {
+            $query->where('status', $status);
+        }
+
+        /*
+         * Apply search filter.
+         */
+        if ($search !== '') {
+            $query->where(function ($searchQuery) use ($search) {
+
+                $searchTerm = '%' . $search . '%';
+
+                // Application number.
+                $searchQuery->where(
+                    'application_number',
+                    'LIKE',
+                    $searchTerm
+                );
+
+                // Loan ID.
+                if (ctype_digit($search)) {
+                    $searchQuery->orWhere('id', (int) $search);
+
+                    // Customer ID.
+                    $searchQuery->orWhere(
+                        'customer_id',
+                        (int) $search
+                    );
+                }
+
+                // Customer names.
+                $searchQuery->orWhereHas(
+                    'customer',
+                    function ($customerQuery) use ($searchTerm) {
+                        $customerQuery
+                            ->where('first_name', 'LIKE', $searchTerm)
+                            ->orWhere('middle_name', 'LIKE', $searchTerm)
+                            ->orWhere('last_name', 'LIKE', $searchTerm);
+                    }
+                );
+
+                // Loan product name.
+                $searchQuery->orWhereHas(
+                    'product',
+                    function ($productQuery) use ($searchTerm) {
+                        $productQuery->where(
+                            'name',
+                            'LIKE',
+                            $searchTerm
+                        );
+                    }
+                );
+            });
+        }
+
+        /*
+         * Retrieve filtered applications.
+         *
+         * withQueryString() preserves search and status
+         * when navigating between pagination pages.
+         */
+        $applications = $query
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return view(
+            'loan-applications.index',
+            compact('applications')
+        );
     }
 
     /**
@@ -160,10 +255,7 @@ class LoanApplicationSubmissionController extends Controller
             /*
              * Customer must be approved.
              *
-             * IMPORTANT:
-             * is_active is deliberately NOT checked here.
-             * Approved customers without existing loans
-             * are allowed to apply.
+             * is_active is deliberately not checked here.
              */
             $customer = $lockedApplication->customer()
                 ->lockForUpdate()

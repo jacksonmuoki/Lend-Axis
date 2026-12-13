@@ -4,168 +4,975 @@
 @section('title', 'Customers')
 
 @section('content')
-<div class="space-y-6">
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold">Customers</h1>
-            <p class="app-muted text-sm mt-1">Manage customer profiles and business information.</p>
-        </div>
-        @can('create customers')
-            <a href="{{ route('customers.create') }}"
-               class="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-700 px-5 py-3 text-sm font-bold text-white hover:bg-navy-800">
-                <i data-lucide="user-plus" class="w-4 h-4"></i>
-                Register customer
-            </a>
-        @endcan
-    </div>
 
-    @if(session('success'))
-        <div class="rounded-xl border border-green-200 bg-green-50 text-green-800 p-4 text-sm">
-            {{ session('success') }}
-        </div>
-    @endif
+@php
+    $statusOptions = [
+        'registered' => 'Registered',
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+        'pending' => 'Pending',
+    ];
+@endphp
 
+<style>
+    .customers-page {
+        --customer-navy: #1e3a8a;
+        --customer-navy-hover: #172f70;
+        --customer-radius: 8px;
+    }
 
-    <div class="app-card p-4 sm:p-5">
-        <form method="GET" action="{{ route('customers.index') }}"
-              class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div class="xl:col-span-2">
-                <label class="block text-xs font-bold app-muted mb-1">Search customers</label>
-                <div class="relative">
-                    <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 app-muted"></i>
-                    <input name="search" value="{{ request('search') }}"
-                           class="app-input pl-10"
-                           placeholder="Name, customer number, ID or phone">
-                </div>
-            </div>
+    .customers-page .app-card {
+        border-radius: var(--customer-radius) !important;
+    }
 
-            <div>
-                <label class="block text-xs font-bold app-muted mb-1">Customer status</label>
-                <select name="status" class="app-input">
-                    <option value="">All statuses</option>
-                    @foreach(['registered'=>'Registered','active'=>'Active','inactive'=>'Inactive','pending'=>'Pending'] as $value => $label)
-                        <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
+    .customers-page button,
+    .customers-page a,
+    .customers-page input,
+    .customers-page select {
+        border-radius: 8px;
+    }
 
-            @if(auth()->user()->hasAnyRole(['super_admin','operations_manager']))
-                <div>
-                    <label class="block text-xs font-bold app-muted mb-1">Branch</label>
-                    <select name="branch_id" class="app-input">
-                        <option value="">All branches</option>
-                        @foreach($branches as $branch)
-                            <option value="{{ $branch->id }}" @selected(request('branch_id') == $branch->id)>
-                                {{ $branch->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-            @endif
+    /* DIRECTORY TOOLBAR */
 
-            <div class="flex gap-2 md:col-span-2 xl:col-span-4">
-                <button class="rounded-xl bg-navy-700 px-5 py-3 text-sm font-bold text-white">Apply filters</button>
-                <a href="{{ route('customers.index') }}"
-                   class="rounded-xl border px-5 py-3 text-sm font-bold"
-                   style="border-color:var(--line)">Reset</a>
-            </div>
-        </form>
-    </div>
+    .customers-page .customer-toolbar {
+        padding: 15px 18px;
+    }
+
+    .customers-page .customer-toolbar-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .customers-page .customer-toolbar-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .customers-page .customer-action-button {
+        height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 13px;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+        text-decoration: none;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .customers-page .customer-register {
+        background: var(--customer-navy);
+        color: #fff;
+        border-color: var(--customer-navy);
+    }
+
+    .customers-page .customer-register:hover {
+        background: var(--customer-navy-hover);
+        border-color: var(--customer-navy-hover);
+    }
+
+    .customers-page .customer-import {
+        background: var(--card, #fff);
+        color: var(--customer-navy);
+        border-color: #cbd5e1;
+    }
+
+    .customers-page .customer-import:hover {
+        background: #eaf0fa;
+        border-color: var(--customer-navy);
+    }
+
+    .customers-page .customer-filter-form {
+        display: flex;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .customers-page .customer-filter-group {
+        min-width: 0;
+        flex: 1 1 190px;
+    }
+
+    .customers-page .customer-search-group {
+        flex: 2 1 340px;
+    }
+
+    .customers-page .customer-filter-label {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--muted);
+    }
+
+    .customers-page .customer-field {
+        width: 100%;
+        min-width: 0;
+        height: 38px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background-color: var(--card, var(--surface, #fff));
+        color: var(--text, inherit);
+        font-size: 12px;
+        font-weight: 500;
+        outline: none;
+        box-shadow: none;
+        transition: border-color .15s ease;
+    }
+
+    .customers-page .customer-field::placeholder {
+        color: var(--muted);
+        opacity: .8;
+        font-weight: 400;
+    }
+
+    .customers-page .customer-field:focus,
+    .customers-page .customer-field:focus-visible {
+        border: 1.5px solid var(--customer-navy) !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .customers-page .search-field {
+        padding-left: 36px;
+    }
+
+    .customers-page .customer-select-wrap {
+        position: relative;
+        width: 100%;
+    }
+
+    .customers-page .customer-select {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        padding-right: 35px;
+        cursor: pointer;
+        background-image: none !important;
+    }
+
+    .customers-page .customer-select-arrow {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 14px;
+        height: 14px;
+        pointer-events: none;
+        color: var(--muted);
+    }
+
+    .customers-page .customer-select option {
+        background: #fff;
+        color: #172033;
+        padding: 10px;
+        font-size: 12px;
+    }
+
+    .customers-page .customer-select option:checked {
+        background: #e8edf9;
+        color: #1e3a8a;
+        font-weight: 700;
+    }
+
+    .customers-page .customer-filter-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+    }
+
+    .customers-page .customer-filter-button {
+        height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 15px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .customers-page .customer-primary {
+        background: var(--customer-navy);
+        color: #fff;
+        border: 1px solid var(--customer-navy);
+    }
+
+    .customers-page .customer-primary:hover {
+        background: var(--customer-navy-hover);
+        border-color: var(--customer-navy-hover);
+    }
+
+    .customers-page .customer-secondary {
+        background: var(--card, #fff);
+        color: var(--text, inherit);
+        border: 1px solid var(--line);
+    }
+
+    .customers-page .customer-secondary:hover {
+        background: var(--bg);
+    }
+
+    /* DIRECTORY HEADING */
+
+    .customers-page .customer-directory-heading {
+        padding: 13px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-top: 1px solid var(--line);
+    }
+
+    .customers-page .customer-directory-title {
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1.4;
+    }
+
+    .customers-page .customer-directory-count {
+        margin-top: 2px;
+        font-size: 11px;
+        color: var(--muted);
+    }
+
+    .customers-page .customer-showing {
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+
+    /* CUSTOMER TABLE */
+
+    .customers-page .customer-table {
+        width: 100%;
+        min-width: 1450px;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+    }
+
+    .customers-page .customer-table thead th {
+        padding: 10px 17px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .045em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        background: #e4eaf6;
+        color: #1e3a8a;
+        border-top: 1px solid #cbd5e8;
+        border-bottom: 1px solid #c3cee3;
+    }
+
+    .customers-page .customer-table tbody tr {
+        background: #f3f6fc;
+        transition: background .15s ease;
+    }
+
+    .customers-page .customer-table tbody tr:nth-child(even) {
+        background: #eaf0fa;
+    }
+
+    .customers-page .customer-table tbody tr:hover {
+        background: #dce7f8;
+    }
+
+    .customers-page .customer-table tbody td {
+        padding: 8px 17px;
+        height: 52px;
+        vertical-align: middle;
+        border-bottom: 1px solid #d6dfed;
+        color: #243653;
+    }
+
+    .customers-page .customer-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .customers-page .customer-table tbody td:first-child {
+        color: #1e3a8a;
+        font-weight: 800;
+    }
+
+    .customers-page .customer-table .customer-name {
+        color: #172f70;
+        font-weight: 800;
+    }
+
+    .customers-page .customer-table .customer-other-names {
+        color: #334b70;
+        font-weight: 600;
+    }
+
+    .customers-page .customer-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border-radius: 8px;
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .customers-page .customer-more {
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #c5d2e7;
+        border-radius: 8px;
+        background: #fff;
+        color: #1e3a8a;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+
+    .customers-page .customer-more:hover,
+    .customers-page .customer-more[aria-expanded="true"] {
+        background: #1e3a8a;
+        color: #fff;
+        border-color: #1e3a8a;
+    }
+
+    /* ACTION DROPDOWN */
+
+    .customer-menu {
+        position: fixed !important;
+        z-index: 99999 !important;
+        width: 215px;
+        max-width: calc(100vw - 24px);
+        padding: 5px;
+        background: var(--card, #fff);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, .20);
+    }
+
+    .customer-menu-item {
+        width: 100%;
+        min-height: 38px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 11px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text, #172033);
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .customer-menu-item:hover {
+        background: #eaf0fa;
+        color: #1e3a8a;
+    }
+
+    .customer-menu-item i {
+        width: 16px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+
+    .customer-menu-divider {
+        height: 1px;
+        margin: 5px 3px;
+        background: var(--line);
+    }
+
+    .customer-menu-danger:hover {
+        color: #dc2626;
+        background: #fef2f2;
+    }
+
+    .customer-menu-success:hover {
+        color: #15803d;
+        background: #f0fdf4;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    .customers-page nav[role="navigation"] a,
+    .customers-page nav[role="navigation"] span {
+        border-radius: 8px !important;
+    }
+
+    /* DARK MODE */
+
+    .dark .customers-page .customer-field {
+        background-color: var(--card, #18181b);
+        color: var(--text, #f4f4f5);
+    }
+
+    .dark .customers-page .customer-select option {
+        background: #18181b;
+        color: #f4f4f5;
+    }
+
+    .dark .customers-page .customer-select option:checked {
+        background: #263b69;
+        color: #fff;
+    }
+
+    .dark .customers-page .customer-table thead th {
+        background: #172b50;
+        color: #dbeafe;
+        border-color: #30496f;
+    }
+
+    .dark .customers-page .customer-table tbody tr {
+        background: #1b2940;
+    }
+
+    .dark .customers-page .customer-table tbody tr:nth-child(even) {
+        background: #202f49;
+    }
+
+    .dark .customers-page .customer-table tbody tr:hover {
+        background: #2a4063;
+    }
+
+    .dark .customers-page .customer-table tbody td {
+        color: #dbe5f4;
+        border-color: #354761;
+    }
+
+    .dark .customers-page .customer-table .customer-name {
+        color: #bfdbfe;
+    }
+
+    .dark .customers-page .customer-table .customer-other-names {
+        color: #d0dced;
+    }
+
+    .dark .customers-page .customer-more {
+        background: #202f49;
+        color: #bfdbfe;
+        border-color: #405572;
+    }
+
+    .dark .customers-page .customer-more:hover,
+    .dark .customers-page .customer-more[aria-expanded="true"] {
+        background: #1e3a8a;
+        color: #fff;
+        border-color: #3b82f6;
+    }
+
+    .dark .customer-menu {
+        background: var(--card, #18181b);
+        border-color: var(--line);
+    }
+
+    .dark .customer-menu-item {
+        color: var(--text, #f4f4f5);
+    }
+
+    .dark .customer-menu-item:hover {
+        background: #27272a;
+        color: #93c5fd;
+    }
+
+    .dark .customers-page .customer-import {
+        background: #202f49;
+        color: #bfdbfe;
+        border-color: #405572;
+    }
+
+    .dark .customers-page .customer-import:hover {
+        background: #2a4063;
+        border-color: #6b8fc5;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 767px) {
+        .customers-page .customer-toolbar {
+            padding: 13px;
+        }
+
+        .customers-page .customer-toolbar-top {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .customers-page .customer-toolbar-actions {
+            width: 100%;
+        }
+
+        .customers-page .customer-action-button {
+            flex: 1 1 auto;
+        }
+
+        .customers-page .customer-filter-form {
+            gap: 10px;
+        }
+
+        .customers-page .customer-filter-group,
+        .customers-page .customer-search-group {
+            flex: 1 1 100%;
+        }
+
+        .customers-page .customer-filter-actions {
+            width: 100%;
+        }
+
+        .customers-page .customer-filter-button {
+            flex: 1;
+        }
+
+        .customers-page .customer-directory-heading {
+            padding: 12px 13px;
+        }
+
+        .customers-page .customer-table tbody td {
+            padding: 8px 13px;
+        }
+    }
+
+    @media (max-width: 420px) {
+        .customers-page .customer-directory-heading {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+</style>
+
+<div class="customers-page">
 
     <div class="app-card overflow-hidden">
-        <div class="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-                <h2 class="font-extrabold">Customer directory</h2>
-                <p class="app-muted text-xs mt-1">{{ $customers->total() }} customer records found</p>
+
+        {{-- FILTERS AND DIRECTORY ACTIONS --}}
+        <div class="customer-toolbar">
+
+            <div class="customer-toolbar-top">
+                <div>
+                    <h2 class="text-sm font-extrabold">Customer directory</h2>
+                    <p class="app-muted text-xs mt-1">
+                        {{ $customers->total() }} customer records found
+                    </p>
+                </div>
+
+                <div class="customer-toolbar-actions">
+
+                    @can('create customers')
+                        <a href="{{ route('customers.create') }}"
+                           class="customer-action-button customer-register">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            Register customer
+                        </a>
+                    @endcan
+
+                    <button type="button"
+                            class="customer-action-button customer-import"
+                            title="CSV import will be enabled later"
+                            aria-label="Import customers from CSV">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        Import CSV
+                    </button>
+
+                    <button type="button"
+                            class="customer-action-button customer-import"
+                            title="PDF import will be enabled later"
+                            aria-label="Import customers from PDF">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        Import PDF
+                    </button>
+
+                </div>
             </div>
-            <span class="text-xs app-muted">Showing {{ $customers->firstItem() ?? 0 }}–{{ $customers->lastItem() ?? 0 }}</span>
+
+            <form method="GET"
+                  action="{{ route('customers.index') }}"
+                  class="customer-filter-form">
+
+                <div class="customer-filter-group customer-search-group">
+                    <label class="customer-filter-label">Search customers</label>
+
+                    <div class="relative">
+                        <i data-lucide="search"
+                           class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 app-muted pointer-events-none"></i>
+
+                        <input name="search"
+                               value="{{ request('search') }}"
+                               class="customer-field search-field"
+                               placeholder="Name, customer number, ID or phone">
+                    </div>
+                </div>
+
+                <div class="customer-filter-group">
+                    <label class="customer-filter-label">Customer status</label>
+
+                    <div class="customer-select-wrap">
+                        <select name="status" class="customer-field customer-select">
+                            <option value="">All statuses</option>
+
+                            @foreach($statusOptions as $value => $label)
+                                <option value="{{ $value }}"
+                                    @selected(request('status') === $value)>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <i data-lucide="chevron-down" class="customer-select-arrow"></i>
+                    </div>
+                </div>
+
+                @if(auth()->user()->hasAnyRole(['super_admin', 'operations_manager']))
+                    <div class="customer-filter-group">
+                        <label class="customer-filter-label">Branch</label>
+
+                        <div class="customer-select-wrap">
+                            <select name="branch_id" class="customer-field customer-select">
+                                <option value="">All branches</option>
+
+                                @foreach($branches as $branch)
+                                    <option value="{{ $branch->id }}"
+                                        @selected(request('branch_id') == $branch->id)>
+                                        {{ $branch->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <i data-lucide="chevron-down" class="customer-select-arrow"></i>
+                        </div>
+                    </div>
+                @endif
+
+                <div class="customer-filter-actions">
+                    <button type="submit"
+                            class="customer-filter-button customer-primary">
+                        <i data-lucide="filter" class="w-4 h-4"></i>
+                        Apply filters
+                    </button>
+
+                    <a href="{{ route('customers.index') }}"
+                       class="customer-filter-button customer-secondary">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        Reset
+                    </a>
+                </div>
+
+            </form>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm min-w-[850px]">
-                <thead style="background:var(--bg);color:var(--muted)">
+        {{-- DIRECTORY RECORD COUNT --}}
+        <div class="customer-directory-heading">
+            <div>
+                <h2 class="customer-directory-title">Customer records</h2>
+                <p class="customer-directory-count">
+                    {{ $customers->total() }} customer records found
+                </p>
+            </div>
+
+            <div class="customer-showing">
+                Showing
+                <span class="font-bold">{{ $customers->firstItem() ?? 0 }}</span>
+                –
+                <span class="font-bold">{{ $customers->lastItem() ?? 0 }}</span>
+                of
+                <span class="font-bold">{{ $customers->total() }}</span>
+            </div>
+        </div>
+
+        {{-- CUSTOMER TABLE --}}
+        <div class="overflow-x-auto customer-table-wrapper">
+
+            <table class="customer-table">
+
+                <colgroup>
+                    <col style="width:11%">
+                    <col style="width:12%">
+                    <col style="width:13%">
+                    <col style="width:11%">
+                    <col style="width:9%">
+                    <col style="width:15%">
+                    <col style="width:10%">
+                    <col style="width:10%">
+                    <col style="width:6%">
+                    <col style="width:5%">
+                </colgroup>
+
+                <thead>
                     <tr class="text-left">
-                        <th class="px-5 py-4 font-bold">Customer</th>
-                        <th class="px-5 py-4 font-bold">Contact</th>
-                        <th class="px-5 py-4 font-bold">Branch</th>
-                        <th class="px-5 py-4 font-bold">Loan officer</th>
-                        <th class="px-5 py-4 font-bold">Status</th>
-                        <th class="px-5 py-4 font-bold text-right">Actions</th>
+                        <th>Customer No.</th>
+                        <th>First Name</th>
+                        <th>Other Names</th>
+                        <th>Contact</th>
+                        <th>National ID</th>
+                        <th>Email Address</th>
+                        <th>Branch</th>
+                        <th>Loan Officer</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
                     </tr>
                 </thead>
+
                 <tbody>
                     @forelse($customers as $customer)
-                        <tr class="border-t" style="border-color:var(--line)">
-                            <td class="px-5 py-4">
-                                <div class="font-bold">{{ $customer->full_name }}</div>
-                                <div class="app-muted text-xs mt-1">{{ $customer->customer_number }}</div>
-                                @if($customer->national_id)
-                                    <div class="app-muted text-xs">ID: {{ $customer->national_id }}</div>
-                                @endif
+
+                        <tr class="align-middle">
+
+                            <td>
+                                <span class="whitespace-nowrap">
+                                    {{ $customer->customer_number ?: '—' }}
+                                </span>
                             </td>
-                            <td class="px-5 py-4">
-                                <div>{{ $customer->phone }}</div>
-                                <div class="app-muted text-xs">{{ $customer->email ?: 'No email' }}</div>
+
+                            <td>
+                                <span class="customer-name">
+                                    {{ $customer->first_name ?: '—' }}
+                                </span>
                             </td>
-                            <td class="px-5 py-4">{{ $customer->branch?->name ?? '—' }}</td>
-                            <td class="px-5 py-4">{{ $customer->loanOfficer?->name ?? 'Unassigned' }}</td>
-                            <td class="px-5 py-4">
+
+                            <td>
+                                <span class="customer-other-names">
+                                    {{ trim(implode(' ', array_filter([
+                                        $customer->middle_name,
+                                        $customer->last_name,
+                                    ]))) ?: '—' }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="font-medium whitespace-nowrap">
+                                    {{ $customer->phone ?: '—' }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="whitespace-nowrap">
+                                    {{ $customer->national_id ?: '—' }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="break-all">
+                                    {{ $customer->email ?: '—' }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="font-medium">
+                                    {{ $customer->branch?->name ?? '—' }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="font-medium">
+                                    {{ $customer->loanOfficer?->name ?? 'Unassigned' }}
+                                </span>
+                            </td>
+
+                            <td>
                                 @if($customer->blacklisted)
-                                    <span class="rounded-full bg-red-100 text-red-700 px-3 py-1 text-xs font-bold">Blacklisted</span>
+                                    <span class="customer-status bg-red-100 text-red-700">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>
+                                        Blacklisted
+                                    </span>
                                 @elseif(!$customer->is_active)
-                                    <span class="rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-xs font-bold">Inactive</span>
+                                    <span class="customer-status bg-gray-100 text-gray-700">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
+                                        Inactive
+                                    </span>
                                 @else
-                                    <span class="rounded-full bg-green-100 text-green-700 px-3 py-1 text-xs font-bold">Active</span>
+                                    <span class="customer-status bg-green-100 text-green-700">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>
+                                        Active
+                                    </span>
                                 @endif
                             </td>
-                            <td class="px-5 py-4">
-                                <div class="flex items-center justify-end gap-2">
-                                    <a href="{{ route('customers.show', $customer) }}"
-                                       class="rounded-lg border p-2 hover:bg-gray-50" title="View">
-                                        <i data-lucide="eye" class="w-4 h-4"></i>
-                                    </a>
-                                    @can('edit customers')
-                                        <a href="{{ route('customers.edit', $customer) }}"
-                                           class="rounded-lg border p-2 hover:bg-gray-50" title="Edit">
-                                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                                        </a>
-                                        <form method="POST" action="{{ route('customers.toggle', $customer) }}"
-                                              onsubmit="return confirm('Change this customer account status?')">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button class="rounded-lg border p-2 hover:bg-gray-50"
-                                                    title="{{ $customer->is_active ? 'Deactivate' : 'Activate' }}">
-                                                <i data-lucide="{{ $customer->is_active ? 'user-minus' : 'user-check' }}" class="w-4 h-4"></i>
-                                            </button>
-                                        </form>
-                                    @endcan
+
+                            {{-- ACTIONS --}}
+                            <td class="text-right">
+
+                                <div class="relative inline-flex justify-end"
+                                     x-data="{
+                                        open: false,
+
+                                        showMenu() {
+                                            this.open = true;
+
+                                            this.$nextTick(() => {
+                                                const trigger = this.$refs.trigger;
+                                                const menu = this.$refs.menu;
+
+                                                if (!trigger || !menu) return;
+
+                                                const rect = trigger.getBoundingClientRect();
+                                                const menuWidth = 215;
+                                                const menuHeight = menu.offsetHeight;
+                                                const gap = 8;
+                                                const margin = 12;
+
+                                                const left = Math.max(
+                                                    margin,
+                                                    Math.min(
+                                                        rect.right - menuWidth,
+                                                        window.innerWidth - menuWidth - margin
+                                                    )
+                                                );
+
+                                                const spaceBelow = window.innerHeight - rect.bottom;
+
+                                                const top = spaceBelow >= menuHeight + gap
+                                                    ? rect.bottom + gap
+                                                    : Math.max(
+                                                        margin,
+                                                        rect.top - menuHeight - gap
+                                                    );
+
+                                                menu.style.left = left + 'px';
+                                                menu.style.top = top + 'px';
+                                            });
+                                        }
+                                     }"
+                                     @keydown.escape.window="open = false"
+                                     @scroll.window="open = false">
+
+                                    <button type="button"
+                                            x-ref="trigger"
+                                            class="customer-more"
+                                            @click="open ? open = false : showMenu()"
+                                            :aria-expanded="open.toString()"
+                                            aria-label="Customer actions"
+                                            title="Customer actions">
+
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             viewBox="0 0 24 24"
+                                             fill="currentColor"
+                                             class="w-5 h-5">
+                                            <circle cx="12" cy="5" r="1.8"></circle>
+                                            <circle cx="12" cy="12" r="1.8"></circle>
+                                            <circle cx="12" cy="19" r="1.8"></circle>
+                                        </svg>
+                                    </button>
+
+                                    <template x-teleport="body">
+
+                                        <div x-cloak
+                                             x-show="open"
+                                             x-ref="menu"
+                                             x-transition:enter="transition ease-out duration-100"
+                                             x-transition:enter-start="opacity-0 scale-95"
+                                             x-transition:enter-end="opacity-100 scale-100"
+                                             x-transition:leave="transition ease-in duration-75"
+                                             x-transition:leave-start="opacity-100 scale-100"
+                                             x-transition:leave-end="opacity-0 scale-95"
+                                             class="customer-menu"
+                                             @click.outside="open = false">
+
+                                            <a href="{{ route('customers.show', $customer) }}"
+                                               class="customer-menu-item">
+                                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                                <span>View Customer</span>
+                                            </a>
+
+                                            @can('edit customers')
+
+                                                <a href="{{ route('customers.edit', $customer) }}"
+                                                   class="customer-menu-item">
+                                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                                    <span>Edit Customer</span>
+                                                </a>
+
+                                                <div class="customer-menu-divider"></div>
+
+                                                <form method="POST"
+                                                      action="{{ route('customers.toggle', $customer) }}"
+                                                      onsubmit="return confirm('Change this customer account status?')">
+
+                                                    @csrf
+                                                    @method('PATCH')
+
+                                                    <button type="submit"
+                                                            class="customer-menu-item {{ $customer->is_active ? 'customer-menu-danger' : 'customer-menu-success' }}">
+
+                                                        @if($customer->is_active)
+                                                            <i data-lucide="user-minus" class="w-4 h-4"></i>
+                                                            <span>Deactivate Customer</span>
+                                                        @else
+                                                            <i data-lucide="user-check" class="w-4 h-4"></i>
+                                                            <span>Activate Customer</span>
+                                                        @endif
+
+                                                    </button>
+                                                </form>
+
+                                            @endcan
+
+                                        </div>
+
+                                    </template>
+
                                 </div>
+
                             </td>
+
                         </tr>
+
                     @empty
+
                         <tr>
-                            <td colspan="6" class="px-5 py-16 text-center">
-                                <div class="mx-auto mb-3 h-12 w-12 rounded-2xl flex items-center justify-center"
+                            <td colspan="10" class="px-5 py-12 text-center">
+
+                                <div class="mx-auto mb-3 h-12 w-12 rounded-lg flex items-center justify-center"
                                      style="background:var(--bg)">
                                     <i data-lucide="users" class="w-6 h-6 app-muted"></i>
                                 </div>
-                                <p class="font-bold">No customers found</p>
-                                <p class="app-muted text-sm mt-1">Try changing your filters or register a new customer.</p>
-                                @can('create customers')
-                                    <a href="{{ route('customers.create') }}" class="inline-block mt-4 text-sm font-bold text-blue-600">Register customer</a>
-                                @endcan
+
+                                <p class="font-bold text-sm">No customers found</p>
+
+                                <p class="app-muted text-xs mt-1">
+                                    Try changing your filters.
+                                </p>
+
                             </td>
                         </tr>
+
                     @endforelse
                 </tbody>
+
             </table>
+
         </div>
 
+        {{-- PAGINATION --}}
         @if($customers->hasPages())
-            <div class="p-5 border-t" style="border-color:var(--line)">
+            <div class="px-5 py-3 border-t"
+                 style="border-color:var(--line)">
                 {{ $customers->links() }}
             </div>
         @endif
+
     </div>
+
 </div>
+
 @endsection

@@ -39,12 +39,33 @@ class LoanApprovalController extends Controller
 
     private function isSuperAdmin($user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user && $user->hasRole('super_admin');
+    }
+
+    private function isOperationsManager($user): bool
+    {
+        return $user && $user->hasRole('operations_manager');
+    }
+
+    private function isRegionalManager($user): bool
+    {
+        return $user && $user->hasAnyRole([
+            'regional_manager',
+            'Regional Manager',
+        ]);
+    }
+
+    private function isBranchManager($user): bool
+    {
+        return $user && $user->hasAnyRole([
+            'branch_manager',
+            'Branch Manager',
+        ]);
     }
 
     private function isGlobalAdministrator($user): bool
     {
-        return $user->hasAnyRole([
+        return $user && $user->hasAnyRole([
             'super_admin',
             'operations_manager',
         ]);
@@ -52,7 +73,7 @@ class LoanApprovalController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Authorization
+    | General approval access
     |--------------------------------------------------------------------------
     */
 
@@ -63,12 +84,10 @@ class LoanApprovalController extends Controller
         abort_unless($user && $user->is_active, 403);
 
         abort_unless(
-            $user->hasAnyRole([
-                'super_admin',
-                'operations_manager',
-                'regional_manager',
-                'branch_manager',
-            ]),
+            $this->isSuperAdmin($user)
+                || $this->isOperationsManager($user)
+                || $this->isRegionalManager($user)
+                || $this->isBranchManager($user),
             403,
             'You are not authorized to access loan approvals.'
         );
@@ -101,21 +120,30 @@ class LoanApprovalController extends Controller
             return $query;
         }
 
-        if ($user->hasRole('regional_manager')) {
+        if ($this->isRegionalManager($user)) {
             abort_unless($user->region_id, 403);
 
-            return $query->whereHas('branch.area', function ($areaQuery) use ($user) {
-                $areaQuery->where('region_id', $user->region_id);
-            });
+            return $query->whereHas(
+                'branch.area',
+                function ($areaQuery) use ($user) {
+                    $areaQuery->where('region_id', $user->region_id);
+                }
+            );
         }
 
-        if ($user->hasRole('branch_manager')) {
+        if ($this->isBranchManager($user)) {
             abort_unless($user->branch_id, 403);
 
-            return $query->where('branch_id', $user->branch_id);
+            return $query->where(
+                'branch_id',
+                $user->branch_id
+            );
         }
 
-        abort(403, 'You are not authorized to access these applications.');
+        abort(
+            403,
+            'You are not authorized to access these applications.'
+        );
     }
 
     private function ensureApplicationAccess(
@@ -127,12 +155,15 @@ class LoanApprovalController extends Controller
             return;
         }
 
-        if ($user->hasRole('regional_manager')) {
+        if ($this->isRegionalManager($user)) {
             abort_unless(
                 $user->region_id &&
                 $application->branch()
                     ->whereHas('area', function ($query) use ($user) {
-                        $query->where('region_id', $user->region_id);
+                        $query->where(
+                            'region_id',
+                            $user->region_id
+                        );
                     })
                     ->exists(),
                 403,
@@ -142,10 +173,11 @@ class LoanApprovalController extends Controller
             return;
         }
 
-        if ($user->hasRole('branch_manager')) {
+        if ($this->isBranchManager($user)) {
             abort_unless(
                 $user->branch_id &&
-                (int) $application->branch_id === (int) $user->branch_id,
+                (int) $application->branch_id ===
+                    (int) $user->branch_id,
                 403,
                 'This application does not belong to your branch.'
             );
@@ -171,23 +203,33 @@ class LoanApprovalController extends Controller
         }
 
         // Operations Managers can observe but cannot approve.
-        if ($user->hasRole('operations_manager')) {
+        if ($this->isOperationsManager($user)) {
             return null;
         }
 
-        if ($user->hasRole('regional_manager')) {
+        if ($this->isRegionalManager($user)) {
             return 'regional';
         }
 
-        if ($user->hasRole('branch_manager')) {
+        if ($this->isBranchManager($user)) {
             return 'branch';
         }
 
-        abort(403, 'You are not authorized to approve loan applications.');
+        abort(
+            403,
+            'You are not authorized to approve loan applications.'
+        );
     }
 
     private function stageFromStatus(string $status): ?string
     {
+        if (in_array($status, [
+            'submitted',
+            'pending_branch_approval',
+        ], true)) {
+            return 'branch';
+        }
+
         foreach (self::STAGES as $stage => $config) {
             if ($config['status'] === $status) {
                 return $stage;
@@ -197,12 +239,28 @@ class LoanApprovalController extends Controller
         return null;
     }
 
+    private function statusesForStage(string $stage): array
+    {
+        if ($stage === 'branch') {
+            return [
+                'submitted',
+                'pending_branch_approval',
+            ];
+        }
+
+        return [
+            self::STAGES[$stage]['status'],
+        ];
+    }
+
     private function resolveActionStage(
         LoanApplication $application
     ): string {
         $user = auth()->user();
 
-        $pendingStage = $this->stageFromStatus($application->status);
+        $pendingStage = $this->stageFromStatus(
+            $application->status
+        );
 
         if (! $pendingStage) {
             throw ValidationException::withMessages([
@@ -210,13 +268,11 @@ class LoanApprovalController extends Controller
             ]);
         }
 
-        // Super Admin may act at any pending stage.
         if ($this->isSuperAdmin($user)) {
             return $pendingStage;
         }
 
-        // Operations Manager is view-only.
-        if ($user->hasRole('operations_manager')) {
+        if ($this->isOperationsManager($user)) {
             abort(
                 403,
                 'Operations Managers cannot approve or override loan stages.'
@@ -232,6 +288,89 @@ class LoanApprovalController extends Controller
         }
 
         return $pendingStage;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Decision authorization
+    |--------------------------------------------------------------------------
+    |
+    | Branch Managers automatically receive approve, reject and return
+    | authority at the branch approval stage.
+    |
+    | Regional Managers automatically receive approve, reject and return
+    | authority at the regional approval stage.
+    |
+    | Both roles remain restricted to their assigned organisation scope.
+    |
+    | Other authorised users require the relevant Spatie permission.
+    | Super Admin retains override authority at every pending stage.
+    |--------------------------------------------------------------------------
+    */
+
+    private function authorizeDecision(
+        LoanApplication $application,
+        string $permission
+    ): void {
+        $user = auth()->user();
+
+        $pendingStage = $this->stageFromStatus(
+            $application->status
+        );
+
+        abort_unless(
+            $pendingStage !== null,
+            422,
+            'This application is not awaiting approval.'
+        );
+
+        // Super Admin can act at every pending stage.
+        if ($this->isSuperAdmin($user)) {
+            return;
+        }
+
+        // Branch Manager can decide only at the branch stage.
+        if ($this->isBranchManager($user)) {
+            abort_unless(
+                $pendingStage === 'branch',
+                403,
+                'Branch Managers can only make decisions at the branch approval stage.'
+            );
+
+            return;
+        }
+
+        // Regional Manager can decide only at the regional stage.
+        if ($this->isRegionalManager($user)) {
+            abort_unless(
+                $pendingStage === 'regional',
+                403,
+                'Regional Managers can only make decisions at the regional approval stage.'
+            );
+
+            return;
+        }
+
+        // Operations Manager is view-only.
+        if ($this->isOperationsManager($user)) {
+            abort(
+                403,
+                'Operations Managers cannot approve, reject or return loan applications.'
+            );
+        }
+
+        // Other users require the relevant permission and correct stage.
+        abort_unless(
+            $user->can($permission),
+            403,
+            "You do not have permission to {$permission}."
+        );
+
+        abort_unless(
+            $this->currentStage() === $pendingStage,
+            403,
+            'You are not authorized to make a decision at this approval stage.'
+        );
     }
 
     /*
@@ -442,8 +581,12 @@ class LoanApprovalController extends Controller
         $query = $this->accessibleApplications();
 
         if ($stage === 'super_admin' || $stage === null) {
-            // Super Admin and Operations Manager can view all pending stages.
-            $pendingStatuses = array_column(self::STAGES, 'status');
+            $pendingStatuses = array_column(
+                self::STAGES,
+                'status'
+            );
+
+            $pendingStatuses[] = 'submitted';
 
             $applications = (clone $query)
                 ->whereIn('status', $pendingStatuses)
@@ -454,15 +597,15 @@ class LoanApprovalController extends Controller
                 ->whereIn('status', $pendingStatuses)
                 ->count();
         } else {
-            $pendingStatus = self::STAGES[$stage]['status'];
+            $pendingStatuses = $this->statusesForStage($stage);
 
             $applications = (clone $query)
-                ->where('status', $pendingStatus)
+                ->whereIn('status', $pendingStatuses)
                 ->latest()
                 ->paginate(15);
 
             $pendingCount = (clone $query)
-                ->where('status', $pendingStatus)
+                ->whereIn('status', $pendingStatuses)
                 ->count();
         }
 
@@ -515,14 +658,16 @@ class LoanApprovalController extends Controller
             'approvalLogs.performedBy',
         ]);
 
-        $pendingStage = $this->stageFromStatus($application->status);
+        $pendingStage = $this->stageFromStatus(
+            $application->status
+        );
 
         $stage = $this->currentStage();
 
         if ($this->isSuperAdmin($user)) {
             $stage = $pendingStage ?? 'super_admin';
             $canApprove = $pendingStage !== null;
-        } elseif ($user->hasRole('operations_manager')) {
+        } elseif ($this->isOperationsManager($user)) {
             $canApprove = false;
             $stage = 'all';
         } else {
@@ -555,13 +700,14 @@ class LoanApprovalController extends Controller
 
         $this->ensureApplicationAccess($application);
 
-        abort_unless(
-            auth()->user()->can('approve loan applications'),
-            403,
-            'You do not have permission to approve loan applications.'
+        $this->authorizeDecision(
+            $application,
+            'approve loan applications'
         );
 
-        $isSuperAdmin = $this->isSuperAdmin(auth()->user());
+        $isSuperAdmin = $this->isSuperAdmin(
+            auth()->user()
+        );
 
         $rules = [
             'comments' => [
@@ -593,6 +739,11 @@ class LoanApprovalController extends Controller
                 ->findOrFail($application->id);
 
             $this->ensureApplicationAccess($lockedApplication);
+
+            $this->authorizeDecision(
+                $lockedApplication,
+                'approve loan applications'
+            );
 
             $this->preventSelfApproval($lockedApplication);
 
@@ -655,7 +806,7 @@ class LoanApprovalController extends Controller
                     );
                 }
 
-                // Record the final Super Admin approval.
+                // Record final Super Admin approval.
                 LoanApplicationApproval::updateOrCreate(
                     [
                         'loan_application_id' => $lockedApplication->id,
@@ -669,7 +820,6 @@ class LoanApprovalController extends Controller
                     ]
                 );
 
-                // Save the final approved amount and term.
                 $lockedApplication->update([
                     'approved_amount' => $data['approved_amount'],
                     'approved_term' => $data['approved_term'],
@@ -746,11 +896,17 @@ class LoanApprovalController extends Controller
 
         $this->ensureApplicationAccess($application);
 
-        abort_unless(
-            auth()->user()->can('reject loan applications'),
-            403,
-            'You do not have permission to reject loan applications.'
+        $this->authorizeDecision(
+            $application,
+            'reject loan applications'
         );
+
+        $request->merge([
+            'comments' => $request->input(
+                'comments',
+                $request->input('reject_comments')
+            ),
+        ]);
 
         $data = $request->validate([
             'comments' => [
@@ -770,9 +926,16 @@ class LoanApprovalController extends Controller
 
             $this->ensureApplicationAccess($lockedApplication);
 
+            $this->authorizeDecision(
+                $lockedApplication,
+                'reject loan applications'
+            );
+
             $this->preventSelfApproval($lockedApplication);
 
-            $stage = $this->resolveActionStage($lockedApplication);
+            $stage = $this->resolveActionStage(
+                $lockedApplication
+            );
 
             $previousStatus = $lockedApplication->status;
 
@@ -827,11 +990,17 @@ class LoanApprovalController extends Controller
 
         $this->ensureApplicationAccess($application);
 
-        abort_unless(
-            auth()->user()->can('return loan applications'),
-            403,
-            'You do not have permission to return loan applications.'
+        $this->authorizeDecision(
+            $application,
+            'return loan applications'
         );
+
+        $request->merge([
+            'comments' => $request->input(
+                'comments',
+                $request->input('return_comments')
+            ),
+        ]);
 
         $data = $request->validate([
             'comments' => [
@@ -851,9 +1020,16 @@ class LoanApprovalController extends Controller
 
             $this->ensureApplicationAccess($lockedApplication);
 
+            $this->authorizeDecision(
+                $lockedApplication,
+                'return loan applications'
+            );
+
             $this->preventSelfApproval($lockedApplication);
 
-            $stage = $this->resolveActionStage($lockedApplication);
+            $stage = $this->resolveActionStage(
+                $lockedApplication
+            );
 
             $previousStatus = $lockedApplication->status;
 

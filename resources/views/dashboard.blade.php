@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Dashboard')
@@ -229,6 +230,12 @@
 
 @endphp
 
+{{-- Container edge refinement only --}}
+<style>
+    .dashboard-container-edge {
+        border-radius: 8px !important;
+    }
+</style>
 
 <div class="space-y-5 sm:space-y-6">
 
@@ -258,7 +265,7 @@
         @foreach($kpis as $kpi)
 
             <div
-                class="relative overflow-hidden rounded-lg p-5 text-white"
+                class="dashboard-container-edge relative overflow-hidden p-5 text-white"
                 style="background: {{ $kpi['bg'] }}; box-shadow: var(--shadow)"
             >
 
@@ -289,7 +296,7 @@
          COLLECTION RATE
     ====================================================== --}}
 
-    <section class="app-card p-5 sm:p-6">
+    <section class="app-card dashboard-container-edge p-5 sm:p-6">
 
         <div class="mb-6">
 
@@ -461,7 +468,7 @@
         @foreach($riskCards as $card)
 
             <div
-                class="relative overflow-hidden rounded-lg p-5 text-white"
+                class="dashboard-container-edge relative overflow-hidden p-5 text-white"
                 style="background: {{ $card['bg'] }}; box-shadow: var(--shadow)"
             >
 
@@ -493,7 +500,7 @@
          PORTFOLIO AT RISK
     ====================================================== --}}
 
-    <section class="app-card p-5 sm:p-6">
+    <section class="app-card dashboard-container-edge p-5 sm:p-6">
 
         <div class="mb-6">
 
@@ -541,7 +548,7 @@
 
             {{-- PAR BREAKDOWN TABLE --}}
 
-            <div class="table-wrap">
+            <div class="table-wrap dashboard-container-edge">
 
                 <table class="app-table app-table-compact">
 
@@ -594,7 +601,7 @@
          DISBURSED VS COLLECTED
     ====================================================== --}}
 
-    <section class="app-card p-5 sm:p-6">
+    <section class="app-card dashboard-container-edge p-5 sm:p-6">
 
         <div class="mb-6">
 
@@ -691,7 +698,7 @@
          ACTION CENTRE
     ====================================================== --}}
 
-    <section class="app-card p-5 sm:p-6">
+    <section class="app-card dashboard-container-edge p-5 sm:p-6">
 
         <div class="mb-4">
 
@@ -808,7 +815,7 @@
 
             </div>
 
-            <div class="table-wrap">
+            <div class="table-wrap dashboard-container-edge">
 
                 <table class="app-table app-table-striped">
 

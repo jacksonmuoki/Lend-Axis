@@ -1,285 +1,1393 @@
 
 @extends('layouts.app')
 
-@section('content')
-<div class="space-y-6">
+@section('title', 'Guarantors')
 
-    {{-- Header --}}
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+@section('content')
+
+@php
+    $currentFilter = (string) ($filter ?? request('filter', 'without'));
+
+    $filterOptions = [
+        'without' => 'Without guarantors',
+        'with' => 'With guarantors',
+        'all' => 'All customers',
+    ];
+@endphp
+
+<style>
+    .guarantors-page {
+        --guarantor-navy: #1e3a8a;
+        --guarantor-navy-hover: #172f70;
+        --guarantor-radius: 8px;
+    }
+
+    .guarantors-page,
+    .guarantors-page * {
+        box-sizing: border-box;
+    }
+
+    .guarantors-page [x-cloak] {
+        display: none !important;
+    }
+
+    .guarantors-page .app-card {
+        border-radius: var(--guarantor-radius) !important;
+    }
+
+    .guarantors-page button,
+    .guarantors-page a,
+    .guarantors-page input,
+    .guarantors-page select {
+        border-radius: 8px;
+    }
+
+    /* PAGE HEADER */
+
+    .guarantors-page .guarantor-page-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .guarantors-page .guarantor-page-title {
+        font-size: 20px;
+        line-height: 1.4;
+        font-weight: 850;
+        letter-spacing: -.025em;
+    }
+
+    .guarantors-page .guarantor-page-description {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    .guarantors-page .guarantor-action-button {
+        min-height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 14px;
+        font-size: 11px;
+        font-weight: 750;
+        white-space: nowrap;
+        text-decoration: none;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .guarantors-page .guarantor-primary {
+        background: var(--guarantor-navy);
+        color: #fff;
+        border-color: var(--guarantor-navy);
+    }
+
+    .guarantors-page .guarantor-primary:hover {
+        background: var(--guarantor-navy-hover);
+        border-color: var(--guarantor-navy-hover);
+    }
+
+    /* NOTIFICATIONS */
+
+    .guarantors-page .guarantor-alert {
+        padding: 12px 15px;
+        border: 1px solid;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .guarantors-page .guarantor-alert-success {
+        color: #166534;
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+
+    .guarantors-page .guarantor-alert-error {
+        color: #b91c1c;
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    /* DIRECTORY HEADING */
+
+    .guarantors-page .guarantor-directory-heading {
+        padding: 13px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .guarantors-page .guarantor-directory-title {
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1.4;
+    }
+
+    .guarantors-page .guarantor-directory-description {
+        margin-top: 3px;
+        font-size: 11px;
+        color: var(--muted);
+    }
+
+    .guarantors-page .guarantor-directory-count {
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+
+    /* FILTER TOOLBAR */
+
+    .guarantors-page .guarantor-filter-toolbar {
+        padding: 15px 18px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .guarantors-page .guarantor-filter-form {
+        display: flex;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .guarantors-page .guarantor-filter-group {
+        min-width: 0;
+        flex: 1 1 190px;
+    }
+
+    .guarantors-page .guarantor-search-group {
+        flex: 2 1 340px;
+    }
+
+    .guarantors-page .guarantor-filter-label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #475569;
+    }
+
+    /* INPUT */
+
+    .guarantors-page .guarantor-field {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        height: 38px;
+        padding: 0 11px;
+        border: 1px solid #cbd5e1;
+        border-radius: var(--guarantor-radius);
+        background: #fff;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 500;
+        outline: none;
+        box-shadow: none !important;
+        transition: border-color .15s ease, background-color .15s ease;
+    }
+
+    .guarantors-page .guarantor-field::placeholder {
+        color: #94a3b8;
+        font-weight: 400;
+    }
+
+    .guarantors-page .guarantor-field:hover {
+        border-color: #94a3b8;
+    }
+
+    .guarantors-page .guarantor-field:focus,
+    .guarantors-page .guarantor-field:focus-visible {
+        border: 1px solid var(--guarantor-navy) !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    /* SEARCH */
+
+    .guarantors-page .guarantor-search-wrap {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .guarantors-page .guarantor-search-icon {
+        position: absolute;
+        z-index: 2;
+        top: 50%;
+        left: 13px;
+        width: 15px;
+        height: 15px;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        pointer-events: none;
+    }
+
+    .guarantors-page .guarantor-search-field {
+        padding-left: 42px !important;
+        padding-right: 12px !important;
+    }
+
+    .guarantors-page .guarantor-search-field:focus,
+    .guarantors-page .guarantor-search-field:focus-visible {
+        border: 1px solid var(--guarantor-navy) !important;
+    }
+
+    /* CUSTOM FILTER DROPDOWN */
+
+    .guarantors-page .guarantor-custom-select {
+        position: relative;
+        width: 100%;
+    }
+
+    .guarantors-page .guarantor-select-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .guarantors-page .guarantor-select-trigger:focus,
+    .guarantors-page .guarantor-select-trigger:focus-visible,
+    .guarantors-page .guarantor-select-trigger.is-open {
+        border: 1px solid var(--guarantor-navy) !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .guarantors-page .guarantor-select-chevron {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        color: #64748b;
+        transition: transform .15s ease;
+    }
+
+    .guarantors-page .guarantor-select-menu {
+        position: absolute;
+        z-index: 100;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        max-height: 260px;
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, .13);
+    }
+
+    .guarantors-page .guarantor-select-option {
+        display: flex;
+        width: 100%;
+        min-height: 36px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color .12s ease, color .12s ease;
+    }
+
+    .guarantors-page .guarantor-select-option:hover,
+    .guarantors-page .guarantor-select-option:focus-visible {
+        background: #eff4ff;
+        color: #1e3a8a;
+        outline: none;
+    }
+
+    .guarantors-page .guarantor-select-option.is-selected {
+        background: #e8efff;
+        color: #1e3a8a;
+        font-weight: 800;
+    }
+
+    .guarantors-page .guarantor-select-option svg {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 auto;
+    }
+
+    /* FILTER ACTIONS */
+
+    .guarantors-page .guarantor-filter-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+    }
+
+    .guarantors-page .guarantor-filter-button {
+        height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 15px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .guarantors-page .guarantor-secondary {
+        background: var(--card, #fff);
+        color: var(--text, inherit);
+        border: 1px solid var(--line);
+    }
+
+    .guarantors-page .guarantor-secondary:hover {
+        background: var(--bg);
+    }
+
+    /* QUICK FILTERS */
+
+    .guarantors-page .guarantor-quick-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 13px;
+    }
+
+    .guarantors-page .guarantor-quick-filter {
+        min-height: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card, #fff);
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 750;
+        text-decoration: none;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .guarantors-page .guarantor-quick-filter:hover {
+        background: #eaf0fa;
+        border-color: #b8c8e1;
+        color: var(--guarantor-navy);
+    }
+
+    .guarantors-page .guarantor-quick-filter.active {
+        background: var(--guarantor-navy);
+        color: #fff;
+        border-color: var(--guarantor-navy);
+    }
+
+    /* CUSTOMER TABLE */
+
+    .guarantors-page .guarantor-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .guarantors-page .guarantor-table {
+        width: 100%;
+        min-width: 1500px;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+    }
+
+    .guarantors-page .guarantor-table thead th {
+        padding: 10px 17px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .045em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        background: #e4eaf6;
+        color: #1e3a8a;
+        border-top: 1px solid #cbd5e8;
+        border-bottom: 1px solid #c3cee3;
+    }
+
+    .guarantors-page .guarantor-table tbody tr {
+        background: #f3f6fc;
+        transition: background .15s ease;
+    }
+
+    .guarantors-page .guarantor-table tbody tr:nth-child(even) {
+        background: #eaf0fa;
+    }
+
+    .guarantors-page .guarantor-table tbody tr:hover {
+        background: #dce7f8;
+    }
+
+    .guarantors-page .guarantor-table tbody td {
+        padding: 8px 17px;
+        height: 52px;
+        vertical-align: middle;
+        border-bottom: 1px solid #d6dfed;
+        color: #243653;
+    }
+
+    .guarantors-page .guarantor-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .guarantors-page .guarantor-customer-name {
+        color: #172f70;
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .guarantors-page .guarantor-contact-main {
+        font-size: 11px;
+        font-weight: 700;
+        color: #243653;
+    }
+
+    .guarantors-page .guarantor-contact-secondary {
+        margin-top: 3px;
+        font-size: 10px;
+        color: #64748b;
+        overflow-wrap: anywhere;
+    }
+
+    .guarantors-page .guarantor-table .guarantor-status {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .guarantors-page .guarantor-status-registered {
+        background: #dcfce7;
+        color: #166534;
+        border-color: #bbf7d0;
+    }
+
+    .guarantors-page .guarantor-status-missing {
+        background: #fff7ed;
+        color: #9a3412;
+        border-color: #fed7aa;
+    }
+
+    /* THREE-DOT BUTTON */
+
+    .guarantors-page .guarantor-actions-menu {
+        position: relative;
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .guarantors-page .guarantor-actions-trigger {
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 1px solid #c5d2e7;
+        border-radius: 8px;
+        background: #fff;
+        color: #334155;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+
+    .guarantors-page .guarantor-actions-trigger:hover,
+    .guarantors-page .guarantor-actions-trigger.is-open {
+        background: #eaf0fa;
+        border-color: #1e3a8a;
+        color: #1e3a8a;
+    }
+
+    .guarantors-page .guarantor-actions-trigger svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    /* TELEPORTED ACTION MENU
+       This menu is outside the table and card.
+       Do not scope these rules to .guarantors-page.
+    */
+
+    .guarantor-actions-dropdown-teleported[x-cloak] {
+        display: none !important;
+    }
+
+    .guarantor-actions-dropdown-teleported {
+        position: fixed !important;
+        z-index: 999999 !important;
+        width: 210px;
+        max-width: calc(100vw - 16px);
+        max-height: min(320px, calc(100vh - 16px));
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, .18);
+        transform-origin: top right;
+    }
+
+    .guarantor-actions-dropdown-teleported .guarantor-actions-item {
+        width: 100%;
+        min-height: 37px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background .12s ease, color .12s ease;
+    }
+
+    .guarantor-actions-dropdown-teleported .guarantor-actions-item:hover,
+    .guarantor-actions-dropdown-teleported .guarantor-actions-item:focus-visible {
+        background: #eff4ff;
+        color: #1e3a8a;
+        outline: none;
+    }
+
+    .guarantor-actions-dropdown-teleported .guarantor-actions-item svg {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 auto;
+    }
+
+    .guarantor-actions-dropdown-teleported .guarantor-actions-divider {
+        height: 1px;
+        margin: 4px 5px;
+        background: #e2e8f0;
+    }
+
+    /* EMPTY STATE */
+
+    .guarantors-page .guarantor-empty {
+        padding: 48px 20px;
+        text-align: center;
+    }
+
+    .guarantors-page .guarantor-empty-icon {
+        width: 48px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 12px;
+        border: 1px solid #dbe3ef;
+        border-radius: 8px;
+        background: #e4eaf6;
+        color: #1e3a8a;
+    }
+
+    .guarantors-page .guarantor-empty-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--text, #243653);
+    }
+
+    .guarantors-page .guarantor-empty-description {
+        margin-top: 5px;
+        font-size: 11px;
+        color: var(--muted);
+    }
+
+    .guarantors-page .guarantor-clear-search {
+        display: inline-block;
+        margin-top: 12px;
+        color: #1e3a8a;
+        font-size: 11px;
+        font-weight: 800;
+        text-decoration: none;
+    }
+
+    .guarantors-page .guarantor-clear-search:hover {
+        color: #172f70;
+        text-decoration: underline;
+    }
+
+    /* PAGINATION */
+
+    .guarantors-page nav[role="navigation"] a,
+    .guarantors-page nav[role="navigation"] span {
+        border-radius: 8px !important;
+        box-shadow: none !important;
+    }
+
+    /* DARK MODE */
+
+    .dark .guarantors-page .guarantor-filter-label {
+        color: #cbd5e1;
+    }
+
+    .dark .guarantors-page .guarantor-field {
+        background: #111c2e;
+        border-color: #475569;
+        color: #e2e8f0;
+    }
+
+    .dark .guarantors-page .guarantor-field::placeholder {
+        color: #64748b;
+    }
+
+    .dark .guarantors-page .guarantor-field:focus,
+    .dark .guarantors-page .guarantor-field:focus-visible,
+    .dark .guarantors-page .guarantor-search-field:focus,
+    .dark .guarantors-page .guarantor-search-field:focus-visible {
+        border-color: #8eaff0 !important;
+    }
+
+    .dark .guarantors-page .guarantor-search-icon {
+        color: #94a3b8;
+    }
+
+    .dark .guarantors-page .guarantor-select-trigger {
+        background: #111c2e;
+        border-color: #475569;
+        color: #e2e8f0;
+    }
+
+    .dark .guarantors-page .guarantor-select-trigger:focus,
+    .dark .guarantors-page .guarantor-select-trigger:focus-visible,
+    .dark .guarantors-page .guarantor-select-trigger.is-open {
+        border-color: #8eaff0 !important;
+    }
+
+    .dark .guarantors-page .guarantor-select-chevron {
+        color: #94a3b8;
+    }
+
+    .dark .guarantors-page .guarantor-select-menu {
+        background: #172033;
+        border-color: #475569;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, .38);
+    }
+
+    .dark .guarantors-page .guarantor-select-option {
+        color: #cbd5e1;
+    }
+
+    .dark .guarantors-page .guarantor-select-option:hover,
+    .dark .guarantors-page .guarantor-select-option:focus-visible {
+        background: #263a5b;
+        color: #fff;
+    }
+
+    .dark .guarantors-page .guarantor-select-option.is-selected {
+        background: #263a5b;
+        color: #a9c5ff;
+    }
+
+    .dark .guarantors-page .guarantor-secondary {
+        background: #1e293b;
+        border-color: #475569;
+        color: #cbd5e1;
+    }
+
+    .dark .guarantors-page .guarantor-secondary:hover {
+        background: #26354b;
+        border-color: #64748b;
+        color: #fff;
+    }
+
+    .dark .guarantors-page .guarantor-quick-filter {
+        background: #202f49;
+        color: #cbd5e1;
+        border-color: #405572;
+    }
+
+    .dark .guarantors-page .guarantor-quick-filter:hover {
+        background: #2a4063;
+        color: #bfdbfe;
+        border-color: #6b8fc5;
+    }
+
+    .dark .guarantors-page .guarantor-quick-filter.active {
+        background: #1e3a8a;
+        color: #fff;
+        border-color: #3b82f6;
+    }
+
+    .dark .guarantors-page .guarantor-table thead th {
+        background: #172b50;
+        color: #dbeafe;
+        border-color: #30496f;
+    }
+
+    .dark .guarantors-page .guarantor-table tbody tr {
+        background: #1b2940;
+    }
+
+    .dark .guarantors-page .guarantor-table tbody tr:nth-child(even) {
+        background: #202f49;
+    }
+
+    .dark .guarantors-page .guarantor-table tbody tr:hover {
+        background: #2a4063;
+    }
+
+    .dark .guarantors-page .guarantor-table tbody td {
+        color: #dbe5f4;
+        border-color: #354761;
+    }
+
+    .dark .guarantors-page .guarantor-customer-name {
+        color: #bfdbfe;
+    }
+
+    .dark .guarantors-page .guarantor-contact-secondary {
+        color: #a9bad0;
+    }
+
+    .dark .guarantors-page .guarantor-contact-main {
+        color: #dbe5f4;
+    }
+
+    .dark .guarantors-page .guarantor-status-registered {
+        background: #173c32;
+        color: #86efac;
+        border-color: #28634c;
+    }
+
+    .dark .guarantors-page .guarantor-status-missing {
+        background: #422f1d;
+        color: #fcd34d;
+        border-color: #78552a;
+    }
+
+    .dark .guarantors-page .guarantor-actions-trigger {
+        background: #202f49;
+        color: #dbe5f4;
+        border-color: #405572;
+    }
+
+    .dark .guarantors-page .guarantor-actions-trigger:hover,
+    .dark .guarantors-page .guarantor-actions-trigger.is-open {
+        background: #2a4063;
+        border-color: #6b8fc5;
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-actions-dropdown-teleported {
+        background: #172033;
+        border-color: #475569;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, .4);
+    }
+
+    .dark .guarantor-actions-dropdown-teleported .guarantor-actions-item {
+        color: #dbe5f4;
+    }
+
+    .dark .guarantor-actions-dropdown-teleported .guarantor-actions-item:hover,
+    .dark .guarantor-actions-dropdown-teleported .guarantor-actions-item:focus-visible {
+        background: #263a5b;
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-actions-dropdown-teleported .guarantor-actions-divider {
+        background: #354761;
+    }
+
+    .dark .guarantors-page .guarantor-empty-icon {
+        background: #263b5c;
+        color: #bfdbfe;
+        border-color: #405572;
+    }
+
+    .dark .guarantors-page .guarantor-empty-title {
+        color: #f1f5f9;
+    }
+
+    .dark .guarantors-page .guarantor-clear-search {
+        color: #93c5fd;
+    }
+
+    .dark .guarantors-page .guarantor-alert-success {
+        background: #142f25;
+        color: #86efac;
+        border-color: #28634c;
+    }
+
+    .dark .guarantors-page .guarantor-alert-error {
+        background: #3b1c24;
+        color: #fca5a5;
+        border-color: #7f303b;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 767px) {
+        .guarantors-page .guarantor-page-heading {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .guarantors-page .guarantor-page-heading > a {
+            width: 100%;
+        }
+
+        .guarantors-page .guarantor-filter-toolbar {
+            padding: 13px;
+        }
+
+        .guarantors-page .guarantor-directory-heading {
+            padding: 12px 13px;
+        }
+
+        .guarantors-page .guarantor-filter-form {
+            gap: 10px;
+        }
+
+        .guarantors-page .guarantor-filter-group,
+        .guarantors-page .guarantor-search-group {
+            flex: 1 1 100%;
+        }
+
+        .guarantors-page .guarantor-filter-actions {
+            width: 100%;
+        }
+
+        .guarantors-page .guarantor-filter-button {
+            flex: 1;
+        }
+
+        .guarantors-page .guarantor-table tbody td {
+            padding: 8px 13px;
+        }
+    }
+
+    @media (max-width: 420px) {
+        .guarantors-page .guarantor-directory-heading {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+</style>
+
+<div class="guarantors-page space-y-5">
+
+    {{-- HEADER --}}
+
+    <div class="guarantor-page-heading">
         <div>
-            <h1 class="text-2xl font-extrabold tracking-tight">Guarantors</h1>
-            <p class="mt-1 text-sm app-muted">
-                Manage customer guarantor registrations and guarantee records.
-            </p>
+            <h1 class="guarantor-page-title">Guarantors</h1>
         </div>
 
         <a href="{{ route('guarantors.create') }}"
-           class="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-700 px-5 py-3 text-sm font-bold text-white hover:bg-navy-800">
-            <i data-lucide="user-plus" class="h-4 w-4"></i>
+           class="guarantor-action-button guarantor-primary">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
             Register guarantor
         </a>
     </div>
 
-    {{-- Notifications --}}
+    {{-- NOTIFICATIONS --}}
+
     @if(session('success'))
-        <div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">
+        <div class="guarantor-alert guarantor-alert-success">
             {{ session('success') }}
         </div>
     @endif
 
     @if(session('error'))
-        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+        <div class="guarantor-alert guarantor-alert-error">
             {{ session('error') }}
         </div>
     @endif
 
-    {{-- Statistics --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    {{-- DIRECTORY --}}
 
-        <div class="app-card p-5">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-semibold app-muted">Total customers</p>
-                    <h3 class="mt-3 text-3xl font-extrabold tabular-nums">
-                        {{ number_format($stats['total'] ?? 0) }}
-                    </h3>
-                    <p class="mt-1 text-xs app-muted">Accessible customer portfolio</p>
-                </div>
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                    <i data-lucide="users" class="h-6 w-6"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="app-card p-5">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-semibold app-muted">Without guarantors</p>
-                    <h3 class="mt-3 text-3xl font-extrabold tabular-nums">
-                        {{ number_format($stats['without'] ?? 0) }}
-                    </h3>
-                    <p class="mt-1 text-xs app-muted">Awaiting guarantor registration</p>
-                </div>
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                    <i data-lucide="user-round-search" class="h-6 w-6"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="app-card p-5">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-semibold app-muted">With guarantors</p>
-                    <h3 class="mt-3 text-3xl font-extrabold tabular-nums">
-                        {{ number_format($stats['with'] ?? 0) }}
-                    </h3>
-                    <p class="mt-1 text-xs app-muted">Already registered</p>
-                </div>
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-green-50 text-green-700">
-                    <i data-lucide="user-check" class="h-6 w-6"></i>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    {{-- Directory --}}
     <div class="app-card overflow-hidden">
 
-        <div class="flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between"
-             style="border-color:var(--line)">
+        {{-- DIRECTORY HEADING --}}
+
+        <div class="guarantor-directory-heading">
             <div>
-                <h2 class="font-extrabold">Customer directory</h2>
-                <p class="mt-1 text-sm app-muted">
+                <h2 class="guarantor-directory-title">Customer directory</h2>
+                <p class="guarantor-directory-description">
                     Select a customer to manage their guarantors.
                 </p>
             </div>
 
-            <span class="rounded-full px-3 py-1.5 text-xs font-bold"
-                  style="background:var(--bg);color:var(--muted)">
-                {{ $customers->total() }} records
-            </span>
+            <div class="guarantor-directory-count">
+                <span class="font-bold">{{ $customers->total() }}</span>
+                records
+            </div>
         </div>
 
-        {{-- Search --}}
-        <div class="border-b p-5" style="border-color:var(--line)">
-            <form action="{{ route('guarantors.index') }}" method="GET"
-                  class="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_220px_auto]">
+        {{-- FILTER TOOLBAR --}}
 
-                <div class="relative">
-                    <i data-lucide="search"
-                       class="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 app-muted"></i>
+        <div class="guarantor-filter-toolbar">
 
-                    <input type="search"
-                           name="search"
-                           value="{{ request('search') }}"
-                           class="app-input pl-11"
-                           placeholder="Search name, customer number, ID or phone">
+            <form action="{{ route('guarantors.index') }}"
+                  method="GET"
+                  class="guarantor-filter-form">
+
+                {{-- SEARCH --}}
+
+                <div class="guarantor-filter-group guarantor-search-group">
+                    <label class="guarantor-filter-label" for="guarantor-search">
+                        Search customers
+                    </label>
+
+                    <div class="guarantor-search-wrap">
+                        <i data-lucide="search"
+                           class="guarantor-search-icon"></i>
+
+                        <input
+                            type="search"
+                            id="guarantor-search"
+                            name="search"
+                            value="{{ request('search') }}"
+                            class="guarantor-field guarantor-search-field"
+                            placeholder="Name, customer number, ID or phone"
+                            autocomplete="off"
+                        >
+                    </div>
                 </div>
 
-                <select name="filter" class="app-input">
-                    <option value="without" @selected($filter === 'without')>
-                        Without guarantors
-                    </option>
-                    <option value="with" @selected($filter === 'with')>
-                        With guarantors
-                    </option>
-                    <option value="all" @selected($filter === 'all')>
-                        All customers
-                    </option>
-                </select>
+                {{-- GUARANTOR STATUS DROPDOWN --}}
 
-                <div class="flex gap-2">
+                <div class="guarantor-filter-group">
+
+                    <label class="guarantor-filter-label">
+                        Guarantor status
+                    </label>
+
+                    <div
+                        class="guarantor-custom-select"
+                        x-data="{
+                            open: false,
+                            value: @js($currentFilter),
+
+                            options: @js(
+                                collect($filterOptions)->map(fn ($label, $value) => [
+                                    'value' => (string) $value,
+                                    'label' => $label
+                                ])->values()
+                            ),
+
+                            get selectedLabel() {
+                                return this.options.find(option => option.value === this.value)?.label ?? 'Without guarantors';
+                            },
+
+                            choose(option) {
+                                this.value = option.value;
+                                this.open = false;
+                            }
+                        }"
+                        @keydown.escape.window="open = false"
+                        @click.outside="open = false"
+                    >
+
+                        <input type="hidden" name="filter" :value="value">
+
+                        <button
+                            type="button"
+                            class="guarantor-field guarantor-select-trigger"
+                            :class="{ 'is-open': open }"
+                            aria-haspopup="listbox"
+                            :aria-expanded="open.toString()"
+                            @click="open = !open"
+                        >
+                            <span x-text="selectedLabel"></span>
+
+                            <svg
+                                class="guarantor-select-chevron"
+                                :class="{ 'rotate-180': open }"
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    fill-rule="evenodd"
+                                    d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z"
+                                    clip-rule="evenodd"
+                                />
+                            </svg>
+                        </button>
+
+                        <div
+                            x-cloak
+                            x-show="open"
+                            x-transition:enter="transition ease-out duration-100"
+                            x-transition:enter-start="opacity-0 translate-y-1"
+                            x-transition:enter-end="opacity-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-75"
+                            x-transition:leave-start="opacity-100"
+                            x-transition:leave-end="opacity-0"
+                            class="guarantor-select-menu"
+                            role="listbox"
+                            aria-label="Guarantor status"
+                        >
+                            <template x-for="option in options" :key="option.value">
+
+                                <button
+                                    type="button"
+                                    class="guarantor-select-option"
+                                    :class="{ 'is-selected': value === option.value }"
+                                    role="option"
+                                    :aria-selected="(value === option.value).toString()"
+                                    @click="choose(option)"
+                                >
+                                    <span x-text="option.label"></span>
+
+                                    <svg
+                                        x-cloak
+                                        x-show="value === option.value"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 20 20"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            fill-rule="evenodd"
+                                            d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.004L3.3 9.218a1 1 0 1 1 1.4-1.428l4.08 4 6.51-6.494a1 1 0 0 1 1.414-.006Z"
+                                            clip-rule="evenodd"
+                                        />
+                                    </svg>
+                                </button>
+
+                            </template>
+                        </div>
+
+                    </div>
+                </div>
+
+                {{-- FILTER ACTIONS --}}
+
+                <div class="guarantor-filter-actions">
+
                     <button type="submit"
-                            class="flex-1 rounded-xl bg-navy-700 px-5 py-3 text-sm font-bold text-white">
+                            class="guarantor-filter-button guarantor-primary">
+                        <i data-lucide="search" class="w-4 h-4"></i>
                         Search
                     </button>
 
                     <a href="{{ route('guarantors.index') }}"
-                       class="rounded-xl border px-4 py-3 text-sm font-bold"
-                       style="border-color:var(--line)">
+                       class="guarantor-filter-button guarantor-secondary">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                         Reset
                     </a>
+
                 </div>
+
             </form>
 
-            {{-- Quick filters --}}
-            <div class="mt-4 flex flex-wrap gap-2">
-                @foreach([
-                    'without' => 'Without guarantors',
-                    'with' => 'With guarantors',
-                    'all' => 'All customers'
-                ] as $key => $label)
-                    <a href="{{ route('guarantors.index', ['filter' => $key, 'search' => request('search')]) }}"
-                       class="rounded-full px-4 py-2 text-xs font-bold"
-                       style="{{ $filter === $key
-                            ? 'background:var(--navy);color:white'
-                            : 'background:var(--bg);color:var(--muted)' }}">
+            {{-- QUICK FILTERS --}}
+
+            <div class="guarantor-quick-filters">
+
+                @foreach($filterOptions as $key => $label)
+
+                    <a
+                        href="{{ route('guarantors.index', [
+                            'filter' => $key,
+                            'search' => request('search')
+                        ]) }}"
+                        class="guarantor-quick-filter {{ $currentFilter === $key ? 'active' : '' }}"
+                    >
                         {{ $label }}
                     </a>
+
                 @endforeach
+
             </div>
+
         </div>
 
-        {{-- Customer table --}}
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[1050px] text-left">
+        {{-- CUSTOMER TABLE --}}
 
-                <thead style="background:var(--bg)">
-                    <tr class="text-xs font-bold uppercase tracking-wider app-muted">
-                        <th class="px-5 py-4">Customer</th>
-                        <th class="px-5 py-4">Contact</th>
-                        <th class="px-5 py-4">National ID</th>
-                        <th class="px-5 py-4">Branch / Officer</th>
-                        <th class="px-5 py-4 text-center">Guarantors</th>
-                        <th class="px-5 py-4 text-right">Actions</th>
+        <div class="guarantor-table-wrapper">
+
+            <table class="guarantor-table">
+
+                <colgroup>
+                    <col style="width:145px">
+                    <col style="width:140px">
+                    <col style="width:190px">
+                    <col style="width:130px">
+                    <col style="width:190px">
+                    <col style="width:130px">
+                    <col style="width:140px">
+                    <col style="width:150px">
+                    <col style="width:145px">
+                    <col style="width:100px">
+                </colgroup>
+
+                <thead>
+                    <tr class="text-left">
+                        <th>Customer No.</th>
+                        <th>First Name</th>
+                        <th>Other Names</th>
+                        <th>Phone</th>
+                        <th>Email Address</th>
+                        <th>National ID</th>
+                        <th>Branch</th>
+                        <th>Loan Officer</th>
+                        <th class="text-center">Guarantors</th>
+                        <th class="text-right">Actions</th>
                     </tr>
                 </thead>
 
-                <tbody class="divide-y" style="border-color:var(--line)">
+                <tbody>
 
                     @forelse($customers as $customer)
 
                         @php
-                            $customerName = trim(
-                                ($customer->first_name ?? '').' '.
-                                ($customer->middle_name ?? '').' '.
-                                ($customer->last_name ?? '')
-                            );
-
                             $guarantorCount = (int) ($customer->guarantors_count ?? 0);
+
+                            $otherNames = collect([
+                                $customer->middle_name,
+                                $customer->last_name,
+                            ])->filter(fn ($name) => filled($name))->implode(' ');
+
+                            $firstGuarantor = $customer->guarantors
+                                ->sortByDesc('created_at')
+                                ->first();
                         @endphp
 
-                        <tr class="transition hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                        <tr>
 
-                            {{-- Customer --}}
-                            <td class="px-5 py-4">
-                                <div class="flex items-center gap-3">
-                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-50 text-sm font-extrabold text-navy-700">
-                                        {{ strtoupper(substr($customerName ?: 'C', 0, 1)) }}
-                                    </div>
+                            {{-- CUSTOMER NUMBER --}}
 
-                                    <div>
-                                        <p class="font-bold">{{ $customerName ?: 'Unnamed customer' }}</p>
-                                        <p class="mt-1 text-xs app-muted">
-                                            {{ $customer->customer_number ?? 'No customer number' }}
-                                        </p>
-                                    </div>
-                                </div>
+                            <td>
+                                <span class="guarantor-customer-name whitespace-nowrap">
+                                    {{ $customer->customer_number ?? '—' }}
+                                </span>
                             </td>
 
-                            {{-- Contact --}}
-                            <td class="px-5 py-4">
-                                <p class="text-sm font-semibold">
+                            {{-- FIRST NAME --}}
+
+                            <td>
+                                <span class="guarantor-contact-main whitespace-nowrap">
+                                    {{ $customer->first_name ?? '—' }}
+                                </span>
+                            </td>
+
+                            {{-- OTHER NAMES --}}
+
+                            <td>
+                                <span class="guarantor-contact-main">
+                                    {{ $otherNames ?: '—' }}
+                                </span>
+                            </td>
+
+                            {{-- PHONE --}}
+
+                            <td>
+                                <span class="guarantor-contact-main whitespace-nowrap">
                                     {{ $customer->phone ?? '—' }}
-                                </p>
-                                <p class="mt-1 text-xs app-muted">
-                                    {{ $customer->email ?? 'No email' }}
-                                </p>
+                                </span>
                             </td>
 
-                            {{-- National ID --}}
-                            <td class="px-5 py-4 text-sm font-semibold">
-                                {{ $customer->national_id ?? '—' }}
+                            {{-- EMAIL --}}
+
+                            <td>
+                                <span class="guarantor-contact-secondary">
+                                    {{ $customer->email ?? '—' }}
+                                </span>
                             </td>
 
-                            {{-- Branch and officer --}}
-                            <td class="px-5 py-4">
-                                <p class="text-sm font-semibold">
+                            {{-- NATIONAL ID --}}
+
+                            <td>
+                                <span class="guarantor-contact-main whitespace-nowrap">
+                                    {{ $customer->national_id ?? '—' }}
+                                </span>
+                            </td>
+
+                            {{-- BRANCH --}}
+
+                            <td>
+                                <span class="guarantor-contact-main">
                                     {{ $customer->branch?->name ?? '—' }}
-                                </p>
-                                <p class="mt-1 text-xs app-muted">
-                                    {{ $customer->loanOfficer?->name ?? 'No loan officer' }}
-                                </p>
+                                </span>
                             </td>
 
-                            {{-- Guarantor status --}}
-                            <td class="px-5 py-4 text-center">
+                            {{-- LOAN OFFICER --}}
+
+                            <td>
+                                <span class="guarantor-contact-main">
+                                    {{ $customer->loanOfficer?->name ?? '—' }}
+                                </span>
+                            </td>
+
+                            {{-- GUARANTOR STATUS --}}
+
+                            <td class="text-center">
+
                                 @if($guarantorCount > 0)
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700">
-                                        <i data-lucide="check-circle" class="h-3.5 w-3.5"></i>
+
+                                    <span class="guarantor-status guarantor-status-registered">
+                                        <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+
                                         {{ $guarantorCount }}
                                         {{ $guarantorCount === 1 ? 'Guarantor' : 'Guarantors' }}
                                     </span>
+
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700">
-                                        <i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>
+
+                                    <span class="guarantor-status guarantor-status-missing">
+                                        <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
                                         Not registered
                                     </span>
+
                                 @endif
+
                             </td>
 
-                            {{-- Actions --}}
-                            <td class="px-5 py-4">
-                                <div class="flex items-center justify-end gap-2">
+                            {{-- THREE-DOT ACTIONS MENU --}}
 
-                                    @if($guarantorCount === 0)
+                            <td>
+                                <div
+                                    class="guarantor-actions-menu"
+                                    x-data="{
+                                        open: false,
+                                        menuTop: 0,
+                                        menuLeft: 0,
 
-                                        <a href="{{ route('guarantors.create', ['customer_id' => $customer->id]) }}"
-                                           class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-navy-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800">
-                                            <i data-lucide="user-plus" class="h-4 w-4"></i>
-                                            Add guarantor
-                                        </a>
+                                        toggleMenu() {
+                                            if (this.open) {
+                                                this.open = false;
+                                                return;
+                                            }
 
-                                    @else
+                                            const rect = this.$refs.trigger.getBoundingClientRect();
+                                            const menuWidth = 210;
+                                            const menuHeight = 150;
+                                            const spacing = 6;
+                                            const edge = 8;
 
-                                        <a href="{{ route('guarantors.index', [
-                                                'filter' => 'with',
-                                                'search' => $customer->customer_number
-                                            ]) }}"
-                                           class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2.5 text-xs font-bold"
-                                           style="border-color:var(--line)">
-                                            <i data-lucide="eye" class="h-4 w-4"></i>
-                                            View
-                                        </a>
+                                            this.menuLeft = Math.max(
+                                                edge,
+                                                Math.min(
+                                                    rect.right - menuWidth,
+                                                    window.innerWidth - menuWidth - edge
+                                                )
+                                            );
 
-                                        <a href="{{ route('guarantors.create', ['customer_id' => $customer->id]) }}"
-                                           class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-navy-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800">
-                                            <i data-lucide="plus" class="h-4 w-4"></i>
-                                            Add another
-                                        </a>
+                                            if (
+                                                window.innerHeight - rect.bottom
+                                                >= menuHeight + spacing + edge
+                                            ) {
+                                                this.menuTop = rect.bottom + spacing;
+                                            } else {
+                                                this.menuTop = Math.max(
+                                                    edge,
+                                                    rect.top - menuHeight - spacing
+                                                );
+                                            }
 
-                                    @endif
+                                            this.open = true;
+                                        }
+                                    }"
+                                    @click.outside="open = false"
+                                    @keydown.escape.window="open = false"
+                                    @scroll.window="open = false"
+                                    @resize.window="open = false"
+                                >
+
+                                    <button
+                                        x-ref="trigger"
+                                        type="button"
+                                        class="guarantor-actions-trigger"
+                                        :class="{ 'is-open': open }"
+                                        @click="toggleMenu()"
+                                        aria-label="Customer actions"
+                                        aria-haspopup="true"
+                                        :aria-expanded="open.toString()"
+                                        title="Actions"
+                                    >
+                                        <i data-lucide="more-vertical"></i>
+                                    </button>
+
+                                    {{-- TELEPORT MENU OUTSIDE THE TABLE --}}
+
+                                    <template x-teleport="body">
+
+                                        <div
+                                            x-cloak
+                                            x-show="open"
+                                            x-transition:enter="transition ease-out duration-100"
+                                            x-transition:enter-start="opacity-0 translate-y-1"
+                                            x-transition:enter-end="opacity-100 translate-y-0"
+                                            x-transition:leave="transition ease-in duration-75"
+                                            x-transition:leave-start="opacity-100"
+                                            x-transition:leave-end="opacity-0"
+                                            class="guarantor-actions-dropdown-teleported"
+                                            :style="{
+                                                top: menuTop + 'px',
+                                                left: menuLeft + 'px'
+                                            }"
+                                            @click.stop
+                                        >
+
+                                            @if($guarantorCount > 0 && $firstGuarantor)
+
+                                                <a
+                                                    href="{{ route('guarantors.show', $firstGuarantor->id) }}"
+                                                    class="guarantor-actions-item"
+                                                >
+                                                    <i data-lucide="eye"></i>
+
+                                                    <span>
+                                                        {{ $guarantorCount > 1
+                                                            ? 'View guarantors (' . $guarantorCount . ')'
+                                                            : 'View guarantor details' }}
+                                                    </span>
+                                                </a>
+
+                                                <div class="guarantor-actions-divider"></div>
+
+                                            @endif
+
+                                            <a
+                                                href="{{ route('guarantors.create', ['customer_id' => $customer->id]) }}"
+                                                class="guarantor-actions-item"
+                                            >
+                                                <i data-lucide="user-plus"></i>
+
+                                                <span>
+                                                    {{ $guarantorCount > 0
+                                                        ? 'Add another guarantor'
+                                                        : 'Add guarantor' }}
+                                                </span>
+                                            </a>
+
+                                        </div>
+
+                                    </template>
 
                                 </div>
                             </td>
@@ -289,47 +1397,67 @@
                     @empty
 
                         <tr>
-                            <td colspan="6" class="px-5 py-16 text-center">
-                                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl"
-                                     style="background:var(--bg)">
-                                    <i data-lucide="users" class="h-7 w-7 app-muted"></i>
+                            <td colspan="10">
+
+                                <div class="guarantor-empty">
+
+                                    <div class="guarantor-empty-icon">
+                                        <i data-lucide="users" class="w-6 h-6"></i>
+                                    </div>
+
+                                    <h3 class="guarantor-empty-title">
+                                        No customers found
+                                    </h3>
+
+                                    <p class="guarantor-empty-description">
+
+                                        @if($currentFilter === 'without')
+                                            No customers without guarantors match your search.
+                                        @elseif($currentFilter === 'with')
+                                            No customers with guarantors match your search.
+                                        @else
+                                            No customers match your search or access scope.
+                                        @endif
+
+                                    </p>
+
+                                    @if(request()->filled('search'))
+
+                                        <a
+                                            href="{{ route('guarantors.index', ['filter' => $currentFilter]) }}"
+                                            class="guarantor-clear-search"
+                                        >
+                                            Clear search
+                                        </a>
+
+                                    @endif
+
                                 </div>
 
-                                <h3 class="mt-4 font-extrabold">No customers found</h3>
-
-                                <p class="mt-2 text-sm app-muted">
-                                    @if($filter === 'without')
-                                        No customers without guarantors match your search.
-                                    @elseif($filter === 'with')
-                                        No customers with guarantors match your search.
-                                    @else
-                                        No customers match your search or access scope.
-                                    @endif
-                                </p>
-
-                                @if(request()->filled('search'))
-                                    <a href="{{ route('guarantors.index', ['filter' => $filter]) }}"
-                                       class="mt-4 inline-block text-sm font-bold text-blue-600">
-                                        Clear search
-                                    </a>
-                                @endif
                             </td>
                         </tr>
 
                     @endforelse
 
                 </tbody>
+
             </table>
+
         </div>
 
-        {{-- Pagination --}}
+        {{-- PAGINATION --}}
+
         @if($customers->hasPages())
-            <div class="border-t p-5" style="border-color:var(--line)">
-                {{ $customers->links() }}
+
+            <div class="px-5 py-3 border-t"
+                 style="border-color:var(--line)">
+                {{ $customers->withQueryString()->links() }}
             </div>
+
         @endif
 
     </div>
 
 </div>
+
 @endsection
