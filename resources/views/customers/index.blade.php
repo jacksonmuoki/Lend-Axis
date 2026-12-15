@@ -38,74 +38,17 @@
         padding: 15px 18px;
     }
 
-    .customers-page .customer-toolbar-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 14px;
-    }
-
-    .customers-page .customer-toolbar-actions {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .customers-page .customer-action-button {
-        height: 36px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 7px;
-        padding: 0 13px;
-        font-size: 11px;
-        font-weight: 700;
-        white-space: nowrap;
-        text-decoration: none;
-        border: 1px solid transparent;
-        cursor: pointer;
-        transition: background .15s ease, border-color .15s ease;
-    }
-
-    .customers-page .customer-register {
-        background: var(--customer-navy);
-        color: #fff;
-        border-color: var(--customer-navy);
-    }
-
-    .customers-page .customer-register:hover {
-        background: var(--customer-navy-hover);
-        border-color: var(--customer-navy-hover);
-    }
-
-    .customers-page .customer-import {
-        background: var(--card, #fff);
-        color: var(--customer-navy);
-        border-color: #cbd5e1;
-    }
-
-    .customers-page .customer-import:hover {
-        background: #eaf0fa;
-        border-color: var(--customer-navy);
-    }
-
     .customers-page .customer-filter-form {
         display: flex;
         align-items: flex-end;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 12px;
-    }
-
-    .customers-page .customer-filter-group {
-        min-width: 0;
-        flex: 1 1 190px;
+        width: 100%;
     }
 
     .customers-page .customer-search-group {
-        flex: 2 1 340px;
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .customers-page .customer-filter-label {
@@ -149,84 +92,40 @@
         padding-left: 36px;
     }
 
-    .customers-page .customer-select-wrap {
-        position: relative;
-        width: 100%;
-    }
-
-    .customers-page .customer-select {
-        appearance: none;
-        -webkit-appearance: none;
-        -moz-appearance: none;
-        padding-right: 35px;
-        cursor: pointer;
-        background-image: none !important;
-    }
-
-    .customers-page .customer-select-arrow {
-        position: absolute;
-        right: 12px;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 14px;
-        height: 14px;
-        pointer-events: none;
-        color: var(--muted);
-    }
-
-    .customers-page .customer-select option {
-        background: #fff;
-        color: #172033;
-        padding: 10px;
-        font-size: 12px;
-    }
-
-    .customers-page .customer-select option:checked {
-        background: #e8edf9;
-        color: #1e3a8a;
-        font-weight: 700;
-    }
-
-    .customers-page .customer-filter-actions {
+    .customers-page .customer-toolbar-actions {
         display: flex;
-        align-items: center;
-        gap: 8px;
+        align-items: flex-end;
+        justify-content: flex-end;
         flex: 0 0 auto;
+        margin-left: auto;
     }
 
-    .customers-page .customer-filter-button {
+    .customers-page .customer-action-button {
         height: 38px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 7px;
-        padding: 0 15px;
-        font-size: 12px;
+        padding: 0 16px;
+        font-size: 11px;
         font-weight: 700;
         white-space: nowrap;
+        text-decoration: none;
+        border: 1px solid transparent;
         cursor: pointer;
         transition: background .15s ease, border-color .15s ease;
     }
 
-    .customers-page .customer-primary {
+    .customers-page .customer-register {
         background: var(--customer-navy);
         color: #fff;
-        border: 1px solid var(--customer-navy);
+        border-color: var(--customer-navy);
+        flex: 0 0 auto;
     }
 
-    .customers-page .customer-primary:hover {
+    .customers-page .customer-register:hover {
         background: var(--customer-navy-hover);
         border-color: var(--customer-navy-hover);
-    }
-
-    .customers-page .customer-secondary {
-        background: var(--card, #fff);
-        color: var(--text, inherit);
-        border: 1px solid var(--line);
-    }
-
-    .customers-page .customer-secondary:hover {
-        background: var(--bg);
     }
 
     /* DIRECTORY HEADING */
@@ -430,16 +329,6 @@
         color: var(--text, #f4f4f5);
     }
 
-    .dark .customers-page .customer-select option {
-        background: #18181b;
-        color: #f4f4f5;
-    }
-
-    .dark .customers-page .customer-select option:checked {
-        background: #263b69;
-        color: #fff;
-    }
-
     .dark .customers-page .customer-table thead th {
         background: #172b50;
         color: #dbeafe;
@@ -498,17 +387,6 @@
         color: #93c5fd;
     }
 
-    .dark .customers-page .customer-import {
-        background: #202f49;
-        color: #bfdbfe;
-        border-color: #405572;
-    }
-
-    .dark .customers-page .customer-import:hover {
-        background: #2a4063;
-        border-color: #6b8fc5;
-    }
-
     /* RESPONSIVE */
 
     @media (max-width: 767px) {
@@ -516,34 +394,25 @@
             padding: 13px;
         }
 
-        .customers-page .customer-toolbar-top {
-            align-items: flex-start;
-            flex-direction: column;
+        .customers-page .customer-filter-form {
+            align-items: flex-end;
+            flex-wrap: nowrap;
+            gap: 8px;
+        }
+
+        .customers-page .customer-search-group {
+            flex: 1 1 auto;
+            min-width: 0;
         }
 
         .customers-page .customer-toolbar-actions {
-            width: 100%;
+            flex: 0 0 auto;
+            margin-left: auto;
         }
 
         .customers-page .customer-action-button {
-            flex: 1 1 auto;
-        }
-
-        .customers-page .customer-filter-form {
-            gap: 10px;
-        }
-
-        .customers-page .customer-filter-group,
-        .customers-page .customer-search-group {
-            flex: 1 1 100%;
-        }
-
-        .customers-page .customer-filter-actions {
-            width: 100%;
-        }
-
-        .customers-page .customer-filter-button {
-            flex: 1;
+            padding: 0 12px;
+            font-size: 10px;
         }
 
         .customers-page .customer-directory-heading {
@@ -556,9 +425,46 @@
     }
 
     @media (max-width: 420px) {
+        .customers-page .customer-toolbar {
+            padding: 11px;
+        }
+
+        .customers-page .customer-filter-form {
+            gap: 7px;
+        }
+
+        .customers-page .customer-action-button {
+            padding: 0 9px;
+            gap: 5px;
+            font-size: 9px;
+        }
+
+        .customers-page .customer-action-button i {
+            width: 14px;
+            height: 14px;
+        }
+
+        .customers-page .customer-field {
+            font-size: 11px;
+            padding-right: 7px;
+        }
+
+        .customers-page .search-field {
+            padding-left: 30px;
+        }
+
         .customers-page .customer-directory-heading {
             align-items: flex-start;
             flex-direction: column;
+            gap: 4px;
+        }
+    }
+
+    @media (max-width: 350px) {
+        .customers-page .customer-action-button {
+            padding: 0 7px;
+            font-size: 8px;
+            gap: 4px;
         }
     }
 </style>
@@ -569,49 +475,11 @@
 
         {{-- FILTERS AND DIRECTORY ACTIONS --}}
         <div class="customer-toolbar">
-
-            <div class="customer-toolbar-top">
-                <div>
-                    <h2 class="text-sm font-extrabold">Customer directory</h2>
-                    <p class="app-muted text-xs mt-1">
-                        {{ $customers->total() }} customer records found
-                    </p>
-                </div>
-
-                <div class="customer-toolbar-actions">
-
-                    @can('create customers')
-                        <a href="{{ route('customers.create') }}"
-                           class="customer-action-button customer-register">
-                            <i data-lucide="user-plus" class="w-4 h-4"></i>
-                            Register customer
-                        </a>
-                    @endcan
-
-                    <button type="button"
-                            class="customer-action-button customer-import"
-                            title="CSV import will be enabled later"
-                            aria-label="Import customers from CSV">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                        Import CSV
-                    </button>
-
-                    <button type="button"
-                            class="customer-action-button customer-import"
-                            title="PDF import will be enabled later"
-                            aria-label="Import customers from PDF">
-                        <i data-lucide="file-text" class="w-4 h-4"></i>
-                        Import PDF
-                    </button>
-
-                </div>
-            </div>
-
             <form method="GET"
                   action="{{ route('customers.index') }}"
                   class="customer-filter-form">
 
-                <div class="customer-filter-group customer-search-group">
+                <div class="customer-search-group">
                     <label class="customer-filter-label">Search customers</label>
 
                     <div class="relative">
@@ -625,59 +493,15 @@
                     </div>
                 </div>
 
-                <div class="customer-filter-group">
-                    <label class="customer-filter-label">Customer status</label>
-
-                    <div class="customer-select-wrap">
-                        <select name="status" class="customer-field customer-select">
-                            <option value="">All statuses</option>
-
-                            @foreach($statusOptions as $value => $label)
-                                <option value="{{ $value }}"
-                                    @selected(request('status') === $value)>
-                                    {{ $label }}
-                                </option>
-                            @endforeach
-                        </select>
-
-                        <i data-lucide="chevron-down" class="customer-select-arrow"></i>
+                @can('create customers')
+                    <div class="customer-toolbar-actions">
+                        <a href="{{ route('customers.create') }}"
+                           class="customer-action-button customer-register">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            <span>Register Customer</span>
+                        </a>
                     </div>
-                </div>
-
-                @if(auth()->user()->hasAnyRole(['super_admin', 'operations_manager']))
-                    <div class="customer-filter-group">
-                        <label class="customer-filter-label">Branch</label>
-
-                        <div class="customer-select-wrap">
-                            <select name="branch_id" class="customer-field customer-select">
-                                <option value="">All branches</option>
-
-                                @foreach($branches as $branch)
-                                    <option value="{{ $branch->id }}"
-                                        @selected(request('branch_id') == $branch->id)>
-                                        {{ $branch->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            <i data-lucide="chevron-down" class="customer-select-arrow"></i>
-                        </div>
-                    </div>
-                @endif
-
-                <div class="customer-filter-actions">
-                    <button type="submit"
-                            class="customer-filter-button customer-primary">
-                        <i data-lucide="filter" class="w-4 h-4"></i>
-                        Apply filters
-                    </button>
-
-                    <a href="{{ route('customers.index') }}"
-                       class="customer-filter-button customer-secondary">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                        Reset
-                    </a>
-                </div>
+                @endcan
 
             </form>
         </div>
@@ -686,9 +510,6 @@
         <div class="customer-directory-heading">
             <div>
                 <h2 class="customer-directory-title">Customer records</h2>
-                <p class="customer-directory-count">
-                    {{ $customers->total() }} customer records found
-                </p>
             </div>
 
             <div class="customer-showing">

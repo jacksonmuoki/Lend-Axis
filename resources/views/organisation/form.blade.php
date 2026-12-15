@@ -383,7 +383,7 @@
         text-decoration: none;
         white-space: nowrap;
         cursor: pointer;
-        transition: background .15s ease, border-color .15s ease;
+        transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease;
     }
 
     .organisation-form-page .of-button-primary {
@@ -522,12 +522,78 @@
             align-items: flex-start;
         }
 
+        /* Keep Cancel left and Create/Save right */
         .organisation-form-page .of-actions {
-            flex-direction: column-reverse;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 10px;
         }
 
-        .organisation-form-page .of-button {
-            width: 100%;
+        .organisation-form-page .of-actions .of-button {
+            flex: 1 1 0;
+            width: 0;
+            min-width: 0;
+            min-height: 40px;
+            padding: 9px 8px;
+            font-size: 10px;
+        }
+
+        /* Red Cancel hover and tap effect */
+        .organisation-form-page .of-actions .of-button-secondary {
+            color: #dc2626;
+            background: #ffffff;
+            border-color: #fecaca;
+            transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease;
+        }
+
+        .organisation-form-page .of-actions .of-button-secondary:hover {
+            color: #b91c1c;
+            background: #fef2f2;
+            border-color: #dc2626;
+        }
+
+        .organisation-form-page .of-actions .of-button-secondary:active {
+            color: #991b1b;
+            background: #fee2e2;
+            border-color: #b91c1c;
+            transform: scale(.96);
+        }
+
+        /* Dark mode Cancel button */
+        .dark .organisation-form-page .of-actions .of-button-secondary,
+        [data-theme="dark"] .organisation-form-page .of-actions .of-button-secondary {
+            color: #fca5a5;
+            background: #1b2940;
+            border-color: #7f1d1d;
+        }
+
+        .dark .organisation-form-page .of-actions .of-button-secondary:hover,
+        [data-theme="dark"] .organisation-form-page .of-actions .of-button-secondary:hover {
+            color: #fecaca;
+            background: #450a0a;
+            border-color: #ef4444;
+        }
+
+        .dark .organisation-form-page .of-actions .of-button-secondary:active,
+        [data-theme="dark"] .organisation-form-page .of-actions .of-button-secondary:active {
+            color: #ffffff;
+            background: #7f1d1d;
+            border-color: #b91c1c;
+        }
+    }
+
+    @media (max-width: 360px) {
+        .organisation-form-page .of-actions {
+            gap: 7px;
+        }
+
+        .organisation-form-page .of-actions .of-button {
+            padding-right: 5px;
+            padding-left: 5px;
+            font-size: 9px;
         }
     }
 </style>
@@ -550,9 +616,6 @@
 
             <div>
                 <h2 class="of-card-heading">Basic information</h2>
-                <p class="of-card-description">
-                    Name and identification details.
-                </p>
             </div>
 
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -616,12 +679,7 @@
                         @click.outside="open = false"
                         @keydown.escape.window="open = false"
                     >
-                        <input
-                            type="hidden"
-                            name="region_id"
-                            :value="value"
-                            required
-                        >
+                        <input type="hidden" name="region_id" :value="value" required>
 
                         <button
                             type="button"
@@ -718,12 +776,7 @@
                         @click.outside="open = false"
                         @keydown.escape.window="open = false"
                     >
-                        <input
-                            type="hidden"
-                            name="area_id"
-                            :value="value"
-                            required
-                        >
+                        <input type="hidden" name="area_id" :value="value" required>
 
                         <button
                             type="button"
@@ -876,9 +929,7 @@
 
             {{-- DESCRIPTION --}}
             <div>
-                <label for="description" class="of-label">
-                    Description
-                </label>
+                <label for="description" class="of-label">Description</label>
 
                 <textarea
                     id="description"
@@ -902,10 +953,6 @@
                 <h2 class="of-card-heading">
                     {{ $config['manager_label'] }} assignment
                 </h2>
-
-                <p class="of-card-description">
-                    Select an existing user who already has the appropriate manager role.
-                </p>
             </div>
 
             <div>
@@ -923,11 +970,7 @@
                     @click.outside="open = false"
                     @keydown.escape.window="open = false"
                 >
-                    <input
-                        type="hidden"
-                        name="manager_id"
-                        :value="value"
-                    >
+                    <input type="hidden" name="manager_id" :value="value">
 
                     <button
                         type="button"
@@ -1019,19 +1062,11 @@
 
             <div>
                 <p class="of-status-title">Active status</p>
-
-                <p class="of-status-description">
-                    Inactive units should not be used for new organisational assignments.
-                </p>
             </div>
 
             <label class="of-checkbox-label">
 
-                <input
-                    type="hidden"
-                    name="is_active"
-                    value="0"
-                >
+                <input type="hidden" name="is_active" value="0">
 
                 <input
                     type="checkbox"

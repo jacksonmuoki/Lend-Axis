@@ -43,19 +43,15 @@
 @endphp
 
 <style>
-    /* =====================================================
-       LENDAXIS - MY LOAN APPLICATIONS
-       SHARP NAVY INTERFACE
-    ===================================================== */
-
     .my-applications-page {
         --ma-navy: #1e3a8a;
         --ma-navy-dark: #172f70;
-        --ma-text: #172033;
-        --ma-muted: #64748b;
-        --ma-border: #dbe2ea;
+        --ma-text: #243653;
+        --ma-muted: #526987;
+        --ma-border: #d6dfed;
         --ma-surface: #ffffff;
-        --ma-subtle: #f8fafc;
+        --ma-subtle: #f3f6fc;
+        --ma-focus: #1e3a8a;
         --ma-radius: 8px;
         color: var(--ma-text);
     }
@@ -122,7 +118,7 @@
         border: 1px solid var(--ma-border);
         border-radius: var(--ma-radius);
         background: var(--ma-surface);
-        color: #334155;
+        color: var(--ma-text);
         font-size: 12px;
         font-weight: 700;
         text-decoration: none;
@@ -150,6 +146,12 @@
         color: #fff;
     }
 
+    .my-applications-page .ma-btn:focus-visible,
+    .my-applications-page .ma-view-btn:focus-visible {
+        outline: 2px solid var(--ma-focus);
+        outline-offset: 2px;
+    }
+
     /* Alerts */
 
     .my-applications-page .ma-alert {
@@ -161,15 +163,15 @@
     }
 
     .my-applications-page .ma-alert-success {
-        background: #ecfdf5;
-        border-color: #bbf7d0;
-        color: #047857;
+        background: #eff8f2;
+        border-color: #bbd9c6;
+        color: #245c38;
     }
 
     .my-applications-page .ma-alert-error {
-        background: #fff1f2;
-        border-color: #fecdd3;
-        color: #be123c;
+        background: #fcf1f1;
+        border-color: #e8c4c4;
+        color: #8c3030;
     }
 
     /* Statistics */
@@ -223,12 +225,12 @@
         color: #2563eb;
     }
 
-    /* Filters */
+    /* Filters and search */
 
     .my-applications-page .ma-filter-label {
         display: block;
         margin-bottom: 6px;
-        color: #475569;
+        color: var(--ma-muted);
         font-size: 11px;
         font-weight: 800;
     }
@@ -237,12 +239,12 @@
         display: block;
         width: 100%;
         min-width: 0;
-        height: 38px;
+        height: 40px;
         padding: 0 11px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--ma-border);
         border-radius: var(--ma-radius);
-        background: #fff;
-        color: #334155;
+        background: var(--ma-surface);
+        color: var(--ma-text);
         font-size: 12px;
         font-weight: 500;
         outline: none;
@@ -261,12 +263,11 @@
 
     .my-applications-page .ma-input:focus,
     .my-applications-page .ma-input:focus-visible {
-        border: 1px solid var(--ma-navy) !important;
+        border: 2px solid var(--ma-focus) !important;
+        padding-left: 10px;
         outline: none !important;
         box-shadow: none !important;
     }
-
-    /* Search */
 
     .my-applications-page .ma-search-wrap {
         position: relative;
@@ -287,101 +288,40 @@
     }
 
     .my-applications-page .ma-search-input {
-        width: 100%;
-        min-width: 0;
         padding-left: 42px !important;
         padding-right: 12px !important;
     }
 
     .my-applications-page .ma-search-input:focus,
     .my-applications-page .ma-search-input:focus-visible {
-        border: 2px solid var(--ma-navy) !important;
         padding-left: 41px !important;
     }
 
-    /* Custom dropdown */
+    /* Search and action layout */
 
-    .my-applications-page .ma-custom-select {
-        position: relative;
+    .my-applications-page .ma-filter-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 14px;
         width: 100%;
     }
 
-    .my-applications-page .ma-select-trigger {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        text-align: left;
-        cursor: pointer;
-    }
-
-    .my-applications-page .ma-select-trigger:focus,
-    .my-applications-page .ma-select-trigger:focus-visible,
-    .my-applications-page .ma-select-trigger.is-open {
-        border: 1px solid var(--ma-navy) !important;
-        outline: none !important;
-        box-shadow: none !important;
-    }
-
-    .my-applications-page .ma-select-chevron {
-        width: 16px;
-        height: 16px;
-        flex: 0 0 auto;
-        color: #64748b;
-        transition: transform .15s ease;
-    }
-
-    .my-applications-page .ma-select-menu {
-        position: absolute;
-        z-index: 100;
-        top: calc(100% + 6px);
-        left: 0;
-        right: 0;
-        max-height: 260px;
-        overflow-y: auto;
-        padding: 5px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        background: #fff;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, .13);
-    }
-
-    .my-applications-page .ma-select-option {
-        display: flex;
+    .my-applications-page .ma-search-field {
+        min-width: 0;
         width: 100%;
-        min-height: 36px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 8px 10px;
-        border: 0;
-        border-radius: 5px;
-        background: transparent;
-        color: #334155;
-        font-size: 12px;
-        font-weight: 600;
-        text-align: left;
-        cursor: pointer;
-        transition: background-color .12s ease, color .12s ease;
     }
 
-    .my-applications-page .ma-select-option:hover,
-    .my-applications-page .ma-select-option:focus-visible {
-        background: #eff4ff;
-        color: #1e3a8a;
-        outline: none;
+    .my-applications-page .ma-book-action {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
     }
 
-    .my-applications-page .ma-select-option.is-selected {
-        background: #e8efff;
-        color: #1e3a8a;
-        font-weight: 800;
-    }
-
-    .my-applications-page .ma-select-option svg {
-        width: 15px;
-        height: 15px;
-        flex: 0 0 auto;
+    .my-applications-page .ma-book-action .ma-btn {
+        min-height: 40px;
+        padding-right: 17px;
+        padding-left: 17px;
     }
 
     /* Table */
@@ -597,11 +537,12 @@
     /* Dark mode */
 
     .dark .my-applications-page {
-        --ma-text: #e2e8f0;
-        --ma-muted: #94a3b8;
-        --ma-border: #334155;
-        --ma-surface: #172033;
-        --ma-subtle: #202c40;
+        --ma-text: #e2eaf6;
+        --ma-muted: #a8b8d0;
+        --ma-border: #34445e;
+        --ma-surface: #17243a;
+        --ma-subtle: #1b2940;
+        --ma-focus: #93b4ff;
         color: var(--ma-text);
     }
 
@@ -676,51 +617,12 @@
     }
 
     .dark .my-applications-page .ma-input:focus,
-    .dark .my-applications-page .ma-input:focus-visible,
-    .dark .my-applications-page .ma-search-input:focus,
-    .dark .my-applications-page .ma-search-input:focus-visible {
-        border-color: #8eaff0 !important;
+    .dark .my-applications-page .ma-input:focus-visible {
+        border-color: #93b4ff !important;
     }
 
     .dark .my-applications-page .ma-search-icon {
         color: #94a3b8;
-    }
-
-    .dark .my-applications-page .ma-select-trigger {
-        background: #111c2e;
-        border-color: #475569;
-        color: #e2e8f0;
-    }
-
-    .dark .my-applications-page .ma-select-trigger:focus,
-    .dark .my-applications-page .ma-select-trigger:focus-visible,
-    .dark .my-applications-page .ma-select-trigger.is-open {
-        border-color: #8eaff0 !important;
-    }
-
-    .dark .my-applications-page .ma-select-chevron {
-        color: #94a3b8;
-    }
-
-    .dark .my-applications-page .ma-select-menu {
-        background: #172033;
-        border-color: #475569;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, .38);
-    }
-
-    .dark .my-applications-page .ma-select-option {
-        color: #cbd5e1;
-    }
-
-    .dark .my-applications-page .ma-select-option:hover,
-    .dark .my-applications-page .ma-select-option:focus-visible {
-        background: #263a5b;
-        color: #fff;
-    }
-
-    .dark .my-applications-page .ma-select-option.is-selected {
-        background: #263a5b;
-        color: #a9c5ff;
     }
 
     .dark .my-applications-page .ma-table-wrap {
@@ -836,41 +738,22 @@
     }
 
     @media (max-width: 640px) {
-        .my-applications-page .ma-heading {
-            font-size: 21px;
+        .my-applications-page .ma-filter-row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
         }
 
-        .my-applications-page .ma-stat {
-            padding: 14px;
+        .my-applications-page .ma-book-action {
+            justify-content: stretch;
         }
 
-        .my-applications-page .ma-stat-value {
-            font-size: 23px;
+        .my-applications-page .ma-book-action .ma-btn {
+            width: 100%;
         }
     }
 </style>
 
 <div class="my-applications-page space-y-5">
-
-    {{-- PAGE HEADER --}}
-
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div class="min-w-0">
-            <p class="ma-eyebrow">Customer lending portal</p>
-
-            <h1 class="ma-heading mt-1">
-                My Loan Applications
-            </h1>
-        </div>
-
-        <div>
-            <a href="{{ route('loan-applications.create') }}"
-               class="ma-btn ma-btn-primary">
-                <i data-lucide="plus" class="h-4 w-4"></i>
-                Book New Loan
-            </a>
-        </div>
-    </div>
 
     {{-- SUCCESS MESSAGE --}}
 
@@ -902,7 +785,7 @@
 
     <div class="ma-card overflow-hidden">
 
-        {{-- REGISTER HEADER AND FILTERS --}}
+        {{-- REGISTER HEADER AND SEARCH --}}
 
         <div class="border-b border-slate-200 p-4 sm:p-5 dark:border-slate-700">
 
@@ -920,15 +803,14 @@
                     </span>
                 </div>
 
-                {{-- FILTER FORM --}}
+                {{-- SEARCH AND BOOK NEW LOAN --}}
 
-                <form method="GET"
-                      action="{{ route('loan-applications.index') }}"
-                      class="grid grid-cols-1 gap-3 md:grid-cols-3">
-
-                    {{-- SEARCH --}}
-
-                    <div class="min-w-0">
+                <form
+                    method="GET"
+                    action="{{ route('loan-applications.index') }}"
+                    class="ma-filter-row"
+                >
+                    <div class="ma-search-field">
                         <label class="ma-filter-label" for="ma-application-search">
                             Search applications
                         </label>
@@ -948,121 +830,15 @@
                         </div>
                     </div>
 
-                    {{-- STATUS DROPDOWN --}}
-
-                    <div class="min-w-0">
-                        <label class="ma-filter-label">
-                            Application status
-                        </label>
-
-                        <div
-                            class="ma-custom-select"
-                            x-data="{
-                                open: false,
-                                value: @js($currentStatus),
-
-                                options: @js(
-                                    collect($statusOptions)->map(fn ($label, $value) => [
-                                        'value' => (string) $value,
-                                        'label' => $label
-                                    ])->values()
-                                ),
-
-                                get selectedLabel() {
-                                    return this.options.find(option => option.value === this.value)?.label ?? 'All statuses';
-                                },
-
-                                choose(option) {
-                                    this.value = option.value;
-                                    this.open = false;
-                                }
-                            }"
-                            @keydown.escape.window="open = false"
-                            @click.outside="open = false"
+                    <div class="ma-book-action">
+                        <a
+                            href="{{ route('loan-applications.create') }}"
+                            class="ma-btn ma-btn-primary"
                         >
-
-                            <input type="hidden" name="status" :value="value">
-
-                            <button
-                                type="button"
-                                class="ma-input ma-select-trigger"
-                                :class="{ 'is-open': open }"
-                                aria-haspopup="listbox"
-                                :aria-expanded="open.toString()"
-                                @click="open = !open"
-                            >
-                                <span x-text="selectedLabel"></span>
-
-                                <svg
-                                    class="ma-select-chevron"
-                                    :class="{ 'rotate-180': open }"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    viewBox="0 0 20 20"
-                                    fill="currentColor"
-                                    aria-hidden="true"
-                                >
-                                    <path fill-rule="evenodd"
-                                          d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z"
-                                          clip-rule="evenodd"/>
-                                </svg>
-                            </button>
-
-                            <div
-                                x-cloak
-                                x-show="open"
-                                x-transition:enter="transition ease-out duration-100"
-                                x-transition:enter-start="opacity-0 translate-y-1"
-                                x-transition:enter-end="opacity-100 translate-y-0"
-                                x-transition:leave="transition ease-in duration-75"
-                                x-transition:leave-start="opacity-100"
-                                x-transition:leave-end="opacity-0"
-                                class="ma-select-menu"
-                                role="listbox"
-                                aria-label="Application status"
-                            >
-                                <template x-for="option in options" :key="option.value">
-                                    <button
-                                        type="button"
-                                        class="ma-select-option"
-                                        :class="{ 'is-selected': value === option.value }"
-                                        role="option"
-                                        :aria-selected="(value === option.value).toString()"
-                                        @click="choose(option)"
-                                    >
-                                        <span x-text="option.label"></span>
-
-                                        <svg
-                                            x-cloak
-                                            x-show="value === option.value"
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            viewBox="0 0 20 20"
-                                            fill="currentColor"
-                                            aria-hidden="true"
-                                        >
-                                            <path fill-rule="evenodd"
-                                                  d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.004L3.3 9.218a1 1 0 1 1 1.4-1.428l4.08 4 6.51-6.494a1 1 0 0 1 1.414-.006Z"
-                                                  clip-rule="evenodd"/>
-                                        </svg>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- FILTER ACTIONS --}}
-
-                    <div class="flex items-end gap-2">
-                        <button type="submit" class="ma-btn ma-btn-primary">
-                            <i data-lucide="filter" class="h-3.5 w-3.5"></i>
-                            Filter
-                        </button>
-
-                        <a href="{{ route('loan-applications.index') }}" class="ma-btn">
-                            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-                            Reset
+                            <i data-lucide="plus" class="h-4 w-4"></i>
+                            Book New Loan
                         </a>
                     </div>
-
                 </form>
             </div>
         </div>
@@ -1106,7 +882,7 @@
 
                         <tr>
 
-                            {{-- LOAN ID: APPLICATION DATABASE ID --}}
+                            {{-- LOAN ID --}}
 
                             <td>
                                 <span class="ma-id-value">
@@ -1142,10 +918,10 @@
 
                             <td>
                                 <span class="ma-primary-text">
-                                     {{ trim(collect([
-        $application->customer?->middle_name,
-        $application->customer?->last_name,
-    ])->filter()->implode(' ')) ?: '—' }}
+                                    {{ trim(collect([
+                                        $application->customer?->middle_name,
+                                        $application->customer?->last_name,
+                                    ])->filter()->implode(' ')) ?: '—' }}
                                 </span>
                             </td>
 
@@ -1184,9 +960,12 @@
                             {{-- ACTION --}}
 
                             <td class="text-right">
-                                <a href="{{ route('loan-applications.show', $application) }}"
-                                   class="ma-view-btn">
-                                    View</a>
+                                <a
+                                    href="{{ route('loan-applications.show', $application) }}"
+                                    class="ma-view-btn"
+                                >
+                                    View
+                                </a>
                             </td>
 
                         </tr>
@@ -1209,13 +988,17 @@
                                 </p>
 
                                 @if(request()->hasAny(['search', 'status']))
-                                    <a href="{{ route('loan-applications.index') }}"
-                                       class="ma-btn mt-4">
+                                    <a
+                                        href="{{ route('loan-applications.index') }}"
+                                        class="ma-btn mt-4"
+                                    >
                                         Clear filters
                                     </a>
                                 @else
-                                    <a href="{{ route('loan-applications.create') }}"
-                                       class="ma-btn ma-btn-primary mt-4">
+                                    <a
+                                        href="{{ route('loan-applications.create') }}"
+                                        class="ma-btn ma-btn-primary mt-4"
+                                    >
                                         <i data-lucide="plus" class="h-3.5 w-3.5"></i>
                                         Book New Loan
                                     </a>

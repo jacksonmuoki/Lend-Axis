@@ -7,6 +7,7 @@ use App\Models\LoanApplication;
 use App\Models\LoanProduct;
 use App\Models\SavingsAccount;
 use App\Models\SavingsTransaction;
+use App\Services\SavingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -211,7 +212,6 @@ class LoanBookingController extends Controller
 
         $application = DB::transaction(function () use ($data, $user) {
 
-            // Lock customer against concurrent bookings.
             $customer = Customer::query()
                 ->where('branch_id', $user->branch_id)
                 ->whereKey($data['customer_id'])
@@ -237,7 +237,6 @@ class LoanBookingController extends Controller
                 (float) $data['requested_amount'] * 100
             );
 
-            $amount = $amountCents / 100;
             $loanLimitCents = (int) round(
                 (float) ($customer->loan_limit ?? 0) * 100
             );
@@ -344,7 +343,6 @@ class LoanBookingController extends Controller
             $fee = number_format($feeCents / 100, 2, '.', '');
 
             /*
-             * IMPORTANT:
              * Check and deduct savings BEFORE creating the application.
              */
             $savingsAccount = SavingsAccount::query()
@@ -441,9 +439,11 @@ class LoanBookingController extends Controller
              * Record the savings deduction in the ledger.
              */
             if ($feeCents > 0) {
+                $savingsService = app(SavingsService::class);
+
                 SavingsTransaction::create([
                     'savings_account_id' => $savingsAccount->id,
-                    'transaction_number' => $this->generateSavingsTransactionNumber(),
+                    'transaction_number' => $savingsService->nextTransactionNumber(),
                     'type' => 'loan_processing_fee',
                     'amount' => $fee,
                     'balance_before' => $balanceBefore,
@@ -476,22 +476,11 @@ class LoanBookingController extends Controller
     }
 
     private function generateApplicationNumber(): string
-{
-    do {
-        $number = Str::upper(Str::random(5));
-    } while (
-        LoanApplication::where('application_number', $number)->exists()
-    );
-
-    return $number;
-}
-
-    private function generateSavingsTransactionNumber(): string
     {
         do {
-            $number = 'SAV-' . now()->format('YmdHis') . '-' . Str::upper(Str::random(6));
+            $number = Str::upper(Str::random(5));
         } while (
-            SavingsTransaction::where('transaction_number', $number)->exists()
+            LoanApplication::where('application_number', $number)->exists()
         );
 
         return $number;

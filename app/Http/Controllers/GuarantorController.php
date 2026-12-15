@@ -89,10 +89,15 @@ class GuarantorController extends Controller
                 'customer.loanOfficer',
                 'registeredGuarantor',
                 'createdBy',
+                'approvedBy',
+                'rejectedBy',
             ])
             ->whereIn('customer_id', $customerIds);
     }
 
+    /**
+     * Find a customer within the signed-in user's permitted scope.
+     */
     private function findAccessibleCustomer(
         User $user,
         int $customerId
@@ -115,6 +120,9 @@ class GuarantorController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Add the actual Guarantor table record count to customers.
+     */
     private function addGuarantorCount($query)
     {
         return $query->addSelect([
@@ -127,6 +135,9 @@ class GuarantorController extends Controller
         ]);
     }
 
+    /**
+     * Customers who have at least one guarantor record.
+     */
     private function hasGuarantorRecords($query)
     {
         $guarantorQuery = Guarantor::query()
@@ -139,6 +150,9 @@ class GuarantorController extends Controller
         return $query->whereExists($guarantorQuery->toBase());
     }
 
+    /**
+     * Customers who do not have any guarantor records.
+     */
     private function hasNoGuarantorRecords($query)
     {
         $guarantorQuery = Guarantor::query()
@@ -310,12 +324,22 @@ class GuarantorController extends Controller
             $filter = 'without';
         }
 
+        /*
+         * IMPORTANT:
+         * Load guarantorRecords, which is the relationship to the actual
+         * Guarantor model, rather than the legacy CustomerGuarantor model.
+         */
         $query = $this->accessibleCustomers($user)
             ->with([
                 'branch',
                 'loanOfficer',
-                'guarantors' => function ($q) {
-                    $q->latest();
+                'guarantorRecords' => function ($q) {
+                    $q->with([
+                        'registeredGuarantor',
+                        'createdBy',
+                        'approvedBy',
+                        'rejectedBy',
+                    ])->latest();
                 },
             ]);
 
@@ -345,6 +369,9 @@ class GuarantorController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        /*
+         * Directory statistics use the actual Guarantor table.
+         */
         $baseQuery = $this->accessibleCustomers($user);
 
         $totalCustomers = (clone $baseQuery)->count();
@@ -450,17 +477,11 @@ class GuarantorController extends Controller
 
         $user = $request->user();
 
-        /*
-         * First verify that the selected guarantor belongs to a customer
-         * the signed-in user is permitted to access.
-         */
         $guarantor = $this->accessibleGuarantors($user)
             ->findOrFail($guarantor->id);
 
         /*
-         * Load every guarantor belonging to the same principal customer.
-         * This is the important change: the page now displays the complete
-         * group instead of only the selected guarantor.
+         * Display all guarantors belonging to the same principal customer.
          */
         $guarantors = $this->accessibleGuarantors($user)
             ->where('customer_id', $guarantor->customer_id)
@@ -494,6 +515,7 @@ class GuarantorController extends Controller
         $customers = $this->accessibleCustomers($user)
             ->where('is_active', true)
             ->orderBy('first_name')
+            ->orderBy('last_name')
             ->get();
 
         return view('guarantors.edit', compact(
@@ -553,7 +575,9 @@ class GuarantorController extends Controller
     ) {
         $this->authorizePermission('edit guarantors');
 
-        $guarantor = $this->accessibleGuarantors($request->user())
+        $user = $request->user();
+
+        $guarantor = $this->accessibleGuarantors($user)
             ->findOrFail($guarantor->id);
 
         $data = $request->validate([
@@ -590,7 +614,9 @@ class GuarantorController extends Controller
     ) {
         $this->authorizePermission('delete guarantors');
 
-        $guarantor = $this->accessibleGuarantors($request->user())
+        $user = $request->user();
+
+        $guarantor = $this->accessibleGuarantors($user)
             ->findOrFail($guarantor->id);
 
         if ($guarantor->status === 'active') {
@@ -604,10 +630,10 @@ class GuarantorController extends Controller
         $guarantor->delete();
 
         /*
-         * If other guarantors remain, return to the remaining group's
-         * details page. Otherwise return to the customer directory.
+         * Return to the remaining guarantor group if records remain.
+         * Otherwise return to the customer directory.
          */
-        $remainingGuarantor = $this->accessibleGuarantors($request->user())
+        $remainingGuarantor = $this->accessibleGuarantors($user)
             ->where('customer_id', $customerId)
             ->latest()
             ->first();

@@ -21,7 +21,6 @@
 <style>
     /* =========================================================
        LENDAXIS CUSTOMER APPROVALS
-       Sharp navy interface
     ========================================================= */
 
     .approvals-page {
@@ -296,14 +295,15 @@
     }
 
     .approvals-page .btn-approve {
-        color: #ffffff;
-        background: #15803d;
-        border-color: #15803d;
+        color: #166534;
+        background: #f0fdf4;
+        border-color: #bbf7d0;
     }
 
     .approvals-page .btn-approve:hover {
-        background: #166534;
-        border-color: #166534;
+        color: #ffffff;
+        background: #15803d;
+        border-color: #15803d;
     }
 
     .approvals-page .btn-reject {
@@ -313,8 +313,9 @@
     }
 
     .approvals-page .btn-reject:hover {
-        background: #fee2e2;
-        border-color: #fca5a5;
+        color: #ffffff;
+        background: #b91c1c;
+        border-color: #b91c1c;
     }
 
     .approvals-page .approval-button:disabled {
@@ -325,6 +326,7 @@
     /* Table */
 
     .approvals-page .approval-table-wrap {
+        position: relative;
         width: 100%;
         overflow-x: auto;
         scrollbar-width: thin;
@@ -404,9 +406,10 @@
         font-size: 11px;
     }
 
-    /* Active guarantor count only */
+    /* Guarantor count */
 
-    .approvals-page .guarantor-active {
+    .approvals-page .guarantor-active,
+    .approvals-page .guarantor-missing {
         display: inline-flex;
         min-height: 23px;
         align-items: center;
@@ -419,6 +422,12 @@
         font-size: 10px;
         font-weight: 800;
         white-space: nowrap;
+    }
+
+    .approvals-page .guarantor-missing {
+        border-color: #fecaca;
+        background: #fef2f2;
+        color: #b91c1c;
     }
 
     /* Status labels */
@@ -454,13 +463,146 @@
         border-color: #fecaca;
     }
 
-    /* Actions */
+    /* =========================================================
+       THREE-DOT ACTION MENU
+       Fixed positioning prevents clipping by table overflow.
+    ========================================================= */
 
-    .approvals-page .approval-actions {
+    .approvals-page .approval-action-cell {
+        position: relative;
+        text-align: right;
+        overflow: visible !important;
+    }
+
+    .approvals-page .approval-menu {
+        position: relative;
+        display: inline-block;
+        text-align: left;
+    }
+
+    .approvals-page .approval-menu-trigger {
+        display: inline-flex;
+        width: 34px;
+        height: 34px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #475569;
+        cursor: pointer;
+        list-style: none;
+        outline: none;
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    }
+
+    .approvals-page .approval-menu-trigger::-webkit-details-marker {
+        display: none;
+    }
+
+    .approvals-page .approval-menu-trigger::marker {
+        content: '';
+    }
+
+    .approvals-page .approval-menu-trigger:hover,
+    .approvals-page .approval-menu[open] .approval-menu-trigger {
+        border-color: var(--approval-navy);
+        background: #eff4ff;
+        color: var(--approval-navy);
+    }
+
+    .approvals-page .approval-menu-trigger:focus-visible {
+        border-color: var(--approval-navy);
+        outline: 2px solid var(--approval-navy);
+        outline-offset: 2px;
+    }
+
+    .approvals-page .approval-menu-trigger svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .approvals-page .approval-menu-content {
+        position: fixed;
+        z-index: 99999;
+        display: none;
+        width: 190px;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, .16);
+    }
+
+    .approvals-page .approval-menu[open] .approval-menu-content {
+        display: block;
+    }
+
+    .approvals-page .approval-menu-item {
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 7px;
+        width: 100%;
+        min-height: 36px;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color .12s ease, color .12s ease;
+    }
+
+    .approvals-page .approval-menu-item:hover,
+    .approvals-page .approval-menu-item:focus-visible {
+        background: #eff4ff;
+        color: var(--approval-navy);
+        outline: none;
+    }
+
+    .approvals-page .approval-menu-item.approve-item {
+        color: #15803d;
+    }
+
+    .approvals-page .approval-menu-item.approve-item:hover,
+    .approvals-page .approval-menu-item.approve-item:focus-visible {
+        background: #f0fdf4;
+        color: #166534;
+    }
+
+    .approvals-page .approval-menu-item.reject-item {
+        color: #b91c1c;
+    }
+
+    .approvals-page .approval-menu-item.reject-item:hover,
+    .approvals-page .approval-menu-item.reject-item:focus-visible {
+        background: #fef2f2;
+        color: #991b1b;
+    }
+
+    .approvals-page .approval-menu-item:disabled {
+        opacity: .4;
+        cursor: not-allowed;
+        background: transparent;
+    }
+
+    .approvals-page .approval-menu-item svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+    }
+
+    .approvals-page .approval-menu-divider {
+        height: 1px;
+        margin: 4px 2px;
+        background: #e2e8f0;
     }
 
     .approvals-page .reject-form {
@@ -481,6 +623,10 @@
     .approvals-page .reject-form .approval-button {
         width: 100%;
         margin-top: 7px;
+    }
+
+    .approvals-page .reject-form[hidden] {
+        display: none !important;
     }
 
     /* Empty state */
@@ -615,6 +761,12 @@
         border-color: #166534;
     }
 
+    .dark .approvals-page .guarantor-missing {
+        color: #fca5a5;
+        background: #450a0a;
+        border-color: #991b1b;
+    }
+
     .dark .approvals-page .status-pending {
         color: #fcd34d;
         background: #422006;
@@ -633,14 +785,57 @@
         border-color: #991b1b;
     }
 
-    .dark .approvals-page .btn-reject {
-        color: #fca5a5;
-        background: #450a0a;
-        border-color: #7f1d1d;
+    .dark .approvals-page .approval-menu-trigger {
+        color: #cbd5e1;
+        background: #111c2e;
+        border-color: #475569;
     }
 
-    .dark .approvals-page .btn-reject:hover {
-        background: #7f1d1d;
+    .dark .approvals-page .approval-menu-trigger:hover,
+    .dark .approvals-page .approval-menu[open] .approval-menu-trigger {
+        color: #bfdbfe;
+        background: #263a5b;
+        border-color: #8eaff0;
+    }
+
+    .dark .approvals-page .approval-menu-content {
+        background: #172033;
+        border-color: #475569;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .3);
+    }
+
+    .dark .approvals-page .approval-menu-item {
+        color: #cbd5e1;
+    }
+
+    .dark .approvals-page .approval-menu-item:hover,
+    .dark .approvals-page .approval-menu-item:focus-visible {
+        background: #263a5b;
+        color: #bfdbfe;
+    }
+
+    .dark .approvals-page .approval-menu-item.approve-item {
+        color: #86efac;
+    }
+
+    .dark .approvals-page .approval-menu-item.approve-item:hover,
+    .dark .approvals-page .approval-menu-item.approve-item:focus-visible {
+        background: #052e16;
+        color: #bbf7d0;
+    }
+
+    .dark .approvals-page .approval-menu-item.reject-item {
+        color: #fca5a5;
+    }
+
+    .dark .approvals-page .approval-menu-item.reject-item:hover,
+    .dark .approvals-page .approval-menu-item.reject-item:focus-visible {
+        background: #450a0a;
+        color: #fecaca;
+    }
+
+    .dark .approvals-page .approval-menu-divider {
+        background: #334155;
     }
 
     /* Responsive */
@@ -685,17 +880,12 @@
 
             <div class="min-w-0">
                 <h2 class="approval-heading">Customer Pending Approval</h2>
-
-                <p class="approval-subheading">
-                    Verify customer details and guarantors before approving registrations.
-                </p>
             </div>
 
             <form method="GET"
                   class="approval-toolbar"
                   action="{{ url()->current() }}">
 
-                {{-- Search --}}
                 <div class="approval-search-wrap">
                     <i data-lucide="search" class="approval-search-icon"></i>
 
@@ -708,55 +898,6 @@
                         aria-label="Search customers"
                     >
                 </div>
-
-                {{-- Status filter --}}
-                <div class="approval-filter">
-                    <div class="approval-select" data-approval-select>
-
-                        <input
-                            type="hidden"
-                            name="filter"
-                            value="{{ $filter }}"
-                        >
-
-                        <button
-                            type="button"
-                            class="approval-select-trigger"
-                            aria-haspopup="listbox"
-                            aria-expanded="false"
-                        >
-                            <span class="approval-select-label">
-                                {{ $approvalStatus[$filter] ?? 'Pending' }}
-                            </span>
-
-                            <i data-lucide="chevron-down"
-                               class="approval-select-arrow h-4 w-4"></i>
-                        </button>
-
-                        <div class="approval-select-menu" role="listbox" hidden>
-                            @foreach($approvalStatus as $value => $label)
-                                <button
-                                    type="button"
-                                    class="approval-select-option {{ (string) $filter === (string) $value ? 'selected' : '' }}"
-                                    data-value="{{ $value }}"
-                                    role="option"
-                                    aria-selected="{{ (string) $filter === (string) $value ? 'true' : 'false' }}"
-                                >
-                                    <span>{{ $label }}</span>
-
-                                    <i data-lucide="check"
-                                       class="approval-option-check h-4 w-4"></i>
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Apply filter --}}
-                <button type="submit" class="approval-button btn-navy">
-                    <i data-lucide="filter" class="h-4 w-4"></i>
-                    Apply Filter
-                </button>
 
             </form>
 
@@ -814,83 +955,72 @@
 
                         <tr>
 
-                            {{-- Customer number --}}
                             <td>
                                 <span class="customer-number">
                                     {{ $customer->customer_number ?: '—' }}
                                 </span>
                             </td>
 
-                            {{-- First name --}}
                             <td>
                                 <span class="customer-primary">
                                     {{ $customer->first_name ?: '—' }}
                                 </span>
                             </td>
 
-                            {{-- Middle and last names --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $otherNames ?: '—' }}
                                 </span>
                             </td>
 
-                            {{-- Phone --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->phone ?: '—' }}
                                 </span>
                             </td>
 
-                            {{-- National ID --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->national_id ?: '—' }}
                                 </span>
                             </td>
 
-                            {{-- Email --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->email ?: '—' }}
                                 </span>
                             </td>
 
-                            {{-- Branch --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->branch?->name ?? '—' }}
                                 </span>
                             </td>
 
-                            {{-- Loan officer --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->loanOfficer?->name ?? '—' }}
                                 </span>
                             </td>
 
-                            {{-- Active guarantors only --}}
                             <td>
-    @if ($activeGuarantorsCount > 0)
-        <span class="guarantor-active">
-            {{ $activeGuarantorsCount }} Active
-        </span>
-    @else
-        <span class="guarantor-missing">
-            0 Active
-        </span>
-    @endif
-</td>
+                                @if ($activeGuarantorsCount > 0)
+                                    <span class="guarantor-active">
+                                        {{ $activeGuarantorsCount }} Active
+                                    </span>
+                                @else
+                                    <span class="guarantor-missing">
+                                        0 Active
+                                    </span>
+                                @endif
+                            </td>
 
-                            {{-- Submission date --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->created_at?->format('d M Y') ?? '—' }}
                                 </span>
                             </td>
 
-                            {{-- Submitting officer --}}
                             <td>
                                 <span class="customer-table-value">
                                     {{ $customer->createdBy?->name ?? 'Unknown' }}
@@ -898,83 +1028,122 @@
                             </td>
 
                             {{-- Actions --}}
-                            <td class="text-right">
+                            <td class="approval-action-cell">
 
                                 @if($customer->approval_status === 'pending')
 
-                                    <div class="approval-actions">
+                                    @if(auth()->user()->can('approve customers') || auth()->user()->can('reject customers'))
 
-                                        @can('approve customers')
+                                        <details class="approval-menu">
+
+                                            <summary
+                                                class="approval-menu-trigger"
+                                                aria-label="Customer actions"
+                                                title="Customer actions"
+                                            >
+                                                <i data-lucide="ellipsis-vertical"></i>
+                                            </summary>
+
+                                            <div class="approval-menu-content">
+
+                                                @can('approve customers')
+
+                                                    @php
+                                                        $cannotApproveOwnCustomer = (int) $customer->created_by === (int) auth()->id();
+                                                        $missingActiveGuarantor = $activeGuarantorsCount < 1;
+                                                        $approvalDisabled = $cannotApproveOwnCustomer || $missingActiveGuarantor;
+                                                    @endphp
+
+                                                    <form
+                                                        method="POST"
+                                                        action="{{ route('customer-approvals.approve', $customer) }}"
+                                                        onsubmit="return confirm('Approve this customer registration?')"
+                                                    >
+                                                        @csrf
+                                                        @method('PATCH')
+
+                                                        <button
+                                                            type="submit"
+                                                            class="approval-menu-item approve-item"
+                                                            @disabled($approvalDisabled)
+                                                            title="{{ $cannotApproveOwnCustomer
+                                                                ? 'You cannot approve a customer you registered.'
+                                                                : ($missingActiveGuarantor
+                                                                    ? 'At least one active guarantor is required.'
+                                                                    : 'Approve customer') }}"
+                                                        >
+                                                            <i data-lucide="check-circle"></i>
+                                                            <span>Approve Customer</span>
+                                                        </button>
+                                                    </form>
+
+                                                @endcan
+
+                                                @can('approve customers')
+                                                    @can('reject customers')
+                                                        <div class="approval-menu-divider"></div>
+                                                    @endcan
+                                                @endcan
+
+                                                @can('reject customers')
+
+                                                    <button
+                                                        type="button"
+                                                        class="approval-menu-item reject-item"
+                                                        data-reject-toggle="reject-{{ $customer->id }}"
+                                                    >
+                                                        <i data-lucide="x-circle"></i>
+                                                        <span>Reject Customer</span>
+                                                    </button>
+
+                                                @endcan
+
+                                            </div>
+
+                                        </details>
+
+                                        @can('reject customers')
                                             <form
+                                                id="reject-{{ $customer->id }}"
                                                 method="POST"
-                                                action="{{ route('customer-approvals.approve', $customer) }}"
-                                                onsubmit="return confirm('Approve this customer registration?')"
+                                                action="{{ route('customer-approvals.reject', $customer) }}"
+                                                class="reject-form"
+                                                hidden
+                                                onsubmit="return confirm('Reject this customer registration? Please confirm that the rejection reason is correct.')"
                                             >
                                                 @csrf
                                                 @method('PATCH')
 
-                                                <button
-                                                    type="submit"
-                                                    @disabled(
-                                                        $activeGuarantorsCount < 1 ||
-                                                        $customer->created_by === auth()->id()
-                                                    )
-                                                    class="approval-button btn-approve"
-                                                    title="{{ $customer->created_by === auth()->id()
-                                                        ? 'You cannot approve a customer you registered.'
-                                                        : ($activeGuarantorsCount < 1
-                                                            ? 'At least one active guarantor is required.'
-                                                            : 'Approve customer') }}"
+                                                <label
+                                                    for="rejection-reason-{{ $customer->id }}"
+                                                    class="mb-1 block text-xs font-bold"
                                                 >
+                                                    Rejection Reason
+                                                </label>
+
+                                                <textarea
+                                                    id="rejection-reason-{{ $customer->id }}"
+                                                    name="rejection_reason"
+                                                    required
+                                                    minlength="5"
+                                                    maxlength="2000"
+                                                    rows="3"
+                                                    placeholder="Explain why this customer is rejected..."
+                                                    class="approval-field"
+                                                ></textarea>
+
+                                                <button type="submit" class="approval-button btn-reject">
                                                     <i data-lucide="check" class="h-3.5 w-3.5"></i>
-                                                    Approve
+                                                    Confirm Rejection
                                                 </button>
                                             </form>
                                         @endcan
 
-                                        @can('reject customers')
-                                            <button
-                                                type="button"
-                                                onclick="document.getElementById('reject-{{ $customer->id }}').classList.toggle('hidden')"
-                                                class="approval-button btn-reject"
-                                            >
-                                                <i data-lucide="x" class="h-3.5 w-3.5"></i>
-                                                Reject
-                                            </button>
-                                        @endcan
+                                    @else
 
-                                    </div>
+                                        <span class="customer-table-muted">No actions available</span>
 
-                                    @can('reject customers')
-                                        <form
-                                            id="reject-{{ $customer->id }}"
-                                            method="POST"
-                                            action="{{ route('customer-approvals.reject', $customer) }}"
-                                            class="reject-form hidden"
-                                        >
-                                            @csrf
-                                            @method('PATCH')
-
-                                            <label class="mb-1 block text-xs font-bold">
-                                                Rejection Reason
-                                            </label>
-
-                                            <textarea
-                                                name="rejection_reason"
-                                                required
-                                                minlength="5"
-                                                maxlength="2000"
-                                                rows="3"
-                                                placeholder="Explain why this customer is rejected..."
-                                                class="approval-field"
-                                            ></textarea>
-
-                                            <button type="submit" class="approval-button btn-reject">
-                                                <i data-lucide="check" class="h-3.5 w-3.5"></i>
-                                                Confirm Rejection
-                                            </button>
-                                        </form>
-                                    @endcan
+                                    @endif
 
                                 @else
 
@@ -1046,7 +1215,13 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
-    const dropdowns = page.querySelectorAll('[data-approval-select]');
+    /* =========================================================
+       EXISTING CUSTOM STATUS DROPDOWNS
+    ========================================================= */
+
+    const dropdowns = Array.from(
+        page.querySelectorAll('[data-approval-select]')
+    );
 
     dropdowns.forEach(function (dropdown) {
 
@@ -1054,7 +1229,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const menu = dropdown.querySelector('.approval-select-menu');
         const hiddenInput = dropdown.querySelector('input[type="hidden"]');
         const label = dropdown.querySelector('.approval-select-label');
-        const options = Array.from(dropdown.querySelectorAll('.approval-select-option'));
+        const options = Array.from(
+            dropdown.querySelectorAll('.approval-select-option')
+        );
 
         if (!trigger || !menu || !hiddenInput || !label) {
             return;
@@ -1193,9 +1370,223 @@ document.addEventListener('DOMContentLoaded', function () {
 
     });
 
+    /* =========================================================
+       THREE-DOT CUSTOMER ACTION MENUS
+       Calculate viewport position to prevent table clipping.
+    ========================================================= */
+
+    const actionMenus = Array.from(
+        page.querySelectorAll('.approval-menu')
+    );
+
+    function getMenuContent(menu) {
+        return menu.querySelector('.approval-menu-content');
+    }
+
+    function getMenuTrigger(menu) {
+        return menu.querySelector('.approval-menu-trigger');
+    }
+
+    function positionActionMenu(menu) {
+
+        if (!menu || !menu.open) {
+            return;
+        }
+
+        const trigger = getMenuTrigger(menu);
+        const content = getMenuContent(menu);
+
+        if (!trigger || !content) {
+            return;
+        }
+
+        const triggerRect = trigger.getBoundingClientRect();
+
+        /*
+         * Reset vertical position before measuring the menu.
+         */
+        content.style.left = '0px';
+        content.style.top = '0px';
+
+        const menuRect = content.getBoundingClientRect();
+
+        const viewportWidth = document.documentElement.clientWidth;
+        const viewportHeight = document.documentElement.clientHeight;
+        const edgeGap = 8;
+        const triggerGap = 6;
+
+        /*
+         * Align the right edge of the menu with the right edge
+         * of the three-dot trigger.
+         */
+        let left = triggerRect.right - menuRect.width;
+
+        /*
+         * Keep the menu inside the horizontal viewport.
+         */
+        left = Math.max(
+            edgeGap,
+            Math.min(left, viewportWidth - menuRect.width - edgeGap)
+        );
+
+        /*
+         * Prefer opening below the trigger.
+         */
+        let top = triggerRect.bottom + triggerGap;
+
+        /*
+         * If there is insufficient space below, open above.
+         */
+        if (top + menuRect.height > viewportHeight - edgeGap) {
+            top = triggerRect.top - menuRect.height - triggerGap;
+        }
+
+        /*
+         * Final vertical boundary protection.
+         */
+        top = Math.max(
+            edgeGap,
+            Math.min(top, viewportHeight - menuRect.height - edgeGap)
+        );
+
+        content.style.left = `${left}px`;
+        content.style.top = `${top}px`;
+    }
+
+    function closeActionMenus(except = null) {
+
+        actionMenus.forEach(function (menu) {
+
+            if (menu === except) {
+                return;
+            }
+
+            menu.open = false;
+
+            const content = getMenuContent(menu);
+
+            if (content) {
+                content.style.left = '';
+                content.style.top = '';
+            }
+        });
+    }
+
+    actionMenus.forEach(function (menu) {
+
+        menu.addEventListener('toggle', function () {
+
+            if (menu.open) {
+
+                closeActionMenus(menu);
+
+                /*
+                 * Wait until the browser has displayed the menu,
+                 * then calculate its actual dimensions and position.
+                 */
+                requestAnimationFrame(function () {
+                    positionActionMenu(menu);
+                });
+
+            } else {
+
+                const content = getMenuContent(menu);
+
+                if (content) {
+                    content.style.left = '';
+                    content.style.top = '';
+                }
+            }
+        });
+
+        menu.addEventListener('click', function (event) {
+
+            const rejectButton = event.target.closest('[data-reject-toggle]');
+
+            if (!rejectButton) {
+                return;
+            }
+
+            const formId = rejectButton.dataset.rejectToggle;
+            const rejectForm = document.getElementById(formId);
+
+            if (!rejectForm) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const willOpen = rejectForm.hidden;
+
+            /*
+             * Close the action menu after selecting Reject.
+             */
+            menu.open = false;
+
+            /*
+             * Open or close the corresponding rejection form.
+             */
+            rejectForm.hidden = !willOpen;
+
+            if (willOpen) {
+
+                const textarea = rejectForm.querySelector('textarea');
+
+                requestAnimationFrame(function () {
+                    textarea?.focus();
+                });
+            }
+        });
+
+    });
+
+    /*
+     * Close action menus when clicking outside.
+     */
+    document.addEventListener('click', function (event) {
+
+        if (!event.target.closest('.approval-menu')) {
+            closeActionMenus();
+        }
+
+    });
+
+    /*
+     * Close menus with Escape.
+     */
     document.addEventListener('keydown', function (event) {
+
         if (event.key === 'Escape') {
+            closeActionMenus();
+        }
+
+    });
+
+    /*
+     * Close the open menu when the page or table scrolls.
+     * This prevents a menu from remaining detached from its button.
+     */
+    window.addEventListener('scroll', function () {
+        closeActionMenus();
+    }, true);
+
+    /*
+     * Close menus on viewport resize.
+     */
+    window.addEventListener('resize', function () {
+        closeActionMenus();
+    });
+
+    /* =========================================================
+       EXISTING CUSTOM DROPDOWN ESCAPE HANDLING
+    ========================================================= */
+
+    document.addEventListener('keydown', function (event) {
+
+        if (event.key === 'Escape') {
+
             dropdowns.forEach(function (dropdown) {
+
                 const menu = dropdown.querySelector('.approval-select-menu');
                 const trigger = dropdown.querySelector('.approval-select-trigger');
 
@@ -1204,8 +1595,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     dropdown.classList.remove('open');
                     trigger.setAttribute('aria-expanded', 'false');
                 }
+
             });
+
         }
+
     });
 
 });

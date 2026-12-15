@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Branch extends Model
 {
@@ -31,6 +32,12 @@ class Branch extends Model
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Organisation Relationships
+    |--------------------------------------------------------------------------
+    */
+
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
@@ -39,5 +46,20 @@ class Branch extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * Assigned Branch Manager.
+     *
+     * The manager is identified by the branch_id stored
+     * on the users table.
+     */
+    public function branchManager(): HasOne
+    {
+        return $this->hasOne(User::class, 'branch_id')
+            ->whereHas('roles', function ($query) {
+                $query->where('name', 'branch_manager')
+                    ->where('guard_name', 'web');
+            });
     }
 }

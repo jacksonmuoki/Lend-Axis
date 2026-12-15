@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Book Loan')
@@ -5,30 +6,38 @@
 @section('content')
 <style>
     .loan-booking-page {
-        --lb-navy: #1e3a8a;
-        --lb-navy-dark: #172f70;
-        --lb-soft: #eff4ff;
-        --lb-border: #dbe3ef;
-        color: #1e293b;
+        --lb-primary: #1e3a8a;
+        --lb-primary-hover: #172f70;
+        --lb-text: #243653;
+        --lb-muted: #526987;
+        --lb-border: #d6dfed;
+        --lb-header: #e4eaf6;
+        --lb-surface: #f3f6fc;
+        --lb-card: #ffffff;
+        --lb-input-bg: #ffffff;
+        --lb-input-text: #243653;
+        --lb-focus: #1e3a8a;
+        color: var(--lb-text);
     }
 
     .loan-booking-page .lb-card {
-        background: #fff;
+        background: var(--lb-card);
         border: 1px solid var(--lb-border);
-        border-radius: 9px;
+        border-radius: 8px;
     }
 
     .loan-booking-page .lb-input {
         display: block;
         width: 100%;
-        min-height: 44px;
-        padding: 10px 13px;
-        border: 1px solid #cbd5e1;
+        min-height: 42px;
+        padding: 9px 12px;
+        border: 1px solid var(--lb-border);
         border-radius: 7px;
-        background: #fff;
-        color: #1e293b;
+        background: var(--lb-input-bg);
+        color: var(--lb-input-text);
         font-size: 13px;
         outline: none;
+        box-shadow: none;
         transition: border-color .15s ease;
     }
 
@@ -38,8 +47,8 @@
     }
 
     .loan-booking-page .lb-input:focus {
-        border: 2px solid var(--lb-navy);
-        padding: 9px 12px;
+        border: 2px solid var(--lb-focus);
+        padding: 8px 11px;
         outline: none;
         box-shadow: none;
     }
@@ -49,48 +58,50 @@
     }
 
     .loan-booking-page select.lb-input option {
-        background: #fff;
-        color: #1e293b;
+        background: var(--lb-input-bg);
+        color: var(--lb-input-text);
     }
 
     .loan-booking-page .lb-label {
         display: block;
-        margin-bottom: 7px;
-        color: #334155;
+        margin-bottom: 6px;
+        color: var(--lb-text);
         font-size: 12px;
-        font-weight: 800;
+        font-weight: 750;
     }
 
     .loan-booking-page .lb-section-title {
-        color: #172554;
+        color: var(--lb-primary);
         font-size: 15px;
         font-weight: 800;
         letter-spacing: -.01em;
     }
 
     .loan-booking-page .lb-muted {
-        color: #64748b;
+        color: var(--lb-muted);
         font-size: 12px;
+        line-height: 1.5;
     }
 
     .loan-booking-page .lb-primary {
         display: inline-flex;
-        min-height: 44px;
+        min-height: 42px;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        border: 1px solid var(--lb-navy);
+        border: 1px solid var(--lb-primary);
         border-radius: 7px;
-        background: var(--lb-navy);
-        padding: 0 19px;
+        background: var(--lb-primary);
+        padding: 0 17px;
         color: #fff;
         font-size: 12px;
         font-weight: 800;
-        transition: background .15s ease;
+        transition: background .15s ease, border-color .15s ease;
     }
 
     .loan-booking-page .lb-primary:hover {
-        background: var(--lb-navy-dark);
+        border-color: var(--lb-primary-hover);
+        background: var(--lb-primary-hover);
     }
 
     .loan-booking-page .lb-primary:disabled {
@@ -100,43 +111,50 @@
 
     .loan-booking-page .lb-secondary {
         display: inline-flex;
-        min-height: 44px;
+        min-height: 42px;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--lb-border);
         border-radius: 7px;
-        background: #fff;
-        padding: 0 19px;
-        color: #334155;
+        background: var(--lb-card);
+        padding: 0 17px;
+        color: var(--lb-text);
         font-size: 12px;
         font-weight: 800;
+        transition: background .15s ease, border-color .15s ease;
     }
 
     .loan-booking-page .lb-secondary:hover {
-        background: #f8fafc;
+        background: var(--lb-surface);
+    }
+
+    .loan-booking-page .lb-primary:focus-visible,
+    .loan-booking-page .lb-secondary:focus-visible {
+        outline: 2px solid var(--lb-focus);
+        outline-offset: 2px;
     }
 
     .loan-booking-page .lb-info-tile {
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #f8fafc;
-        padding: 13px;
         min-width: 0;
+        border: 1px solid var(--lb-border);
+        border-radius: 8px;
+        background: var(--lb-surface);
+        padding: 12px;
     }
 
     .loan-booking-page .lb-info-label {
-        color: #64748b;
+        color: var(--lb-muted);
         font-size: 10px;
         font-weight: 800;
-        letter-spacing: .06em;
+        letter-spacing: .055em;
         text-transform: uppercase;
     }
 
     .loan-booking-page .lb-info-value {
         margin-top: 5px;
         overflow-wrap: anywhere;
-        color: #1e293b;
+        color: var(--lb-text);
         font-size: 13px;
         font-weight: 750;
     }
@@ -148,10 +166,10 @@
         flex-shrink: 0;
         align-items: center;
         justify-content: center;
-        border: 1px solid #dbeafe;
+        border: 1px solid var(--lb-border);
         border-radius: 8px;
-        background: var(--lb-soft);
-        color: var(--lb-navy);
+        background: var(--lb-header);
+        color: var(--lb-primary);
     }
 
     .loan-booking-page .lb-guarantor {
@@ -159,154 +177,241 @@
         cursor: pointer;
         align-items: flex-start;
         gap: 12px;
-        border: 1px solid #dbe3ef;
+        border: 1px solid var(--lb-border);
         border-radius: 8px;
+        background: var(--lb-card);
         padding: 13px;
         transition: background .15s ease, border-color .15s ease;
     }
 
     .loan-booking-page .lb-guarantor:hover {
-        border-color: #93a9d7;
-        background: #f8faff;
+        border-color: #9aadd0;
+        background: var(--lb-surface);
     }
 
     .loan-booking-page .lb-guarantor input {
         width: 16px;
         height: 16px;
+        flex-shrink: 0;
         margin-top: 3px;
-        accent-color: var(--lb-navy);
+        accent-color: var(--lb-primary);
+    }
+
+    .loan-booking-page .lb-guarantor input:focus-visible {
+        outline: 2px solid var(--lb-focus);
+        outline-offset: 2px;
     }
 
     .loan-booking-page .lb-alert {
         border-radius: 8px;
-        padding: 13px 15px;
+        padding: 12px 14px;
         font-size: 12px;
+        line-height: 1.55;
     }
 
     .loan-booking-page .lb-alert-success {
-        border: 1px solid #bbf7d0;
-        background: #f0fdf4;
-        color: #166534;
+        border: 1px solid #bbd9c6;
+        background: #eff8f2;
+        color: #245c38;
     }
 
     .loan-booking-page .lb-alert-error {
-        border: 1px solid #fecaca;
-        background: #fef2f2;
-        color: #991b1b;
+        border: 1px solid #e8c4c4;
+        background: #fcf1f1;
+        color: #8c3030;
     }
 
     .loan-booking-page .lb-alert-warning {
-        border: 1px solid #fde68a;
-        background: #fffbeb;
-        color: #92400e;
+        border: 1px solid #e8d9ad;
+        background: #fbf7e9;
+        color: #795c1d;
+    }
+
+    .loan-booking-page .lb-approved-badge {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        gap: 7px;
+        border: 1px solid #bbd9c6;
+        border-radius: 7px;
+        background: #eff8f2;
+        padding: 7px 11px;
+        color: #245c38;
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .loan-booking-page .lb-limit-tile {
+        border-color: #c6d3ed;
+        background: #edf2fc;
+    }
+
+    .loan-booking-page .lb-limit-tile .lb-info-value {
+        color: var(--lb-primary);
+        font-size: 15px;
+        font-weight: 850;
+    }
+
+    .loan-booking-page .lb-fee-tile {
+        border: 1px solid #c6d3ed;
+        border-radius: 8px;
+        background: #edf2fc;
+        padding: 13px;
+    }
+
+    .loan-booking-page .lb-fee-label {
+        color: var(--lb-primary);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .055em;
+        text-transform: uppercase;
+    }
+
+    .loan-booking-page .lb-fee-value {
+        margin-top: 7px;
+        color: var(--lb-primary);
+        font-size: 23px;
+        font-weight: 850;
+    }
+
+    .loan-booking-page .lb-section-divider {
+        border-color: var(--lb-border);
     }
 
     .dark .loan-booking-page {
-        color: #e2e8f0;
+        --lb-primary: #93b4ff;
+        --lb-primary-hover: #b2c9ff;
+        --lb-text: #e2eaf6;
+        --lb-muted: #a8b8d0;
+        --lb-border: #34445e;
+        --lb-header: #172b50;
+        --lb-surface: #1b2940;
+        --lb-card: #17243a;
+        --lb-input-bg: #111c31;
+        --lb-input-text: #e2eaf6;
+        --lb-focus: #93b4ff;
+        color: var(--lb-text);
     }
 
     .dark .loan-booking-page .lb-card {
-        border-color: #334155;
-        background: #111c31;
+        border-color: var(--lb-border);
+        background: var(--lb-card);
     }
 
-    .dark .loan-booking-page .lb-section-title,
-    .dark .loan-booking-page .lb-info-value {
-        color: #f1f5f9;
+    .dark .loan-booking-page .lb-section-title {
+        color: var(--lb-primary);
     }
 
     .dark .loan-booking-page .lb-label {
-        color: #cbd5e1;
-    }
-
-    .dark .loan-booking-page .lb-muted,
-    .dark .loan-booking-page .lb-info-label {
-        color: #94a3b8;
+        color: var(--lb-text);
     }
 
     .dark .loan-booking-page .lb-input {
-        border-color: #475569;
-        background: #0f172a;
-        color: #f1f5f9;
+        border-color: var(--lb-border);
+        background: var(--lb-input-bg);
+        color: var(--lb-input-text);
     }
 
     .dark .loan-booking-page .lb-input:focus {
-        border-color: #93b4ff;
+        border-color: var(--lb-focus);
     }
 
     .dark .loan-booking-page select.lb-input option {
-        background: #0f172a;
-        color: #f1f5f9;
+        background: var(--lb-input-bg);
+        color: var(--lb-input-text);
     }
 
     .dark .loan-booking-page .lb-info-tile {
-        border-color: #334155;
-        background: #17243a;
+        border-color: var(--lb-border);
+        background: var(--lb-surface);
+    }
+
+    .dark .loan-booking-page .lb-info-value {
+        color: var(--lb-text);
     }
 
     .dark .loan-booking-page .lb-step-icon {
-        border-color: #344b78;
-        background: #1e3156;
-        color: #bfdbfe;
+        border-color: #34445e;
+        background: #1b3157;
+        color: #b2c9ff;
     }
 
     .dark .loan-booking-page .lb-guarantor {
-        border-color: #334155;
+        border-color: var(--lb-border);
         background: #142138;
     }
 
     .dark .loan-booking-page .lb-guarantor:hover {
         border-color: #647eae;
-        background: #1a2b48;
+        background: #1b2d4b;
     }
 
     .dark .loan-booking-page .lb-secondary {
-        border-color: #475569;
-        background: #17243a;
-        color: #e2e8f0;
+        border-color: var(--lb-border);
+        background: var(--lb-card);
+        color: var(--lb-text);
     }
 
     .dark .loan-booking-page .lb-secondary:hover {
         background: #24344f;
     }
 
+    .dark .loan-booking-page .lb-limit-tile {
+        border-color: #344b78;
+        background: #1b3157;
+    }
+
+    .dark .loan-booking-page .lb-limit-tile .lb-info-value {
+        color: #b2c9ff;
+    }
+
+    .dark .loan-booking-page .lb-fee-tile {
+        border-color: #344b78;
+        background: #1b3157;
+    }
+
+    .dark .loan-booking-page .lb-fee-label,
+    .dark .loan-booking-page .lb-fee-value {
+        color: #b2c9ff;
+    }
+
+    .dark .loan-booking-page .lb-approved-badge {
+        border-color: #285b43;
+        background: #123323;
+        color: #a7e0bd;
+    }
+
     .dark .loan-booking-page .lb-alert-success {
-        border-color: #166534;
-        background: #052e1b;
-        color: #bbf7d0;
+        border-color: #285b43;
+        background: #123323;
+        color: #a7e0bd;
     }
 
     .dark .loan-booking-page .lb-alert-error {
-        border-color: #991b1b;
-        background: #450a0a;
-        color: #fecaca;
+        border-color: #713b43;
+        background: #3b1d27;
+        color: #f3b9c0;
     }
 
     .dark .loan-booking-page .lb-alert-warning {
-        border-color: #92400e;
-        background: #451a03;
-        color: #fde68a;
+        border-color: #70572e;
+        background: #392d19;
+        color: #f0d69b;
+    }
+
+    @media (max-width: 640px) {
+        .loan-booking-page .lb-card.p-5 {
+            padding: 15px;
+        }
+
+        .loan-booking-page .lb-primary,
+        .loan-booking-page .lb-secondary {
+            width: 100%;
+        }
     }
 </style>
 
-<div class="loan-booking-page mx-auto max-w-7xl space-y-6">
-
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <div class="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-                <i data-lucide="clipboard-list" class="h-4 w-4"></i>
-                Loan Management
-            </div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Book a Loan
-            </h1>
-        </div>
-
-        <span class="inline-flex w-fit items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-extrabold text-blue-800 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-200">
-            <i data-lucide="user-round-check" class="h-4 w-4"></i>
-            Loan Officer
-        </span>
-    </div>
+<div class="loan-booking-page mx-auto max-w-7xl space-y-5">
 
     @if(session('success'))
         <div class="lb-alert lb-alert-success">
@@ -337,7 +442,8 @@
             <div class="lb-step-icon">
                 <i data-lucide="search" class="h-5 w-5"></i>
             </div>
-            <div>
+
+            <div class="min-w-0">
                 <h2 class="lb-section-title">1. Find Customer</h2>
                 <p class="lb-muted mt-1">
                     Enter the customer's National ID, passport number or phone number.
@@ -350,6 +456,7 @@
                 <label for="customer_search" class="lb-label">
                     Customer ID Number / Phone Number
                 </label>
+
                 <input
                     id="customer_search"
                     type="text"
@@ -375,11 +482,11 @@
     </section>
 
     {{-- STEP 2: CUSTOMER DETAILS AND LOAN BOOKING --}}
-    <div id="booking_section" class="hidden space-y-6">
+    <div id="booking_section" class="hidden space-y-5">
 
         {{-- CUSTOMER DETAILS --}}
         <section class="lb-card overflow-hidden">
-            <div class="flex flex-col gap-3 border-b border-slate-200 p-5 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-3 border-b lb-section-divider p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="lb-section-title">2. Verify Customer Details</h2>
                     <p class="lb-muted mt-1">
@@ -387,7 +494,7 @@
                     </p>
                 </div>
 
-                <span class="inline-flex w-fit items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-extrabold text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">
+                <span class="lb-approved-badge">
                     <i data-lucide="badge-check" class="h-4 w-4"></i>
                     Approved Customer
                 </span>
@@ -449,9 +556,9 @@
                     <p id="customer_expenses" class="lb-info-value">KES 0.00</p>
                 </div>
 
-                <div class="lb-info-tile border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/30">
+                <div class="lb-info-tile lb-limit-tile">
                     <p class="lb-info-label">Approved Loan Limit</p>
-                    <p id="customer_loan_limit" class="mt-1 text-base font-extrabold text-green-700 dark:text-green-300">KES 0.00</p>
+                    <p id="customer_loan_limit" class="lb-info-value">KES 0.00</p>
                 </div>
 
                 <div class="lb-info-tile">
@@ -464,10 +571,6 @@
                     <p id="customer_officer" class="lb-info-value">—</p>
                 </div>
             </div>
-
-            <div class="border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
-                Customer details are retrieved from the existing customer record. They cannot be changed from the loan booking screen.
-            </div>
         </section>
 
         {{-- LOAN BOOKING FORM --}}
@@ -475,14 +578,14 @@
             method="POST"
             action="{{ route('loan-applications.store') }}"
             id="loan_booking_form"
-            class="space-y-6"
+            class="space-y-5"
         >
             @csrf
 
             <input type="hidden" name="customer_id" id="customer_id">
 
             <section class="lb-card p-5 sm:p-6">
-                <div class="mb-6">
+                <div class="mb-5">
                     <h2 class="lb-section-title">3. Loan Details</h2>
                     <p class="lb-muted mt-1">
                         Select the loan product and enter the requested loan details.
@@ -575,21 +678,17 @@
                     The fee is calculated automatically using the selected product's rules.
                 </p>
 
-                <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                <div class="mt-4 grid gap-3 sm:grid-cols-2">
                     <div class="lb-info-tile">
                         <p class="lb-info-label">Fee Calculation</p>
-                        <p id="fee_description" class="mt-2 text-sm font-extrabold text-slate-800 dark:text-white">
+                        <p id="fee_description" class="mt-2 text-sm font-extrabold text-slate-800 dark:text-slate-100">
                             Select a product
                         </p>
                     </div>
 
-                    <div class="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30">
-                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-                            Estimated Processing Fee
-                        </p>
-                        <p id="fee_amount" class="mt-2 text-2xl font-extrabold text-blue-900 dark:text-blue-200">
-                            KES 0.00
-                        </p>
+                    <div class="lb-fee-tile">
+                        <p class="lb-fee-label">Estimated Processing Fee</p>
+                        <p id="fee_amount" class="lb-fee-value">KES 0.00</p>
                     </div>
                 </div>
 
@@ -660,10 +759,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function showMessage(message, type = 'error') {
-        lookupMessage.classList.remove('hidden', 'lb-alert-success', 'lb-alert-error');
+        lookupMessage.classList.remove(
+            'hidden',
+            'lb-alert-success',
+            'lb-alert-error'
+        );
+
         lookupMessage.classList.add(
             type === 'success' ? 'lb-alert-success' : 'lb-alert-error'
         );
+
         lookupMessage.textContent = message;
     }
 
@@ -734,7 +839,7 @@ document.addEventListener('DOMContentLoaded', function () {
             content.className = 'min-w-0 flex-1';
 
             const name = document.createElement('div');
-            name.className = 'text-sm font-extrabold text-slate-800 dark:text-white';
+            name.className = 'text-sm font-extrabold text-slate-800 dark:text-slate-100';
             name.textContent = guarantor.full_name;
 
             const details = document.createElement('div');
@@ -821,8 +926,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!product) {
             document.getElementById('amount_limits').textContent =
                 'Select a product to see its amount limits.';
+
             document.getElementById('term_limits').textContent =
                 'Select a product to see its repayment term limits.';
+
             document.getElementById('fee_description').textContent = 'Select a product';
             document.getElementById('fee_amount').textContent = 'KES 0.00';
 
@@ -830,6 +937,7 @@ document.addEventListener('DOMContentLoaded', function () {
             amountInput.removeAttribute('min');
             termInput.removeAttribute('max');
             termInput.min = '1';
+
             return;
         }
 
@@ -901,7 +1009,11 @@ document.addEventListener('DOMContentLoaded', function () {
         searchInput.value = '';
         currentCustomer = null;
         searchInput.focus();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
     });
 
     bookingForm.addEventListener('submit', function (event) {

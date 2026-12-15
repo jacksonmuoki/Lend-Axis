@@ -181,125 +181,506 @@
 @endphp
 
 <style>
-    /* Wizard styling (uses the shared theme variables) */
+    /* =====================================================
+       LENDAXIS CUSTOMER WIZARD
+    ====================================================== */
+
     .wiz-label {
         display: block;
         margin-bottom: 6px;
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--text);
+        color: var(--text, #172033);
+        font-size: 12px;
+        font-weight: 700;
     }
 
     .wiz-req {
-        color: var(--bad);
+        color: #dc2626;
     }
 
     .wiz-hint {
         margin-top: 6px;
-        font-size: 12px;
-        color: var(--muted);
+        color: var(--muted, #64748b);
+        font-size: 11px;
+        line-height: 1.5;
     }
 
     .wiz-subtitle {
-        padding-bottom: 8px;
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--text);
-        border-bottom: 1px solid var(--line);
+        padding-bottom: 9px;
+        border-bottom: 1px solid var(--line, #dbe2ea);
+        color: var(--text, #172033);
+        font-size: 13px;
+        font-weight: 800;
     }
 
     .wiz-link {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--blue);
+        color: #1e3a8a;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: color .15s ease;
     }
 
     .wiz-link:hover {
+        color: #172f70;
         text-decoration: underline;
     }
 
+    /* =====================================================
+       PROGRESS STEPPER
+    ====================================================== */
+
     .wiz-dot {
         display: inline-flex;
+        flex: 0 0 28px;
         align-items: center;
         justify-content: center;
-        flex: none;
-        height: 28px;
         width: 28px;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted);
-        background: var(--btn);
-        border: 1px solid var(--line);
-        border-radius: 9999px;
+        height: 28px;
+        border: 1px solid #cbd5e1;
+        border-radius: 50%;
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 800;
+        transition: all .15s ease;
     }
 
     .wiz-dot.is-done {
-        color: #ffffff;
-        background: var(--navy);
-        border-color: var(--navy);
+        border-color: #1e3a8a;
+        background: #1e3a8a;
+        color: #fff;
+        box-shadow: none;
     }
 
     .wiz-dot.is-active {
-        color: #ffffff;
-        background: var(--blue);
-        border-color: var(--blue);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 20%, transparent);
-    }
-
-    :root.dark .wiz-dot.is-done,
-    :root.dark .wiz-dot.is-active {
-        color: #0f1419;
+        border-color: #1e3a8a;
+        background: #1e3a8a;
+        color: #fff;
+        box-shadow: 0 0 0 3px rgba(30, 58, 138, .12);
     }
 
     .wiz-line {
         height: 1px;
-        background: var(--line);
+        background: #dbe2ea;
     }
 
     .wiz-line.is-done {
-        background: var(--navy);
+        background: #1e3a8a;
     }
 
     .wiz-step-title {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--muted);
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 600;
     }
 
     .wiz-step-title.is-active {
-        font-weight: 600;
-        color: var(--text);
+        color: #1e3a8a;
+        font-weight: 800;
     }
 
     .wiz-error-dot {
-        height: 8px;
-        width: 8px;
-        background: var(--bad);
-        border-radius: 9999px;
+        width: 7px;
+        height: 7px;
+        flex: 0 0 7px;
+        border-radius: 50%;
+        background: #dc2626;
     }
 
-    /* Dropdowns: custom chevron and theme-matched option list */
-    select.app-input {
-        appearance: none;
-        -webkit-appearance: none;
-        padding-right: 2.25rem;
-        cursor: pointer;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7a8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 0.75rem center;
-        background-size: 16px;
+    /* =====================================================
+       FORM CONTROLS
+    ====================================================== */
+
+    .app-input {
+        width: 100%;
+        min-height: 38px;
+        padding: 8px 11px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background-color: #fff;
+        color: #172033;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.4;
+        box-shadow: none;
+        transition: border-color .15s ease, background-color .15s ease;
     }
 
-    select.app-input option {
-        color: var(--text);
-        background: var(--card);
+    .app-input::placeholder {
+        color: #94a3b8;
+        opacity: 1;
+    }
+
+    .app-input:hover {
+        border-color: #94a3b8;
+    }
+
+    .app-input:focus,
+    .app-input:focus-visible {
+        border-color: #1e3a8a !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .app-input:disabled {
+        cursor: not-allowed;
+        background: #f1f5f9;
+        color: #94a3b8;
     }
 
     textarea.app-input {
+        min-height: 76px;
         resize: vertical;
+    }
+
+    /* =====================================================
+       SELECT CONTROLS
+       Styled trigger appearance and native option fallback
+    ====================================================== */
+
+    select.app-input {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        padding-right: 34px;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 11px center;
+        background-size: 15px;
+    }
+
+    select.app-input option {
+        padding: 9px 10px;
+        background: #fff;
+        color: #172033;
+        font-size: 12px;
+    }
+
+    select.app-input option:checked {
+        background: #e8efff;
+        color: #1e3a8a;
+        font-weight: 700;
+    }
+
+    /* =====================================================
+       WIZARD CARDS AND SECTIONS
+    ====================================================== */
+
+    .app-card {
+        border: 1px solid #dbe2ea;
+        border-radius: 9px;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+    }
+
+    [data-step] {
+        min-width: 0;
+    }
+
+    [data-step] > div {
+        min-width: 0;
+    }
+
+    /* Business switch and business cards */
+    [data-step="4"] .rounded-lg {
+        border-radius: 8px;
+    }
+
+    [data-step="4"] button {
+        transition: background-color .15s ease, color .15s ease,
+                    border-color .15s ease, transform .1s ease;
+    }
+
+    [data-step="4"] button:focus-visible {
+        outline: 2px solid #1e3a8a;
+        outline-offset: 2px;
+    }
+
+    /* =====================================================
+       NAVIGATION BUTTONS
+    ====================================================== */
+
+    .customer-wizard-navigation {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .customer-wizard-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-left: auto;
+    }
+
+    .customer-wizard-navigation .app-btn {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #fff;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        box-shadow: none;
+        transition: background .15s ease, color .15s ease,
+                    border-color .15s ease, transform .1s ease;
+    }
+
+    .customer-wizard-navigation .app-btn:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+    }
+
+    .customer-wizard-navigation .app-btn:active {
+        transform: translateY(1px);
+    }
+
+    .customer-wizard-navigation .app-btn:focus-visible {
+        outline: 2px solid #1e3a8a;
+        outline-offset: 2px;
+    }
+
+    .customer-wizard-navigation .app-btn-primary {
+        border-color: #1e3a8a;
+        background: #1e3a8a;
+        color: #fff;
+    }
+
+    .customer-wizard-navigation .app-btn-primary:hover {
+        border-color: #172f70;
+        background: #172f70;
+        color: #fff;
+    }
+
+    .customer-wizard-navigation .app-btn-primary:disabled {
+        cursor: not-allowed;
+        opacity: .65;
+    }
+
+    /* Cancel button red interaction */
+    .customer-wizard-navigation .customer-wizard-cancel:hover {
+        border-color: #dc2626;
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .customer-wizard-navigation .customer-wizard-cancel:active {
+        border-color: #b91c1c;
+        background: #fee2e2;
+        color: #991b1b;
+        transform: translateY(1px);
+    }
+
+    .customer-wizard-navigation .customer-wizard-cancel:focus-visible {
+        outline-color: #dc2626;
+    }
+
+    /* =====================================================
+       DARK MODE
+    ====================================================== */
+
+    :root.dark .wiz-label,
+    .dark .wiz-label {
+        color: #e2e8f0;
+    }
+
+    :root.dark .wiz-subtitle,
+    .dark .wiz-subtitle {
+        border-color: #334155;
+        color: #e2e8f0;
+    }
+
+    :root.dark .wiz-hint,
+    .dark .wiz-hint {
+        color: #94a3b8;
+    }
+
+    :root.dark .wiz-link,
+    .dark .wiz-link {
+        color: #a9c5ff;
+    }
+
+    :root.dark .wiz-dot,
+    .dark .wiz-dot {
+        border-color: #475569;
+        background: #172033;
+        color: #cbd5e1;
+    }
+
+    :root.dark .wiz-dot.is-done,
+    :root.dark .wiz-dot.is-active,
+    .dark .wiz-dot.is-done,
+    .dark .wiz-dot.is-active {
+        border-color: #8eaff0;
+        background: #8eaff0;
+        color: #101827;
+        box-shadow: none;
+    }
+
+    :root.dark .wiz-line,
+    .dark .wiz-line {
+        background: #334155;
+    }
+
+    :root.dark .wiz-line.is-done,
+    .dark .wiz-line.is-done {
+        background: #8eaff0;
+    }
+
+    :root.dark .wiz-step-title.is-active,
+    .dark .wiz-step-title.is-active {
+        color: #e2e8f0;
+    }
+
+    :root.dark .app-input,
+    .dark .app-input {
+        border-color: #475569;
+        background-color: #111c2e;
+        color: #e2e8f0;
+    }
+
+    :root.dark .app-input::placeholder,
+    .dark .app-input::placeholder {
+        color: #64748b;
+    }
+
+    :root.dark .app-input:hover,
+    .dark .app-input:hover {
+        border-color: #64748b;
+    }
+
+    :root.dark .app-input:focus,
+    :root.dark .app-input:focus-visible,
+    .dark .app-input:focus,
+    .dark .app-input:focus-visible {
+        border-color: #8eaff0 !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    :root.dark select.app-input option,
+    .dark select.app-input option {
+        background: #172033;
+        color: #e2e8f0;
+    }
+
+    :root.dark select.app-input option:checked,
+    .dark select.app-input option:checked {
+        background: #263a5b;
+        color: #a9c5ff;
+    }
+
+    :root.dark .app-card,
+    .dark .app-card {
+        border-color: #334155;
+        background: #172033;
+    }
+
+    :root.dark .customer-wizard-navigation .app-btn,
+    .dark .customer-wizard-navigation .app-btn {
+        border-color: #475569;
+        background: #172033;
+        color: #e2e8f0;
+    }
+
+    :root.dark .customer-wizard-navigation .app-btn:hover,
+    .dark .customer-wizard-navigation .app-btn:hover {
+        border-color: #64748b;
+        background: #263449;
+    }
+
+    :root.dark .customer-wizard-navigation .app-btn-primary,
+    .dark .customer-wizard-navigation .app-btn-primary {
+        border-color: #8eaff0;
+        background: #8eaff0;
+        color: #101827;
+    }
+
+    :root.dark .customer-wizard-navigation .app-btn-primary:hover,
+    .dark .customer-wizard-navigation .app-btn-primary:hover {
+        border-color: #a9c5ff;
+        background: #a9c5ff;
+        color: #101827;
+    }
+
+    :root.dark .customer-wizard-navigation .customer-wizard-cancel:hover,
+    .dark .customer-wizard-navigation .customer-wizard-cancel:hover {
+        border-color: #f87171;
+        background: #451a1a;
+        color: #fecaca;
+    }
+
+    :root.dark .customer-wizard-navigation .customer-wizard-cancel:active,
+    .dark .customer-wizard-navigation .customer-wizard-cancel:active {
+        border-color: #ef4444;
+        background: #7f1d1d;
+        color: #fff;
+    }
+
+    /* =====================================================
+       RESPONSIVE NAVIGATION
+       Desktop layout remains unchanged.
+    ====================================================== */
+
+    @media (max-width: 640px) {
+        .customer-wizard-navigation {
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .customer-wizard-actions {
+            flex: 1 1 auto;
+            min-width: 0;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        .customer-wizard-navigation .app-btn {
+            min-width: 0;
+            min-height: 36px;
+            padding: 8px 11px;
+            font-size: 11px;
+        }
+
+        .customer-wizard-navigation > .customer-wizard-cancel {
+            flex: 0 0 auto;
+        }
+
+        .customer-wizard-actions > button {
+            flex: 0 1 auto;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .customer-wizard-navigation {
+            gap: 5px;
+        }
+
+        .customer-wizard-actions {
+            gap: 5px;
+        }
+
+        .customer-wizard-navigation .app-btn {
+            padding: 7px 8px;
+            font-size: 10px;
+        }
     }
 </style>
 
@@ -870,37 +1251,53 @@
 
 
     {{-- =====================================================
-         NAVIGATION
-    ====================================================== --}}
-    <div class="space-y-3">
+     NAVIGATION
+====================================================== --}}
+<div class="space-y-3">
 
-        <p x-show="notice" x-cloak x-text="notice" class="alert alert-error" role="alert"></p>
+    <p x-show="notice"
+       x-cloak
+       x-text="notice"
+       class="alert alert-error"
+       role="alert"></p>
 
-        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="customer-wizard-navigation">
 
-            <a href="{{ route('customers.index') }}" class="app-btn">
-                Cancel
-            </a>
+        <a href="{{ route('customers.index') }}"
+           class="app-btn customer-wizard-cancel">
+            Cancel
+        </a>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row">
+        <div class="customer-wizard-actions">
 
-                <button type="button" class="app-btn" x-show="step > 1" x-cloak @click="prev()">
-                    Back
-                </button>
+            <button type="button"
+                    class="app-btn customer-wizard-back"
+                    x-show="step > 1"
+                    x-cloak
+                    @click="prev()">
+                Back
+            </button>
 
-                <button type="button" class="app-btn app-btn-primary" x-show="step < total" @click="next()">
-                    Continue
-                </button>
+            <button type="button"
+                    class="app-btn app-btn-primary customer-wizard-continue"
+                    x-show="step < total"
+                    @click="next()">
+                Continue
+            </button>
 
-                <button type="submit" class="app-btn app-btn-primary" x-show="step === total" x-cloak :disabled="submitting">
-                    {{ $editing ? 'Save customer changes' : 'Register customer' }}
-                </button>
-
-            </div>
+            <button type="submit"
+                    class="app-btn app-btn-primary customer-wizard-submit"
+                    x-show="step === total"
+                    x-cloak
+                    :disabled="submitting">
+                {{ $editing ? 'Save customer changes' : 'Register customer' }}
+            </button>
 
         </div>
 
     </div>
+
+</div>
 
 </form>
 

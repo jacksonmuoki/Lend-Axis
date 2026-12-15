@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class OrganisationController extends Controller
 {
@@ -22,6 +23,8 @@ class OrganisationController extends Controller
                 'permission' => 'regions',
                 'manager_role' => 'regional_manager',
                 'manager_label' => 'Regional Manager',
+                'manager_column' => 'region_id',
+                'manager_relationship' => 'regionManager',
             ],
             'areas' => [
                 'model' => Area::class,
@@ -30,6 +33,8 @@ class OrganisationController extends Controller
                 'permission' => 'areas',
                 'manager_role' => 'area_manager',
                 'manager_label' => 'Area Manager',
+                'manager_column' => 'area_id',
+                'manager_relationship' => 'areaManager',
             ],
             'branches' => [
                 'model' => Branch::class,
@@ -38,6 +43,8 @@ class OrganisationController extends Controller
                 'permission' => 'branches',
                 'manager_role' => 'branch_manager',
                 'manager_label' => 'Branch Manager',
+                'manager_column' => 'branch_id',
+                'manager_relationship' => 'branchManager',
             ],
         ];
 
@@ -59,22 +66,28 @@ class OrganisationController extends Controller
         $config = $this->configFor($type);
 
         abort_unless(
-            $user->can('view ' . $config['permission']),
+            $user->can('view '.$config['permission']),
             403
         );
     }
 
-    private function authorizeManage(User $user, string $type, string $action): void
-    {
+    private function authorizeManage(
+        User $user,
+        string $type,
+        string $action
+    ): void {
         $config = $this->configFor($type);
 
         abort_unless(
             $this->isGlobalAdmin($user)
-            && $user->can($action . ' ' . $config['permission']),
+            && $user->can($action.' '.$config['permission']),
             403
         );
     }
 
+    /**
+     * Restrict records according to the user's organisation assignment.
+     */
     private function scopedQuery(User $user, string $type)
     {
         $config = $this->configFor($type);
@@ -123,52 +136,69 @@ class OrganisationController extends Controller
         abort(403);
     }
 
+    /**
+     * Retrieve the assigned manager using the model relationship.
+     *
+     * The foreign key is authoritative. Parent IDs are not used to
+     * determine whether a manager is attached to a particular record.
+     */
     private function managerFor($record, string $type): ?User
     {
-        $role = $this->configFor($type)['manager_role'];
+        $config = $this->configFor($type);
 
-        $query = User::role($role);
+        $relationship = $config['manager_relationship'];
+        $column = $config['manager_column'];
+        $role = $config['manager_role'];
 
-        if ($type === 'regions') {
-            $query->where('region_id', $record->id)
-                ->whereNull('area_id')
-                ->whereNull('branch_id');
-        } elseif ($type === 'areas') {
-            $query->where('area_id', $record->id)
-                ->where('region_id', $record->region_id)
-                ->whereNull('branch_id');
-        } else {
-            $query->where('branch_id', $record->id)
-                ->where('area_id', $record->area_id);
+        // First use the explicit relationship defined on the model.
+        if (method_exists($record, $relationship)) {
+            $manager = $record->{$relationship}()
+                ->with('roles')
+                ->first();
+
+            if ($manager) {
+                return $manager;
+            }
         }
 
-        return $query->first();
+        // Fallback for existing assignments that may have inconsistent
+        // parent organisation IDs.
+        return User::role($role)
+            ->where($column, $record->id)
+            ->with('roles')
+            ->first();
     }
 
+    /**
+     * Retrieve managers who are unassigned or already assigned
+     * to the organisation currently being edited.
+     */
     private function managerOptions(string $type, $record = null)
     {
-        $role = $this->configFor($type)['manager_role'];
+        $config = $this->configFor($type);
+
+        $role = $config['manager_role'];
+        $column = $config['manager_column'];
 
         return User::role($role)
-            ->where(function ($query) use ($type, $record) {
-                $query->whereNull('region_id')
-                    ->whereNull('area_id')
-                    ->whereNull('branch_id');
+            ->where(function ($query) use ($record, $column) {
+                $query->where(function ($q) {
+                    $q->whereNull('region_id')
+                        ->whereNull('area_id')
+                        ->whereNull('branch_id');
+                });
 
                 if ($record) {
-                    if ($type === 'regions') {
-                        $query->orWhere('region_id', $record->id);
-                    } elseif ($type === 'areas') {
-                        $query->orWhere('area_id', $record->id);
-                    } else {
-                        $query->orWhere('branch_id', $record->id);
-                    }
+                    $query->orWhere($column, $record->id);
                 }
             })
             ->orderBy('name')
             ->get();
     }
 
+    /**
+     * Retrieve parent organisation options.
+     */
     private function parentOptions(string $type)
     {
         if ($type === 'areas') {
@@ -187,13 +217,77 @@ class OrganisationController extends Controller
         return collect();
     }
 
-    private function assignManager($record, string $type, ?int $managerId): void
-    {
-        $role = $this->configFor($type)['manager_role'];
+    /**
+     * Validate that a manager is not already assigned to another
+     * organisation of the same level.
+     */
+    private function validateManagerAvailability(
+        int $managerId,
+        string $type,
+        ?int $recordId = null
+    ): void {
+        $config = $this->configFor($type);
 
-        $previous = $this->managerFor($record, $type);
+        $manager = User::role($config['manager_role'])
+            ->whereKey($managerId)
+            ->first();
 
-        if ($previous && $previous->id !== $managerId) {
+        if (!$manager) {
+            throw ValidationException::withMessages([
+                'manager_id' => 'Select a user with the correct manager role.',
+            ]);
+        }
+
+        $column = $config['manager_column'];
+
+        $currentAssignment = $manager->{$column};
+
+        if (
+            $currentAssignment !== null
+            && (int) $currentAssignment !== (int) $recordId
+        ) {
+            throw ValidationException::withMessages([
+                'manager_id' => 'This manager is already assigned to another '.$config['singular'].'.',
+            ]);
+        }
+
+        // A manager with no assignment in this level must not have
+        // stale organisation assignments from another level.
+        if ($currentAssignment === null) {
+            $otherAssignments = collect([
+                $manager->region_id,
+                $manager->area_id,
+                $manager->branch_id,
+            ])->filter(fn ($value) => $value !== null);
+
+            if ($otherAssignments->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'manager_id' => 'This manager has an existing organisation assignment. Resolve it before assigning them here.',
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Assign or release an organisation manager.
+     */
+    private function assignManager(
+        $record,
+        string $type,
+        ?int $managerId
+    ): void {
+        $config = $this->configFor($type);
+
+        $role = $config['manager_role'];
+        $column = $config['manager_column'];
+
+        // Find the previous manager by the organisation's direct
+        // foreign key, even if parent IDs are inconsistent.
+        $previous = User::role($role)
+            ->where($column, $record->id)
+            ->first();
+
+        if ($previous && (int) $previous->id !== (int) $managerId) {
             $previous->forceFill([
                 'region_id' => null,
                 'area_id' => null,
@@ -205,7 +299,9 @@ class OrganisationController extends Controller
             return;
         }
 
-        $manager = User::role($role)->findOrFail($managerId);
+        $manager = User::role($role)
+            ->whereKey($managerId)
+            ->firstOrFail();
 
         $values = [
             'region_id' => null,
@@ -219,11 +315,21 @@ class OrganisationController extends Controller
             $values['region_id'] = $record->region_id;
             $values['area_id'] = $record->id;
         } else {
+            $record->loadMissing('area');
+
+            if (!$record->area) {
+                throw ValidationException::withMessages([
+                    'area_id' => 'The selected branch must belong to a valid area.',
+                ]);
+            }
+
             $values['region_id'] = $record->area->region_id;
             $values['area_id'] = $record->area_id;
             $values['branch_id'] = $record->id;
         }
 
+        // forceFill is intentional because these organisation
+        // assignment columns are managed by this controller.
         $manager->forceFill($values)->save();
     }
 
@@ -251,16 +357,19 @@ class OrganisationController extends Controller
         }
 
         if ($type === 'regions') {
-            $query->withCount(['areas', 'users']);
+            $query->with(['regionManager'])
+                ->withCount(['areas', 'users']);
         } elseif ($type === 'areas') {
-            $query->with(['region'])
+            $query->with(['region', 'areaManager'])
                 ->withCount(['branches', 'users']);
         } else {
-            $query->with(['area.region'])
+            $query->with(['area.region', 'branchManager'])
                 ->withCount('users');
         }
 
-        $records = $query->latest()->paginate(10)->withQueryString();
+        $records = $query->latest()
+            ->paginate(10)
+            ->withQueryString();
 
         $statsQuery = $this->scopedQuery($user, $type);
 
@@ -304,6 +413,7 @@ class OrganisationController extends Controller
 
         DB::transaction(function () use ($data, $type, $config) {
             $managerId = $data['manager_id'] ?? null;
+
             unset($data['manager_id']);
 
             $record = $config['model']::create($data);
@@ -312,8 +422,8 @@ class OrganisationController extends Controller
         });
 
         return redirect()
-            ->route($type . '.index')
-            ->with('success', $config['singular'] . ' created successfully.');
+            ->route($type.'.index')
+            ->with('success', $config['singular'].' created successfully.');
     }
 
     public function show(Request $request, int $record, string $type)
@@ -327,11 +437,21 @@ class OrganisationController extends Controller
             ->findOrFail($record);
 
         if ($type === 'regions') {
-            $item->load(['areas']);
+            $item->load([
+                'areas',
+                'regionManager.roles',
+            ]);
         } elseif ($type === 'areas') {
-            $item->load(['region', 'branches']);
+            $item->load([
+                'region',
+                'branches',
+                'areaManager.roles',
+            ]);
         } else {
-            $item->load(['area.region']);
+            $item->load([
+                'area.region',
+                'branchManager.roles',
+            ]);
         }
 
         $manager = $this->managerFor($item, $type);
@@ -376,16 +496,23 @@ class OrganisationController extends Controller
 
         DB::transaction(function () use ($data, $item, $type) {
             $managerId = $data['manager_id'] ?? null;
+
             unset($data['manager_id']);
 
             $item->update($data);
 
-            $this->assignManager($item->fresh(), $type, $managerId);
+            $freshItem = $item->fresh();
+
+            if ($type === 'branches') {
+                $freshItem->load('area');
+            }
+
+            $this->assignManager($freshItem, $type, $managerId);
         });
 
         return redirect()
-            ->route($type . '.index')
-            ->with('success', $config['singular'] . ' updated successfully.');
+            ->route($type.'.index')
+            ->with('success', $config['singular'].' updated successfully.');
     }
 
     public function toggle(Request $request, int $record, string $type)
@@ -403,7 +530,7 @@ class OrganisationController extends Controller
 
         return back()->with(
             'success',
-            $config['singular'] . ' status updated.'
+            $config['singular'].' status updated.'
         );
     }
 
@@ -434,10 +561,13 @@ class OrganisationController extends Controller
         $item->delete();
 
         return redirect()
-            ->route($type . '.index')
-            ->with('success', $config['singular'] . ' deleted successfully.');
+            ->route($type.'.index')
+            ->with('success', $config['singular'].' deleted successfully.');
     }
 
+    /**
+     * Validate organisation data and manager assignments.
+     */
     private function validateRecord(
         Request $request,
         string $type,
@@ -476,24 +606,18 @@ class OrganisationController extends Controller
         $data = $request->validate($rules);
 
         if (!empty($data['manager_id'])) {
-            $role = $this->configFor($type)['manager_role'];
-
-            $validManager = User::role($role)
-                ->whereKey($data['manager_id'])
-                ->exists();
-
-            if (!$validManager) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'manager_id' => 'Select a user with the correct manager role.',
-                ]);
-            }
+            $this->validateManagerAvailability(
+                (int) $data['manager_id'],
+                $type,
+                $ignoreId
+            );
         }
 
         if ($type === 'branches') {
             $area = Area::findOrFail($data['area_id']);
 
             if (!$area->is_active) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'area_id' => 'You cannot assign a branch to an inactive area.',
                 ]);
             }
@@ -503,7 +627,7 @@ class OrganisationController extends Controller
             $region = Region::findOrFail($data['region_id']);
 
             if (!$region->is_active) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'region_id' => 'You cannot assign an area to an inactive region.',
                 ]);
             }

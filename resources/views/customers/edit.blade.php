@@ -149,29 +149,6 @@
 </style>
 
 <div class="customer-edit-page space-y-5">
-
-    <div class="edit-header">
-        <div class="edit-breadcrumbs">
-            <a href="{{ route('customers.index') }}">Customers</a>
-
-            <span class="breadcrumb-separator">/</span>
-
-            <a href="{{ route('customers.show', $customer) }}">
-                {{ $customer->customer_number }}
-            </a>
-
-            <span class="breadcrumb-separator">/</span>
-
-            <span>Edit</span>
-        </div>
-
-        <h1 class="edit-heading">Edit customer</h1>
-
-        <p class="edit-description">
-            Update {{ $customer->full_name }}'s information.
-        </p>
-    </div>
-
     @include('customers._form', [
         'formAction' => route('customers.update', $customer),
         'customer' => $customer

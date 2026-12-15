@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-
 class Customer extends Model
 {
     use SoftDeletes;
@@ -112,11 +111,16 @@ class Customer extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Loan relationships
+    |--------------------------------------------------------------------------
+    */
 
     public function loanApplications(): HasMany
-{
-    return $this->hasMany(LoanApplication::class);
-}
+    {
+        return $this->hasMany(LoanApplication::class);
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -145,16 +149,35 @@ class Customer extends Model
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Guarantor records registered against this customer's loan.
+     */
     public function guarantors(): HasMany
     {
-        return $this->hasMany(CustomerGuarantor::class);
+        return $this->hasMany(Guarantor::class, 'customer_id');
     }
 
+    /**
+     * Explicit alias for the guarantor records.
+     */
     public function guarantorRecords(): HasMany
     {
         return $this->hasMany(Guarantor::class, 'customer_id');
     }
 
+    /**
+     * Legacy CustomerGuarantor relationship.
+     * Retained for compatibility with existing application features.
+     */
+    public function legacyGuarantors(): HasMany
+    {
+        return $this->hasMany(CustomerGuarantor::class);
+    }
+
+    /**
+     * Customers whose loans this customer guarantees through
+     * the legacy CustomerGuarantor relationship.
+     */
     public function guaranteedCustomers(): HasMany
     {
         return $this->hasMany(

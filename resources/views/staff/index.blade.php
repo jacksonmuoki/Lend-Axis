@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Staff Management')
@@ -182,7 +181,7 @@
         font-size: 10px;
     }
 
-    /* FILTER BAR - INSIDE DIRECTORY CARD */
+    /* FILTER BAR */
 
     .staff-page .sp-filter-section {
         padding: 13px 17px;
@@ -191,10 +190,15 @@
     }
 
     .staff-page .sp-filter-form {
-        display: grid;
-        grid-template-columns: minmax(220px, 1.7fr) minmax(155px, 1fr) minmax(155px, 1fr) auto;
+        display: flex;
+        width: 100%;
         align-items: center;
-        gap: 9px;
+        gap: 10px;
+    }
+
+    .staff-page .sp-filter-search {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .staff-page .sp-input {
@@ -230,8 +234,15 @@
 
     .staff-page .sp-filter-actions {
         display: flex;
+        flex: 0 0 auto;
         align-items: center;
+        justify-content: flex-end;
         gap: 7px;
+        margin-left: auto;
+    }
+
+    .staff-page .sp-filter-actions .sp-button {
+        flex-shrink: 0;
     }
 
     /* CUSTOM FILTER DROPDOWNS */
@@ -349,7 +360,7 @@
         flex-shrink: 0;
     }
 
-    /* TABLE - CUSTOMER DIRECTORY COLOURS */
+    /* TABLE */
 
     .staff-page .sp-table-wrap {
         width: 100%;
@@ -756,86 +767,107 @@
         background: #b7791f25;
     }
 
-    .dark .staff-page .sp-empty,
-    [data-theme="dark"] .staff-page .sp-empty {
-        background: #1b2940;
-    }
-
     /* RESPONSIVE */
 
-    @media (max-width: 1050px) {
-        .staff-page .sp-filter-form {
-            grid-template-columns: minmax(180px, 1.5fr) minmax(140px, 1fr) minmax(140px, 1fr);
-        }
-
-        .staff-page .sp-filter-actions {
-            grid-column: 1 / -1;
-        }
+@media (max-width: 767px) {
+    .staff-page .sp-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    @media (max-width: 767px) {
-        .staff-page .sp-stat-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .staff-page .sp-filter-form {
-            grid-template-columns: 1fr 1fr;
-        }
-
-        .staff-page .sp-filter-form > .sp-input {
-            grid-column: 1 / -1;
-        }
-
-        .staff-page .sp-filter-actions {
-            grid-column: 1 / -1;
-        }
+    .staff-page .sp-filter-form {
+        flex-wrap: wrap;
     }
 
-    @media (max-width: 480px) {
-        .staff-page .sp-header {
-            align-items: stretch;
-            flex-direction: column;
-        }
-
-        .staff-page .sp-header .sp-button {
-            width: 100%;
-        }
-
-        .staff-page .sp-filter-form {
-            grid-template-columns: 1fr;
-        }
-
-        .staff-page .sp-filter-form > .sp-input,
-        .staff-page .sp-filter-actions {
-            grid-column: auto;
-        }
-
-        .staff-page .sp-filter-actions {
-            flex-direction: column;
-            align-items: stretch;
-        }
-
-        .staff-page .sp-filter-actions .sp-button {
-            width: 100%;
-        }
+    .staff-page .sp-filter-search {
+        flex: 1 1 100%;
     }
+
+    .staff-page .sp-filter-actions {
+        width: 100%;
+    }
+
+    .staff-page .sp-filter-actions .sp-button {
+        width: 100%;
+    }
+}
+
+/* SMALL PHONE SCREENS */
+@media (max-width: 480px) {
+    .staff-page .sp-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .staff-page .sp-header .sp-button {
+        width: 100%;
+    }
+
+    /* Search and Add Staff stay on the same line */
+    .staff-page .sp-filter-form {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .staff-page .sp-filter-search {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .staff-page .sp-filter-actions {
+        display: flex;
+        flex: 0 0 auto;
+        width: auto;
+        margin-left: auto;
+    }
+
+    .staff-page .sp-filter-actions .sp-button {
+        width: auto;
+        min-height: 37px;
+        padding: 7px 9px;
+        font-size: 10px;
+        gap: 5px;
+    }
+
+    .staff-page .sp-input {
+        min-height: 37px;
+        padding: 8px;
+        font-size: 10px;
+    }
+}
+
+/* EXTRA SMALL PHONES */
+@media (max-width: 360px) {
+    .staff-page .sp-filter-section {
+        padding-right: 8px;
+        padding-left: 8px;
+    }
+
+    .staff-page .sp-filter-form {
+        gap: 5px;
+    }
+
+    .staff-page .sp-filter-actions .sp-button {
+        min-height: 36px;
+        padding: 6px 7px;
+        font-size: 9px;
+    }
+
+    .staff-page .sp-filter-actions .sp-button svg {
+        width: 13px;
+        height: 13px;
+    }
+
+    .staff-page .sp-input {
+        padding-right: 6px;
+        padding-left: 6px;
+        font-size: 9px;
+    }
+}
 </style>
 
 <div class="staff-page space-y-4">
-
-    {{-- PAGE HEADER --}}
-    <div class="sp-header">
-        <div>
-            <h2 class="sp-title">Staff & Users</h2>
-        </div>
-
-        @can('create staff')
-            <a href="{{ route('users.create') }}" class="sp-button sp-button-primary">
-                <i data-lucide="user-plus" class="h-4 w-4"></i>
-                Add Staff Member
-            </a>
-        @endcan
-    </div>
 
     {{-- COMBINED FILTER AND EMPLOYEE DIRECTORY --}}
     <div class="sp-card overflow-hidden">
@@ -852,120 +884,32 @@
             <i data-lucide="users" class="h-5 w-5" style="color:var(--sp-muted)"></i>
         </div>
 
-        {{-- SEARCH AND FILTERS --}}
+        {{-- SEARCH AND ADD STAFF --}}
         <div class="sp-filter-section">
             <form method="GET"
                   action="{{ route('users.index') }}"
                   class="sp-filter-form">
 
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ request('search') }}"
-                    placeholder="Search name, email, phone or staff number..."
-                    class="sp-input"
-                >
+                <div class="sp-filter-search">
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ request('search') }}"
+                        placeholder="Search name, email, phone or staff number..."
+                        class="sp-input"
+                    >
+                </div>
 
-                {{-- ROLE --}}
-                <input type="hidden" name="role" value="{{ request('role') }}">
-
-                <div class="sp-dropdown" data-dropdown>
-                    <button type="button"
-                            class="sp-dropdown-trigger"
-                            data-dropdown-trigger
-                            aria-haspopup="true"
-                            aria-expanded="false">
-                        <span class="sp-dropdown-label">
-                            @if(request('role'))
-                                {{ ucwords(str_replace('_', ' ', request('role'))) }}
-                            @else
-                                All roles
-                            @endif
-                        </span>
-                        <i data-lucide="chevron-down" class="sp-dropdown-chevron"></i>
-                    </button>
-
-                    <div class="sp-dropdown-menu" role="menu">
-                        <button type="button"
-                                class="sp-dropdown-option {{ !request('role') ? 'is-selected' : '' }}"
-                                data-value=""
-                                data-label="All roles">
-                            <span>All roles</span>
-                            @if(!request('role'))
-                                <i data-lucide="check" class="sp-option-check"></i>
-                            @endif
-                        </button>
-
-                        @foreach($roles as $role)
-                            <button type="button"
-                                    class="sp-dropdown-option {{ request('role') === $role->name ? 'is-selected' : '' }}"
-                                    data-value="{{ $role->name }}"
-                                    data-label="{{ ucwords(str_replace('_', ' ', $role->name)) }}">
-                                <span>{{ ucwords(str_replace('_', ' ', $role->name)) }}</span>
-                                @if(request('role') === $role->name)
-                                    <i data-lucide="check" class="sp-option-check"></i>
-                                @endif
-                            </button>
-                        @endforeach
+                @can('create staff')
+                    <div class="sp-filter-actions">
+                        <a href="{{ route('users.create') }}"
+                           class="sp-button sp-button-primary">
+                            <i data-lucide="user-plus" class="h-4 w-4"></i>
+                            <span>Add Staff Member</span>
+                        </a>
                     </div>
-                </div>
+                @endcan
 
-                {{-- STATUS --}}
-                <input type="hidden" name="status" value="{{ request('status') }}">
-
-                <div class="sp-dropdown" data-dropdown>
-                    <button type="button"
-                            class="sp-dropdown-trigger"
-                            data-dropdown-trigger
-                            aria-haspopup="true"
-                            aria-expanded="false">
-                        <span class="sp-dropdown-label">
-                            @switch(request('status'))
-                                @case('active')
-                                    Active
-                                    @break
-                                @case('inactive')
-                                    Inactive
-                                    @break
-                                @default
-                                    All statuses
-                            @endswitch
-                        </span>
-                        <i data-lucide="chevron-down" class="sp-dropdown-chevron"></i>
-                    </button>
-
-                    <div class="sp-dropdown-menu" role="menu">
-                        @foreach([
-                            '' => 'All statuses',
-                            'active' => 'Active',
-                            'inactive' => 'Inactive',
-                        ] as $value => $label)
-                            <button type="button"
-                                    class="sp-dropdown-option {{ request('status', '') === $value ? 'is-selected' : '' }}"
-                                    data-value="{{ $value }}"
-                                    data-label="{{ $label }}">
-                                <span>{{ $label }}</span>
-                                @if(request('status', '') === $value)
-                                    <i data-lucide="check" class="sp-option-check"></i>
-                                @endif
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
-
-                {{-- FILTER BUTTONS --}}
-                <div class="sp-filter-actions">
-                    <button type="submit" class="sp-button sp-button-primary">
-                        <i data-lucide="search" class="h-4 w-4"></i>
-                        Search
-                    </button>
-
-                    <a href="{{ route('users.index') }}"
-                       class="sp-button sp-button-secondary">
-                        <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
-                        Clear
-                    </a>
-                </div>
             </form>
         </div>
 

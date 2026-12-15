@@ -1,147 +1,734 @@
-
 @extends('layouts.app')
 
 @section('title', 'Record Savings Deposit')
 
 @section('content')
-<div class="mx-auto max-w-3xl space-y-6">
 
-    <div>
-        <a href="{{ route('savings.show', $savings) }}"
-           class="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-navy-600">
-            <i data-lucide="arrow-left" class="h-4 w-4"></i>
-            Back to Account
-        </a>
+<style>
+    .savings-deposit-page {
+        --sd-primary: #1e3a8a;
+        --sd-primary-hover: #172f70;
+        --sd-text: #243653;
+        --sd-muted: #526987;
+        --sd-border: #d6dfed;
+        --sd-header: #e4eaf6;
+        --sd-surface: #f3f6fc;
+        --sd-card: #ffffff;
+    }
 
-        <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">
-            Record Savings Deposit
-        </h1>
+    .dark .savings-deposit-page {
+        --sd-primary: #93b4ff;
+        --sd-primary-hover: #b2c9ff;
+        --sd-text: #e2eaf6;
+        --sd-muted: #a8b8d0;
+        --sd-border: #34445e;
+        --sd-header: #172b50;
+        --sd-surface: #1b2940;
+        --sd-card: #17243a;
+    }
 
-        <p class="mt-1 text-sm text-slate-500">
-            Record money received into the customer's savings account.
-        </p>
+    .savings-deposit-page,
+    .savings-deposit-page *,
+    .savings-deposit-page *::before,
+    .savings-deposit-page *::after {
+        box-sizing: border-box;
+    }
+
+    .savings-deposit-page {
+        width: 100%;
+        color: var(--sd-text);
+    }
+
+    /* CARDS */
+
+    .savings-deposit-page .sd-card {
+        min-width: 0;
+        background: var(--sd-card);
+        border: 1px solid var(--sd-border);
+        border-radius: 8px;
+    }
+
+    .savings-deposit-page .sd-heading {
+        color: var(--sd-text);
+    }
+
+    .savings-deposit-page .sd-muted {
+        color: var(--sd-muted);
+    }
+
+    /* =========================================
+       ACCOUNT SUMMARY
+    ========================================= */
+
+    .savings-deposit-page .sd-balance-card {
+        padding: 21px;
+        color: #ffffff;
+        background: linear-gradient(120deg, #172b50 0%, #1e3a8a 100%);
+        border: 1px solid #294b86;
+        border-radius: 8px;
+    }
+
+    .savings-deposit-page .sd-summary-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        column-gap: 25px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .savings-deposit-page .sd-balance-information {
+        min-width: 0;
+    }
+
+    .savings-deposit-page .sd-balance-amount {
+        margin-top: 10px;
+        font-size: 35px;
+        line-height: 1.2;
+        font-weight: 850;
+        letter-spacing: -.035em;
+        overflow-wrap: anywhere;
+    }
+
+    .savings-deposit-page .sd-summary-detail {
+        min-width: 0;
+        text-align: right;
+    }
+
+    .savings-deposit-page .sd-summary-label {
+        color: #dbeafe;
+        font-size: 10px;
+        font-weight: 750;
+        line-height: 1.4;
+        letter-spacing: .055em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .savings-deposit-page .sd-summary-value {
+        margin-top: 7px;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 800;
+        overflow-wrap: anywhere;
+    }
+
+    .savings-deposit-page .sd-status {
+        display: inline-flex;
+        min-height: 27px;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border: 1px solid rgba(255,255,255,.25);
+        border-radius: 6px;
+        background: rgba(255,255,255,.1);
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .savings-deposit-page .sd-status-dot {
+        width: 7px;
+        height: 7px;
+        flex: 0 0 7px;
+        border-radius: 50%;
+        background: #86efac;
+    }
+
+    .savings-deposit-page .sd-status-dot-inactive {
+        background: #fcd34d;
+    }
+
+    /* =========================================
+       CUSTOMER DETAILS
+    ========================================= */
+
+    .savings-deposit-page .sd-summary-details {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 23px;
+        padding-top: 15px;
+        border-top: 1px solid rgba(255,255,255,.2);
+    }
+
+    .savings-deposit-page .sd-customer-detail {
+        min-width: 0;
+    }
+
+    .savings-deposit-page .sd-customer-label {
+        color: #dbeafe;
+        font-size: 10px;
+        font-weight: 750;
+        line-height: 1.4;
+        letter-spacing: .055em;
+        text-transform: uppercase;
+    }
+
+    .savings-deposit-page .sd-customer-value {
+        margin-top: 5px;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 800;
+        overflow-wrap: anywhere;
+    }
+
+    /* =========================================
+       FORM HEADING
+    ========================================= */
+
+    .savings-deposit-page .sd-deposit-heading {
+        color: var(--sd-text);
+        font-size: 15px;
+        font-weight: 800;
+    }
+
+    /* =========================================
+       FORM LABELS AND INPUTS
+    ========================================= */
+
+    .savings-deposit-page .sd-label {
+        display: block;
+        margin-bottom: 7px;
+        color: var(--sd-text);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .savings-deposit-page .sd-input {
+        display: block;
+        width: 100%;
+        min-height: 42px;
+        padding: 10px 12px;
+        border: 1px solid var(--sd-border);
+        border-radius: 6px;
+        background: var(--sd-card);
+        color: var(--sd-text);
+        font-size: 13px;
+        outline: none;
+        box-shadow: none;
+        transition: border-color .15s ease, background .15s ease;
+    }
+
+    .savings-deposit-page .sd-input::placeholder {
+        color: var(--sd-muted);
+        opacity: .75;
+    }
+
+    .savings-deposit-page .sd-input:focus {
+        border: 1px solid var(--sd-primary);
+        outline: none;
+        box-shadow: none;
+    }
+
+    .savings-deposit-page textarea.sd-input {
+        min-height: 100px;
+        resize: vertical;
+    }
+
+    .savings-deposit-page select.sd-input {
+        cursor: pointer;
+    }
+
+    .dark .savings-deposit-page .sd-input option {
+        background: #17243a;
+        color: #e2eaf6;
+    }
+
+    /* =========================================
+       BUTTONS
+    ========================================= */
+
+    .savings-deposit-page .sd-primary-button,
+    .savings-deposit-page .sd-secondary-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 42px;
+        padding: 10px 20px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 800;
+        text-decoration: none;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+
+    .savings-deposit-page .sd-primary-button {
+        border: 1px solid #1e3a8a;
+        background: #1e3a8a;
+        color: #ffffff;
+    }
+
+    .savings-deposit-page .sd-primary-button:hover {
+        border-color: #172f70;
+        background: #172f70;
+    }
+
+    .savings-deposit-page .sd-secondary-button {
+        border: 1px solid #dc2626;
+        background: transparent;
+        color: #dc2626;
+    }
+
+    .savings-deposit-page .sd-secondary-button:hover {
+        border-color: #b91c1c;
+        background: #dc2626;
+        color: #ffffff;
+    }
+
+    .dark .savings-deposit-page .sd-secondary-button {
+        border-color: #f87171;
+        color: #fca5a5;
+    }
+
+    .dark .savings-deposit-page .sd-secondary-button:hover {
+        border-color: #dc2626;
+        background: #dc2626;
+        color: #ffffff;
+    }
+
+    /* =========================================
+       ALERTS
+    ========================================= */
+
+    .savings-deposit-page .sd-error {
+        border: 1px solid #fecaca;
+        border-radius: 7px;
+        background: #fef2f2;
+        color: #991b1b;
+    }
+
+    .dark .savings-deposit-page .sd-error {
+        border-color: #7f1d1d;
+        background: rgba(127, 29, 29, .2);
+        color: #fca5a5;
+    }
+
+    .savings-deposit-page .sd-warning {
+        border: 1px solid #fcd34d;
+        border-radius: 7px;
+        background: #fffbeb;
+        color: #92400e;
+    }
+
+    .dark .savings-deposit-page .sd-warning {
+        border-color: #854d0e;
+        background: rgba(120, 53, 15, .2);
+        color: #fcd34d;
+    }
+
+    /* =========================================
+       FORM ACTIONS
+    ========================================= */
+
+    .savings-deposit-page .sd-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .savings-deposit-page .sd-actions .sd-secondary-button {
+        margin-right: auto;
+    }
+
+    .savings-deposit-page .sd-actions .sd-primary-button {
+        margin-left: auto;
+    }
+
+    /* =========================================
+       RESPONSIVE
+    ========================================= */
+
+    @media (max-width: 768px) {
+        .savings-deposit-page .sd-balance-card {
+            padding: 17px;
+        }
+
+        .savings-deposit-page .sd-summary-layout {
+            column-gap: 13px;
+        }
+
+        .savings-deposit-page .sd-balance-amount {
+            font-size: 28px;
+        }
+
+        .savings-deposit-page .sd-summary-label {
+            font-size: 9px;
+        }
+
+        .savings-deposit-page .sd-summary-value {
+            font-size: 12px;
+        }
+
+        .savings-deposit-page .sd-status {
+            min-height: 25px;
+            padding: 4px 7px;
+            font-size: 9px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .savings-deposit-page .sd-balance-card {
+            padding: 13px 11px;
+        }
+
+        .savings-deposit-page .sd-summary-layout {
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            column-gap: 8px;
+        }
+
+        .savings-deposit-page .sd-balance-amount {
+            font-size: clamp(17px, 5vw, 23px);
+            letter-spacing: -.045em;
+        }
+
+        .savings-deposit-page .sd-balance-information > div {
+            font-size: 9px;
+            line-height: 1.35;
+        }
+
+        .savings-deposit-page .sd-summary-label {
+            font-size: 8px;
+            letter-spacing: 0;
+        }
+
+        .savings-deposit-page .sd-summary-value {
+            margin-top: 5px;
+            font-size: 10px;
+        }
+
+        .savings-deposit-page .sd-status {
+            min-height: 23px;
+            gap: 4px;
+            padding: 3px 5px;
+            font-size: 8px;
+        }
+
+        .savings-deposit-page .sd-status-dot {
+            width: 6px;
+            height: 6px;
+            flex-basis: 6px;
+        }
+
+        .savings-deposit-page .sd-summary-details {
+            gap: 12px;
+            margin-top: 17px;
+        }
+
+        .savings-deposit-page .sd-customer-value {
+            font-size: 12px;
+        }
+
+        .savings-deposit-page .sd-actions {
+            gap: 8px;
+        }
+
+        .savings-deposit-page .sd-actions .sd-primary-button,
+        .savings-deposit-page .sd-actions .sd-secondary-button {
+            min-height: 40px;
+            padding: 9px 12px;
+            font-size: 11px;
+        }
+    }
+
+    @media (max-width: 350px) {
+        .savings-deposit-page .sd-balance-card {
+            padding: 11px 8px;
+        }
+
+        .savings-deposit-page .sd-summary-layout {
+            column-gap: 5px;
+        }
+
+        .savings-deposit-page .sd-balance-amount {
+            font-size: 16px;
+        }
+
+        .savings-deposit-page .sd-summary-label {
+            font-size: 7px;
+        }
+
+        .savings-deposit-page .sd-summary-value {
+            font-size: 9px;
+        }
+
+        .savings-deposit-page .sd-status {
+            gap: 3px;
+            padding: 3px 4px;
+            font-size: 7px;
+        }
+
+        .savings-deposit-page .sd-actions {
+            gap: 6px;
+        }
+
+        .savings-deposit-page .sd-actions .sd-primary-button,
+        .savings-deposit-page .sd-actions .sd-secondary-button {
+            padding: 8px 9px;
+            font-size: 10px;
+        }
+    }
+</style>
+
+<div class="savings-deposit-page">
+
+    <div class="mx-auto max-w-5xl space-y-3">
+
+        {{-- VALIDATION ERRORS --}}
+        @if($errors->any())
+            <div class="sd-error p-4 text-sm">
+                <div class="flex items-center gap-2 font-bold">
+                    <i data-lucide="alert-circle" class="h-4 w-4"></i>
+                    Please correct the following errors:
+                </div>
+
+                <ul class="mt-2 list-inside list-disc space-y-1 text-xs">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        {{-- ACCOUNT SUMMARY --}}
+        <div class="sd-balance-card">
+
+            <div class="sd-summary-layout">
+
+                {{-- FAR LEFT: CURRENT AVAILABLE BALANCE --}}
+                <div class="sd-balance-information">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-blue-100">
+                        <i data-lucide="wallet" class="h-4 w-4 shrink-0"></i>
+                        <span>Current Available Balance</span>
+                    </div>
+
+                    <h2 class="sd-balance-amount tabular-nums">
+                        KES {{ number_format((float) $savings->balance, 2) }}
+                    </h2>
+                </div>
+
+                {{-- RIGHT: ACCOUNT STATUS --}}
+                <div class="sd-summary-detail">
+                    <p class="sd-summary-label">
+                        Account Status
+                    </p>
+
+                    <div class="mt-2">
+                        <span class="sd-status">
+                            <span class="sd-status-dot {{ $savings->status === 'active' ? '' : 'sd-status-dot-inactive' }}"></span>
+                            {{ ucfirst($savings->status) }}
+                        </span>
+                    </div>
+                </div>
+
+            </div>
+
+            {{-- CUSTOMER DETAILS --}}
+            <div class="sd-summary-details">
+
+                <div class="sd-customer-detail">
+                    <p class="sd-customer-label">
+                        Customer
+                    </p>
+
+                    <p class="sd-customer-value">
+                        {{ $savings->customer?->first_name }}
+                        {{ $savings->customer?->last_name }}
+                    </p>
+                </div>
+
+                
+
+                {{-- FAR RIGHT: SAVINGS ACCOUNT NUMBER --}}
+                <div class="sd-summary-detail">
+                    <p class="sd-summary-label">
+                        Savings Account Number
+                    </p>
+
+                    <p class="sd-summary-value">
+                        {{ $savings->account_number }}
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+
+        {{-- DEPOSIT FORM --}}
+        <form method="POST"
+              action="{{ route('savings.deposit.store', $savings) }}"
+              class="sd-card overflow-hidden">
+
+            @csrf
+
+            {{-- FORM HEADING --}}
+            <div class="border-b px-5 py-4 sm:px-6"
+                 style="border-color: var(--sd-border); background: var(--sd-surface);">
+
+                <div class="flex items-center gap-3">
+
+                    <div class="rounded-md p-2"
+                         style="background: var(--sd-header); color: var(--sd-primary);">
+                        <i data-lucide="banknote" class="h-5 w-5"></i>
+                    </div>
+
+                    <div>
+                        <h2 class="sd-deposit-heading">
+                            Deposit Information
+                        </h2>
+
+                        <p class="mt-0.5 text-[11px] sd-muted">
+                            Enter the details of the savings deposit.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+            {{-- FORM FIELDS --}}
+            <div class="space-y-5 p-5 sm:p-6">
+
+                <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+
+                    {{-- DEPOSIT AMOUNT --}}
+                    <div>
+                        <label for="amount" class="sd-label">
+                            Deposit Amount (KES) <span class="text-red-500">*</span>
+                        </label>
+
+                        <input
+                            type="number"
+                            id="amount"
+                            name="amount"
+                            min="0.01"
+                            step="0.01"
+                            value="{{ old('amount') }}"
+                            required
+                            placeholder="Enter deposit amount"
+                            class="sd-input"
+                        >
+                    </div>
+
+                    {{-- PAYMENT METHOD --}}
+                    <div>
+                        <label for="payment_method" class="sd-label">
+                            Payment Method <span class="text-red-500">*</span>
+                        </label>
+
+                        <select
+                            id="payment_method"
+                            name="payment_method"
+                            required
+                            class="sd-input"
+                        >
+                            <option value="">Select payment method</option>
+
+                            <option value="cash" @selected(old('payment_method') === 'cash')>
+                                Cash
+                            </option>
+
+                            <option value="mpesa" @selected(old('payment_method') === 'mpesa')>
+                                M-Pesa
+                            </option>
+
+                            <option value="bank" @selected(old('payment_method') === 'bank')>
+                                Bank Deposit
+                            </option>
+                        </select>
+                    </div>
+
+                    {{-- TRANSACTION REFERENCE --}}
+                    <div class="md:col-span-2">
+                        <label for="reference" class="sd-label">
+                            Transaction Reference
+                        </label>
+
+                        <input
+                            type="text"
+                            id="reference"
+                            name="reference"
+                            value="{{ old('reference') }}"
+                            maxlength="100"
+                            placeholder="Enter M-Pesa code or bank reference"
+                            class="sd-input"
+                        >
+
+                        <p class="mt-1.5 text-[11px] sd-muted">
+                            Required for M-Pesa deposits.
+                        </p>
+                    </div>
+
+                    {{-- NOTES --}}
+                    <div class="md:col-span-2">
+                        <label for="notes" class="sd-label">
+                            Notes
+                        </label>
+
+                        <textarea
+                            id="notes"
+                            name="notes"
+                            rows="3"
+                            maxlength="1000"
+                            placeholder="Enter an optional deposit description..."
+                            class="sd-input"
+                        >{{ old('notes') }}</textarea>
+                    </div>
+
+                </div>
+
+            </div>
+
+            {{-- FORM ACTIONS --}}
+            <div class="sd-actions border-t px-5 py-4 sm:px-6"
+                 style="border-color: var(--sd-border); background: var(--sd-surface);">
+
+                {{-- CANCEL: FAR LEFT --}}
+                <a href="{{ route('savings.show', $savings) }}"
+                   class="sd-secondary-button">
+                    <i data-lucide="arrow-left" class="h-4 w-4"></i>
+                    Cancel
+                </a>
+
+                {{-- CONFIRM: FAR RIGHT --}}
+                <button type="submit"
+                        onclick="return confirm('Confirm that you have received this deposit and want to record it?')"
+                        class="sd-primary-button">
+                    <i data-lucide="check-circle" class="h-4 w-4"></i>
+                    Confirm Deposit
+                </button>
+
+            </div>
+
+        </form>
+
+        {{-- IMPORTANT NOTICE --}}
+        <div class="sd-warning flex items-start gap-3 p-4 text-xs leading-relaxed">
+
+            <i data-lucide="alert-triangle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+
+            <div>
+                <p class="font-extrabold">
+                    Important Notice
+                </p>
+
+                <p class="mt-1">
+                    Only record a deposit after the money has actually been received.
+                    An M-Pesa reference entered manually is not proof of settlement.
+                </p>
+            </div>
+
+        </div>
+
     </div>
 
-    @if($errors->any())
-        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <p class="font-bold">Please correct the following errors:</p>
-            <ul class="mt-2 list-inside list-disc">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <div class="rounded-2xl bg-gradient-to-br from-navy-800 to-navy-600 p-6 text-white">
-        <p class="text-sm text-blue-100">Current Available Balance</p>
-
-        <h2 class="mt-2 text-3xl font-extrabold tabular-nums">
-            KES {{ number_format((float) $savings->balance, 2) }}
-        </h2>
-
-        <div class="mt-5 border-t border-white/20 pt-4">
-            <p class="text-xs text-blue-100">Customer</p>
-            <p class="mt-1 font-bold">
-                {{ $savings->customer?->first_name }}
-                {{ $savings->customer?->last_name }}
-            </p>
-            <p class="mt-1 text-xs text-blue-100">
-                {{ $savings->account_number }}
-            </p>
-        </div>
-    </div>
-
-    <form method="POST"
-          action="{{ route('savings.deposit.store', $savings) }}"
-          class="app-card space-y-5 p-6">
-        @csrf
-
-        <div>
-            <label class="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
-                Deposit Amount (KES) *
-            </label>
-
-            <input
-                type="number"
-                name="amount"
-                min="0.01"
-                step="0.01"
-                value="{{ old('amount') }}"
-                required
-                placeholder="Enter amount"
-                class="app-input"
-            >
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
-                Payment Method *
-            </label>
-
-            <select name="payment_method" required class="app-input">
-                <option value="">Select payment method</option>
-                <option value="cash" @selected(old('payment_method') === 'cash')>
-                    Cash
-                </option>
-                <option value="mpesa" @selected(old('payment_method') === 'mpesa')>
-                    M-Pesa
-                </option>
-                <option value="bank" @selected(old('payment_method') === 'bank')>
-                    Bank Deposit
-                </option>
-            </select>
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
-                Transaction Reference
-            </label>
-
-            <input
-                type="text"
-                name="reference"
-                value="{{ old('reference') }}"
-                maxlength="100"
-                placeholder="M-Pesa code or bank reference"
-                class="app-input"
-            >
-
-            <p class="mt-1 text-xs text-slate-400">
-                Required for M-Pesa deposits.
-            </p>
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
-                Notes
-            </label>
-
-            <textarea
-                name="notes"
-                rows="3"
-                maxlength="1000"
-                placeholder="Optional deposit description..."
-                class="app-input"
-            >{{ old('notes') }}</textarea>
-        </div>
-
-        <div class="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end dark:border-slate-700">
-            <a href="{{ route('savings.show', $savings) }}"
-               class="rounded-xl border border-slate-200 px-6 py-3 text-center text-sm font-bold text-slate-600">
-                Cancel
-            </a>
-
-            <button type="submit"
-                onclick="return confirm('Confirm that you have received this deposit and want to record it?')"
-                class="rounded-xl bg-navy-700 px-7 py-3 text-sm font-bold text-white hover:bg-navy-800">
-                Confirm Deposit
-            </button>
-        </div>
-    </form>
-
-    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-        <strong>Important:</strong> Only record a deposit after the money has actually been received. An M-Pesa reference entered manually is not proof of settlement.
-    </div>
 </div>
+
 @endsection

@@ -172,18 +172,22 @@
 
     .loans-page .loan-search-wrap {
         position: relative;
+        width: 100%;
     }
 
     .loans-page .loan-search-wrap .loan-input {
-        padding-left: 36px;
+        height: 40px;
+        padding-left: 39px;
+        padding-right: 14px;
+        font-size: 12px;
     }
 
     .loans-page .loan-search-icon {
         position: absolute;
         top: 50%;
-        left: 11px;
-        width: 14px;
-        height: 14px;
+        left: 13px;
+        width: 15px;
+        height: 15px;
         transform: translateY(-50%);
         color: #94a3b8;
         pointer-events: none;
@@ -399,7 +403,6 @@
 
     /* =========================================================
        LOANS REGISTER TABLE
-       Each customer and loan field has its own column.
     ========================================================= */
 
     .loans-page .loan-table-wrap {
@@ -817,29 +820,6 @@
 
 <div class="loans-page space-y-5">
 
-    {{-- PAGE HEADER --}}
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div class="min-w-0">
-            <p class="loan-eyebrow">Lending management</p>
-
-            <h1 class="loan-heading mt-1">
-                Loans Portfolio
-            </h1>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('disbursements.index') }}" class="loan-btn">
-                <i data-lucide="wallet" class="h-4 w-4"></i>
-                Disbursements
-            </a>
-
-            <a href="{{ route('approvals.index') }}" class="loan-btn loan-btn-primary">
-                <i data-lucide="clipboard-check" class="h-4 w-4"></i>
-                Loan Approvals
-            </a>
-        </div>
-    </div>
-
     {{-- LOANS REGISTER --}}
     <div class="loan-card overflow-hidden">
 
@@ -848,177 +828,34 @@
 
             <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                 <div>
-                    <h2 class="loan-section-title">Loan accounts</h2>
-                    <p class="loan-subtitle mt-1">
-                        Search and review individual loan accounts.
-                    </p>
+                    <h2 class="loan-section-title">Loan Accounts</h2>
                 </div>
-
-                <span class="loan-muted text-xs font-bold">
-                    {{ $loans->total() }} records
-                </span>
             </div>
 
             <form method="GET"
-                  action="{{ route('loans.index') }}"
-                  class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+      action="{{ route('loans.index') }}"
+      class="mt-5 grid grid-cols-1 gap-3 w-full">
 
-                {{-- SEARCH --}}
-                <div class="sm:col-span-2 xl:col-span-2">
-                    <label class="loan-filter-label">
-                        Search loans
-                    </label>
+    <div class="w-full">
+        <label class="loan-filter-label" for="loan-search">
+            Search loans
+        </label>
 
-                    <div class="loan-search-wrap">
-                        <i data-lucide="search" class="loan-search-icon"></i>
+        <div class="loan-search-wrap">
+            <i data-lucide="search" class="loan-search-icon"></i>
 
-                        <input
-                            type="text"
-                            name="search"
-                            value="{{ request('search') }}"
-                            placeholder="Loan number, customer, phone, ID..."
-                            class="loan-input"
-                        >
-                    </div>
-                </div>
+            <input
+                id="loan-search"
+                type="text"
+                name="search"
+                value="{{ request('search') }}"
+                placeholder="Search by loan number, customer name, phone number, national ID or product..."
+                class="loan-input"
+            >
+        </div>
+    </div>
 
-                {{-- STATUS --}}
-                <div>
-                    <label class="loan-filter-label">
-                        Status
-                    </label>
-
-                    <div class="loan-select" data-custom-select>
-                        <input type="hidden"
-                               name="status"
-                               value="{{ request('status') }}">
-
-                        <button type="button"
-                                class="loan-select-trigger"
-                                aria-haspopup="listbox"
-                                aria-expanded="false">
-                            <span class="loan-select-label">
-                                @switch(request('status'))
-                                    @case('active') Active @break
-                                    @case('completed') Completed @break
-                                    @case('written_off') Written off @break
-                                    @case('closed') Closed @break
-                                    @default All statuses
-                                @endswitch
-                            </span>
-
-                            <i data-lucide="chevron-down" class="loan-select-arrow h-4 w-4"></i>
-                        </button>
-
-                        <div class="loan-select-menu" role="listbox" hidden>
-                            @foreach([
-                                '' => 'All statuses',
-                                'active' => 'Active',
-                                'completed' => 'Completed',
-                                'written_off' => 'Written off',
-                                'closed' => 'Closed',
-                            ] as $value => $label)
-                                <button type="button"
-                                        class="loan-select-option {{ (string) request('status') === (string) $value ? 'selected' : '' }}"
-                                        data-value="{{ $value }}"
-                                        role="option"
-                                        aria-selected="{{ (string) request('status') === (string) $value ? 'true' : 'false' }}">
-                                    <span>{{ $label }}</span>
-                                    <i data-lucide="check" class="loan-option-check h-4 w-4"></i>
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
-                {{-- BRANCH --}}
-                <div>
-                    <label class="loan-filter-label">
-                        Branch
-                    </label>
-
-                    <div class="loan-select" data-custom-select>
-                        <input type="hidden"
-                               name="branch_id"
-                               value="{{ request('branch_id') }}">
-
-                        <button type="button"
-                                class="loan-select-trigger"
-                                aria-haspopup="listbox"
-                                aria-expanded="false">
-                            <span class="loan-select-label">
-                                {{ $selectedBranch?->name ?? 'All branches' }}
-                            </span>
-
-                            <i data-lucide="chevron-down" class="loan-select-arrow h-4 w-4"></i>
-                        </button>
-
-                        <div class="loan-select-menu" role="listbox" hidden>
-                            <button type="button"
-                                    class="loan-select-option {{ !request('branch_id') ? 'selected' : '' }}"
-                                    data-value=""
-                                    role="option"
-                                    aria-selected="{{ !request('branch_id') ? 'true' : 'false' }}">
-                                <span>All branches</span>
-                                <i data-lucide="check" class="loan-option-check h-4 w-4"></i>
-                            </button>
-
-                            @foreach($branches as $branch)
-                                <button type="button"
-                                        class="loan-select-option {{ (string) request('branch_id') === (string) $branch->id ? 'selected' : '' }}"
-                                        data-value="{{ $branch->id }}"
-                                        role="option"
-                                        aria-selected="{{ (string) request('branch_id') === (string) $branch->id ? 'true' : 'false' }}">
-                                    <span>{{ $branch->name }}</span>
-                                    <i data-lucide="check" class="loan-option-check h-4 w-4"></i>
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
-                {{-- DATE FROM --}}
-                <div>
-                    <label class="loan-filter-label">
-                        Disbursed from
-                    </label>
-
-                    <input
-                        type="date"
-                        name="date_from"
-                        value="{{ request('date_from') }}"
-                        class="loan-input"
-                    >
-                </div>
-
-                {{-- DATE TO --}}
-                <div>
-                    <label class="loan-filter-label">
-                        Disbursed to
-                    </label>
-
-                    <input
-                        type="date"
-                        name="date_to"
-                        value="{{ request('date_to') }}"
-                        class="loan-input"
-                    >
-                </div>
-
-                {{-- FILTER ACTIONS --}}
-                <div class="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-6">
-                    <button type="submit" class="loan-btn loan-btn-primary">
-                        <i data-lucide="filter" class="h-3.5 w-3.5"></i>
-                        Apply filters
-                    </button>
-
-                    <a href="{{ route('loans.index') }}" class="loan-btn">
-                        <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-                        Reset
-                    </a>
-                </div>
-
-            </form>
+</form>
         </div>
 
         {{-- LOANS TABLE --}}

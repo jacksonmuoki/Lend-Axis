@@ -6,13 +6,19 @@ use App\Models\Customer;
 use App\Models\SavingsAccount;
 use App\Models\SavingsTransaction;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 class SavingsService
 {
     /**
      * Open a savings account for an approved customer.
+     *
+     * Account numbers:
+     * SAV-A0001 ... SAV-A9999
+     * SAV-B0001 ... SAV-B9999
+     * ...
+     * SAV-Z0001 ... SAV-Z9999
      */
     public function openAccount(Customer $customer, int $openedBy): SavingsAccount
     {
@@ -28,7 +34,7 @@ class SavingsService
                 ]);
             }
 
-            if (!$customer->branch_id) {
+            if (! $customer->branch_id) {
                 throw ValidationException::withMessages([
                     'customer' => 'The customer must be assigned to a branch.',
                 ]);
@@ -55,7 +61,7 @@ class SavingsService
     }
 
     /**
-     * Record a deposit.
+     * Record a savings deposit.
      */
     public function deposit(
         int $accountId,
@@ -93,7 +99,7 @@ class SavingsService
                 ]);
             }
 
-            if (!in_array($paymentMethod, ['cash', 'mpesa', 'bank'], true)) {
+            if (! in_array($paymentMethod, ['cash', 'mpesa', 'bank'], true)) {
                 throw ValidationException::withMessages([
                     'payment_method' => 'Invalid deposit payment method.',
                 ]);
@@ -108,12 +114,18 @@ class SavingsService
             $beforeCents = (int) round((float) $account->balance * 100);
             $afterCents = $beforeCents + $amountCents;
 
-            $account->balance = number_format($afterCents / 100, 2, '.', '');
+            $account->balance = number_format(
+                $afterCents / 100,
+                2,
+                '.',
+                ''
+            );
+
             $account->save();
 
             return SavingsTransaction::create([
                 'savings_account_id' => $account->id,
-                'transaction_number' => $this->generateTransactionNumber(),
+                'transaction_number' => $this->nextTransactionNumber(),
                 'type' => 'deposit',
                 'amount' => number_format($amountCents / 100, 2, '.', ''),
                 'balance_before' => number_format($beforeCents / 100, 2, '.', ''),
@@ -127,21 +139,90 @@ class SavingsService
         });
     }
 
+    /**
+     * Generate the next account number using the database sequence.
+     *
+     * Must be called inside a database transaction.
+     */
     private function generateAccountNumber(): string
     {
-        do {
-            $number = 'LAX-SAV-' . now()->format('ymd') . '-' . strtoupper(Str::random(6));
-        } while (SavingsAccount::where('account_number', $number)->exists());
+        $nextNumber = $this->incrementSequence('savings_account');
 
-        return $number;
+        $maximumNumber = 26 * 9999;
+
+        if ($nextNumber > $maximumNumber) {
+            throw ValidationException::withMessages([
+                'account_number' => 'The savings account number sequence has reached its limit.',
+            ]);
+        }
+
+        $letterIndex = intdiv($nextNumber - 1, 9999);
+        $serialNumber = (($nextNumber - 1) % 9999) + 1;
+
+        $letter = chr(65 + $letterIndex);
+
+        return 'SAV-' . $letter . str_pad(
+            (string) $serialNumber,
+            4,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 
-    private function generateTransactionNumber(): string
+    /**
+     * Generate the next transaction number.
+     *
+     * This method is public so other services and controllers,
+     * including LoanBookingController, can use the same sequence.
+     *
+     * Must be called inside a database transaction.
+     */
+    public function nextTransactionNumber(): string
     {
-        do {
-            $number = 'SAV-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(5));
-        } while (SavingsTransaction::where('transaction_number', $number)->exists());
+        $nextNumber = $this->incrementSequence('savings_transaction');
 
-        return $number;
+        return 'STX' . str_pad(
+            (string) $nextNumber,
+            8,
+            '0',
+            STR_PAD_LEFT
+        );
+    }
+
+    /**
+     * Atomically increment a named database sequence.
+     *
+     * The sequence row is locked until the surrounding transaction
+     * commits or rolls back.
+     */
+    private function incrementSequence(string $name): int
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new LogicException(
+                'Number sequences must be generated inside a database transaction.'
+            );
+        }
+
+        $sequence = DB::table('number_sequences')
+            ->where('name', $name)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $sequence) {
+            throw new LogicException(
+                "The number sequence [{$name}] has not been initialized. Run the number sequences migration."
+            );
+        }
+
+        $nextNumber = (int) $sequence->last_number + 1;
+
+        DB::table('number_sequences')
+            ->where('id', $sequence->id)
+            ->update([
+                'last_number' => $nextNumber,
+                'updated_at' => now(),
+            ]);
+
+        return $nextNumber;
     }
 }

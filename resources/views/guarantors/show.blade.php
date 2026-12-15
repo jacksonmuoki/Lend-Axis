@@ -14,830 +14,937 @@
         $customer?->last_name,
     ])->filter(fn ($value) => filled($value))->implode(' ');
 
+    $registeredCustomer = $guarantor->registeredGuarantor;
+
+    $registeredCustomerName = collect([
+        $registeredCustomer?->first_name,
+        $registeredCustomer?->middle_name,
+        $registeredCustomer?->last_name,
+    ])->filter(fn ($value) => filled($value))->implode(' ');
+
     $statusStyles = [
         'pending' => 'pending',
-        'active' => 'active',
+        'active' => 'approved',
         'rejected' => 'rejected',
-        'released' => 'released',
+        'released' => 'neutral',
     ];
 
+    $statusClass = $statusStyles[$guarantor->status] ?? 'neutral';
+
     $money = fn ($value) => 'KES ' . number_format((float) ($value ?? 0), 2);
+
+    $guarantorRecords = $guarantors instanceof \Illuminate\Support\Collection
+        ? $guarantors
+        : collect($guarantors);
+
+    $guarantorCount = $guarantorRecords->count();
 @endphp
 
 <style>
     .guarantor-profile {
-        --gp-navy: #1e3a8a;
-        --gp-navy-dark: #172f70;
-        --gp-border: #cbd5e1;
-        --gp-muted: #64748b;
-        --gp-radius: 8px;
+        --lr-navy: #1e3a8a;
+        --lr-navy-dark: #172f70;
+        --lr-border: #dbe3ef;
+        --lr-muted: #64748b;
+        --lr-text: #1e293b;
+        --lr-surface: #ffffff;
+        --lr-soft: #f8fafc;
+        --lr-icon-bg: #eff4ff;
+
+        width: 100%;
+        min-width: 0;
+        color: var(--lr-text);
     }
 
-    .guarantor-profile,
-    .guarantor-profile * {
+    .dark .guarantor-profile {
+        --lr-border: #334155;
+        --lr-muted: #94a3b8;
+        --lr-text: #e2e8f0;
+        --lr-surface: #111c31;
+        --lr-soft: #17243a;
+        --lr-icon-bg: #1e3152;
+    }
+
+    .guarantor-profile *,
+    .guarantor-profile *::before,
+    .guarantor-profile *::after {
         box-sizing: border-box;
     }
 
-    .guarantor-profile .gp-card {
-        background: var(--card, #fff);
-        border: 1px solid var(--line, #e2e8f0);
-        border-radius: var(--gp-radius);
-        padding: 20px;
+    .guarantor-profile .lr-card {
+        min-width: 0;
+        background: var(--lr-surface);
+        border: 1px solid var(--lr-border);
+        border-radius: 9px;
+        box-shadow: none;
     }
 
-    .guarantor-profile .gp-heading {
-        font-size: 19px;
-        line-height: 1.4;
-        font-weight: 850;
-        letter-spacing: -.02em;
-        color: var(--text, #172033);
+    .guarantor-profile .lr-section {
+        padding: 19px;
     }
 
-    .guarantor-profile .gp-subheading {
-        margin-top: 4px;
-        font-size: 11px;
-        color: var(--muted, var(--gp-muted));
+    .guarantor-profile .lr-heading {
+        color: var(--lr-text);
+        font-size: 22px;
+        line-height: 1.3;
+        font-weight: 800;
+        letter-spacing: -.025em;
     }
 
-    .guarantor-profile .gp-section-title {
+    .guarantor-profile .lr-section-title {
+        color: var(--lr-text);
         font-size: 14px;
         font-weight: 850;
-        color: var(--text, #172033);
+        line-height: 1.4;
     }
 
-    .guarantor-profile .gp-label {
+    .guarantor-profile .lr-muted {
+        color: var(--lr-muted);
+    }
+
+    .guarantor-profile .lr-section-heading {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        margin-bottom: 18px;
+        padding-bottom: 13px;
+        border-bottom: 1px solid var(--lr-border);
+    }
+
+    .guarantor-profile .lr-section-icon {
+        display: flex;
+        width: 31px;
+        height: 31px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--lr-border);
+        border-radius: 7px;
+        background: var(--lr-icon-bg);
+        color: var(--lr-navy);
+    }
+
+    .dark .guarantor-profile .lr-section-icon {
+        color: #bfdbfe;
+    }
+
+    .guarantor-profile .lr-field {
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #f8fafc;
+    }
+
+    .dark .guarantor-profile .lr-field {
+        border-color: #334155;
+        background: #17243a;
+    }
+
+    .guarantor-profile .lr-field-label {
+        color: var(--lr-muted);
         font-size: 10px;
         font-weight: 800;
-        color: var(--muted, var(--gp-muted));
+        line-height: 1.4;
+        letter-spacing: .055em;
         text-transform: uppercase;
-        letter-spacing: .035em;
     }
 
-    .guarantor-profile .gp-value {
+    .guarantor-profile .lr-field-value {
         margin-top: 5px;
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--text, #243653);
+        color: var(--lr-text);
+        font-size: 13px;
+        font-weight: 750;
+        line-height: 1.6;
         overflow-wrap: anywhere;
     }
 
-    .guarantor-profile .gp-button {
-        min-height: 36px;
+    .guarantor-profile .lr-field-normal {
+        margin-top: 5px;
+        color: var(--lr-text);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    .guarantor-profile .lr-status {
         display: inline-flex;
+        width: fit-content;
         align-items: center;
         justify-content: center;
-        gap: 7px;
-        padding: 0 13px;
+        gap: 6px;
+        padding: 6px 10px;
         border: 1px solid transparent;
-        border-radius: 8px;
-        font-size: 11px;
-        font-weight: 750;
+        border-radius: 6px;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1.3;
+        white-space: nowrap;
+    }
+
+    .guarantor-profile .lr-status-approved {
+        color: #166534;
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+
+    .guarantor-profile .lr-status-rejected {
+        color: #b91c1c;
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    .guarantor-profile .lr-status-neutral {
+        color: #475569;
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+    }
+
+    .guarantor-profile .lr-status-pending {
+        color: #92400e;
+        background: #fffbeb;
+        border-color: #fde68a;
+    }
+
+    .dark .guarantor-profile .lr-status-approved {
+        background: #052e16;
+        color: #86efac;
+        border-color: #166534;
+    }
+
+    .dark .guarantor-profile .lr-status-rejected {
+        background: #450a0a;
+        color: #fca5a5;
+        border-color: #991b1b;
+    }
+
+    .dark .guarantor-profile .lr-status-neutral {
+        background: #334155;
+        color: #cbd5e1;
+        border-color: #475569;
+    }
+
+    .dark .guarantor-profile .lr-status-pending {
+        background: #451a03;
+        color: #fcd34d;
+        border-color: #92400e;
+    }
+
+    .guarantor-profile .lr-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--lr-muted);
+        font-size: 12px;
+        font-weight: 700;
         text-decoration: none;
+        transition: color .15s ease;
+    }
+
+    .guarantor-profile .lr-back:hover {
+        color: var(--lr-navy);
+    }
+
+    .dark .guarantor-profile .lr-back:hover {
+        color: #93c5fd;
+    }
+
+    .guarantor-profile .lr-btn {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 9px 13px;
+        border: 1px solid var(--lr-border);
+        border-radius: 6px;
+        background: var(--lr-surface);
+        color: var(--lr-text);
+        font-size: 11px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
         cursor: pointer;
         transition: background .15s ease, border-color .15s ease;
     }
 
-    .guarantor-profile .gp-primary {
-        background: var(--gp-navy);
-        color: #fff;
-        border-color: var(--gp-navy);
+    .guarantor-profile .lr-btn:hover {
+        background: var(--lr-soft);
+        border-color: #94a3b8;
     }
 
-    .guarantor-profile .gp-primary:hover {
-        background: var(--gp-navy-dark);
-        border-color: var(--gp-navy-dark);
+    .guarantor-profile .lr-btn-primary {
+        background: var(--lr-navy);
+        border-color: var(--lr-navy);
+        color: #ffffff;
     }
 
-    .guarantor-profile .gp-secondary {
-        background: var(--card, #fff);
-        color: var(--text, #334155);
-        border-color: var(--line, #cbd5e1);
+    .guarantor-profile .lr-btn-primary:hover {
+        background: var(--lr-navy-dark);
+        border-color: var(--lr-navy-dark);
+        color: #ffffff;
     }
 
-    .guarantor-profile .gp-secondary:hover {
-        background: var(--bg, #f1f5f9);
+    .guarantor-profile .lr-btn-danger {
+        background: #fff;
+        border-color: #fecaca;
+        color: #b91c1c;
     }
 
-    .guarantor-profile .gp-status {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 5px 9px;
-        border: 1px solid transparent;
+    .guarantor-profile .lr-btn-danger:hover {
+        background: #fef2f2;
+        border-color: #fca5a5;
+    }
+
+    .guarantor-profile .lr-alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 15px;
+        border: 1px solid #bbf7d0;
         border-radius: 7px;
-        font-size: 10px;
-        font-weight: 800;
-        text-transform: capitalize;
-        white-space: nowrap;
-    }
-
-    .guarantor-profile .gp-status-pending {
-        background: #fff7ed;
-        color: #9a3412;
-        border-color: #fed7aa;
-    }
-
-    .guarantor-profile .gp-status-active {
-        background: #dcfce7;
+        background: #f0fdf4;
         color: #166534;
-        border-color: #bbf7d0;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.6;
     }
 
-    .guarantor-profile .gp-status-rejected {
+    .guarantor-profile .lr-alert-error {
+        border-color: #fecaca;
         background: #fef2f2;
         color: #b91c1c;
-        border-color: #fecaca;
     }
 
-    .guarantor-profile .gp-status-released {
-        background: #f1f5f9;
-        color: #475569;
-        border-color: #cbd5e1;
+    .dark .guarantor-profile .lr-alert {
+        background: #052e16;
+        border-color: #166534;
+        color: #86efac;
     }
 
-    /* GUARANTOR DIRECTORY */
-
-    .guarantor-profile .gp-guarantor-list {
-        display: grid;
-        gap: 8px;
+    .dark .guarantor-profile .lr-alert-error {
+        background: #450a0a;
+        border-color: #991b1b;
+        color: #fca5a5;
     }
 
-    .guarantor-profile .gp-guarantor-item {
+    .guarantor-profile .lr-subpanel {
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: var(--lr-soft);
+    }
+
+    .dark .guarantor-profile .lr-subpanel {
+        border-color: #334155;
+    }
+
+    .guarantor-profile .lr-directory-item {
         display: flex;
+        min-width: 0;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 12px;
-        border: 1px solid var(--line, #e2e8f0);
+        padding: 11px;
+        border: 1px solid var(--lr-border);
         border-radius: 8px;
-        background: var(--card, #fff);
+        background: var(--lr-surface);
         text-decoration: none;
         transition: background .15s ease, border-color .15s ease;
     }
 
-    .guarantor-profile .gp-guarantor-item:hover {
-        background: var(--bg, #f8fafc);
+    .guarantor-profile .lr-directory-item:hover {
+        background: var(--lr-soft);
         border-color: #94a3b8;
     }
 
-    .guarantor-profile .gp-guarantor-item.selected {
+    .guarantor-profile .lr-directory-item.selected {
         background: #eff4ff;
-        border-color: #1e3a8a;
-        box-shadow: inset 3px 0 0 #1e3a8a;
+        border-color: var(--lr-navy);
+        box-shadow: inset 3px 0 0 var(--lr-navy);
     }
 
-    .guarantor-profile .gp-guarantor-name {
-        font-size: 12px;
-        font-weight: 850;
-        color: var(--text, #172033);
-    }
-
-    .guarantor-profile .gp-guarantor-meta {
-        margin-top: 4px;
-        font-size: 10px;
-        color: var(--muted, #64748b);
-    }
-
-    .guarantor-profile .gp-directory-number {
-        width: 29px;
-        height: 29px;
+    .guarantor-profile .lr-directory-number {
         display: flex;
-        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0;
         align-items: center;
         justify-content: center;
-        border: 1px solid var(--line, #cbd5e1);
+        border: 1px solid var(--lr-border);
         border-radius: 7px;
-        background: var(--bg, #f1f5f9);
-        color: var(--text, #334155);
+        background: var(--lr-soft);
+        color: var(--lr-text);
         font-size: 11px;
         font-weight: 850;
     }
 
-    .guarantor-profile .gp-stat-card {
-        min-width: 0;
-        padding: 17px;
-        border: 1px solid var(--line, #e2e8f0);
-        border-radius: 8px;
-        background: var(--card, #fff);
+    .guarantor-profile .lr-directory-name {
+        color: var(--lr-text);
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1.5;
     }
 
-    .guarantor-profile .gp-stat-value {
-        margin-top: 8px;
-        font-size: 20px;
-        font-weight: 850;
-        color: var(--text, #172033);
+    .guarantor-profile .lr-directory-meta {
+        color: var(--lr-muted);
+        font-size: 10px;
+        line-height: 1.6;
         overflow-wrap: anywhere;
     }
 
-    .guarantor-profile .gp-detail-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 22px 18px;
-        margin-top: 20px;
+    .dark .guarantor-profile .lr-directory-item {
+        background: #17243a;
+        border-color: #334155;
     }
 
-    .guarantor-profile .gp-alert {
-        padding: 12px 14px;
-        border: 1px solid;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 700;
+    .dark .guarantor-profile .lr-directory-item:hover {
+        background: #202f49;
+        border-color: #64748b;
     }
 
-    .guarantor-profile .gp-alert-success {
-        background: #f0fdf4;
-        border-color: #bbf7d0;
-        color: #166534;
+    .dark .guarantor-profile .lr-directory-item.selected {
+        background: #263a5b;
+        border-color: #6b8fc5;
+        box-shadow: inset 3px 0 0 #93b4f4;
     }
 
-    .guarantor-profile .gp-alert-error {
-        background: #fef2f2;
-        border-color: #fecaca;
-        color: #b91c1c;
+    .dark .guarantor-profile .lr-directory-number {
+        background: #26354b;
+        border-color: #405572;
+        color: #dbeafe;
     }
 
-    .guarantor-profile .gp-divider {
-        height: 1px;
-        margin: 17px 0;
-        background: var(--line, #e2e8f0);
+    .guarantor-profile .lr-empty {
+        padding: 27px 15px;
+        border: 1px dashed var(--lr-border);
+        border-radius: 7px;
+        background: var(--lr-soft);
+        text-align: center;
     }
 
-    .guarantor-profile .gp-status-form {
+    .guarantor-profile .lr-empty-icon {
+        display: flex;
+        width: 42px;
+        height: 42px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto;
+        border: 1px solid var(--lr-border);
+        border-radius: 7px;
+        background: var(--lr-surface);
+        color: var(--lr-muted);
+    }
+
+    .guarantor-profile .lr-status-form {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
     }
 
-    .guarantor-profile .gp-status-select {
-        min-width: 150px;
-        height: 37px;
-        padding: 0 10px;
-        border: 1px solid var(--line, #cbd5e1);
-        border-radius: 8px;
-        background: var(--card, #fff);
-        color: var(--text, #334155);
+    .guarantor-profile .lr-status-select {
+        min-width: 155px;
+        min-height: 38px;
+        padding: 8px 11px;
+        border: 1px solid var(--lr-border);
+        border-radius: 6px;
+        background: var(--lr-surface);
+        color: var(--lr-text);
         font-size: 11px;
+        font-weight: 650;
         outline: none;
+        box-shadow: none;
+        transition: border-color .15s ease;
     }
 
-    .guarantor-profile .gp-status-select:focus {
-        border-color: var(--gp-navy);
+    .guarantor-profile .lr-status-select:focus {
+        border: 1px solid var(--lr-navy);
+        outline: none;
+        box-shadow: none;
     }
 
-    /* DARK MODE */
-
-    .dark .guarantor-profile .gp-guarantor-item {
-        background: #172033;
-        border-color: #40516b;
+    .guarantor-profile .lr-status-select option {
+        background: #fff;
+        color: #172033;
     }
 
-    .dark .guarantor-profile .gp-guarantor-item:hover {
-        background: #202f49;
-        border-color: #6b8fc5;
+    .guarantor-profile .lr-notes {
+        color: var(--lr-text);
+        font-size: 12px;
+        line-height: 1.8;
+        overflow-wrap: anywhere;
     }
 
-    .dark .guarantor-profile .gp-guarantor-item.selected {
-        background: #263a5b;
-        border-color: #6b8fc5;
-        box-shadow: inset 3px 0 0 #93b4f4;
+    .guarantor-profile .lr-divider {
+        height: 1px;
+        margin: 15px 0;
+        background: var(--lr-border);
     }
 
-    .dark .guarantor-profile .gp-guarantor-name,
-    .dark .guarantor-profile .gp-value,
-    .dark .guarantor-profile .gp-stat-value,
-    .dark .guarantor-profile .gp-section-title,
-    .dark .guarantor-profile .gp-heading {
-        color: #e2e8f0;
+    .guarantor-profile .lr-highlight {
+        color: var(--lr-navy);
     }
 
-    .dark .guarantor-profile .gp-directory-number {
-        background: #26354b;
-        border-color: #405572;
-        color: #dbeafe;
+    .dark .guarantor-profile .lr-highlight {
+        color: #93c5fd;
     }
 
-    .dark .guarantor-profile .gp-status-pending {
-        background: #422f1d;
-        color: #fcd34d;
-        border-color: #78552a;
-    }
-
-    .dark .guarantor-profile .gp-status-active {
-        background: #173c32;
-        color: #86efac;
-        border-color: #28634c;
-    }
-
-    .dark .guarantor-profile .gp-status-rejected {
-        background: #3b1c24;
-        color: #fca5a5;
+    .dark .guarantor-profile .lr-btn-danger {
+        background: #321c25;
         border-color: #7f303b;
+        color: #fca5a5;
     }
 
-    .dark .guarantor-profile .gp-status-released {
-        background: #26354b;
-        color: #cbd5e1;
-        border-color: #475569;
+    .dark .guarantor-profile .lr-btn-danger:hover {
+        background: #47232e;
+        border-color: #a34a57;
     }
 
-    .dark .guarantor-profile .gp-secondary {
-        background: #1e293b;
-        border-color: #475569;
-        color: #dbe5f4;
-    }
-
-    .dark .guarantor-profile .gp-secondary:hover {
-        background: #26354b;
-    }
-
-    .dark .guarantor-profile .gp-status-select {
+    .dark .guarantor-profile .lr-status-select {
         background: #111c2e;
         border-color: #475569;
         color: #e2e8f0;
     }
 
-    .dark .guarantor-profile .gp-alert-success {
-        background: #142f25;
-        color: #86efac;
-        border-color: #28634c;
+    .dark .guarantor-profile .lr-status-select option {
+        background: #111c2e;
+        color: #e2e8f0;
     }
 
-    .dark .guarantor-profile .gp-alert-error {
-        background: #3b1c24;
-        color: #fca5a5;
-        border-color: #7f303b;
-    }
-
-    @media (max-width: 767px) {
-        .guarantor-profile .gp-card {
+    @media (max-width: 768px) {
+        .guarantor-profile .lr-section {
             padding: 15px;
         }
-
-        .guarantor-profile .gp-detail-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 18px 13px;
-        }
-
-        .guarantor-profile .gp-stat-value {
-            font-size: 17px;
-        }
     }
 
-    @media (max-width: 420px) {
-        .guarantor-profile .gp-detail-grid {
-            grid-template-columns: 1fr;
+    @media (max-width: 640px) {
+        .guarantor-profile .lr-heading {
+            font-size: 20px;
+        }
+
+        .guarantor-profile .lr-section-heading {
+            margin-bottom: 15px;
+        }
+
+        .guarantor-profile .lr-directory-item {
+            align-items: flex-start;
+        }
+
+        .guarantor-profile .lr-status-form {
+            width: 100%;
+        }
+
+        .guarantor-profile .lr-status-select {
+            flex: 1;
+            min-width: 0;
         }
     }
 </style>
 
-<div class="guarantor-profile space-y-5">
+<div class="guarantor-profile mx-auto max-w-7xl space-y-5">
 
-    {{-- PAGE HEADER --}}
-
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-
-        <div>
-            <a href="{{ route('guarantors.index', ['filter' => 'with']) }}"
-               class="mb-3 inline-flex items-center gap-2 text-xs font-bold app-muted hover:text-blue-700">
-                <i data-lucide="arrow-left" class="h-4 w-4"></i>
-                Back to customers
-            </a>
-
-            <h1 class="gp-heading">Customer guarantors</h1>
-
-            <p class="gp-subheading">
-                View and manage all guarantors registered for this customer.
-            </p>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-
-            @can('create guarantors')
-                <a href="{{ route('guarantors.create', ['customer_id' => $customer?->id]) }}"
-                   class="gp-button gp-primary">
-                    <i data-lucide="user-plus" class="h-4 w-4"></i>
-                    Add another guarantor
-                </a>
-            @endcan
-
-        </div>
-
-    </div>
-
-    {{-- NOTIFICATIONS --}}
+    {{-- FLASH MESSAGES --}}
 
     @if(session('success'))
-        <div class="gp-alert gp-alert-success">
-            {{ session('success') }}
+        <div class="lr-alert">
+            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+            <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="gp-alert gp-alert-error">
-            {{ session('error') }}
+        <div class="lr-alert lr-alert-error">
+            <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+            <span>{{ session('error') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="gp-alert gp-alert-error">
-            <ul class="list-disc pl-5 space-y-1">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+        <div class="lr-alert lr-alert-error">
+            <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+            <div>
+                <ul class="list-disc space-y-1 pl-4">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
         </div>
     @endif
 
+    {{-- CUSTOMER SUMMARY --}}
+
+    <section class="lr-card lr-section">
+        <div class="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            <div class="flex min-w-0 items-center gap-4">
+                <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border"
+                     style="background:#eff4ff;border-color:#dbe3ef;color:#1e3a8a;">
+                    <i data-lucide="user-round" class="h-7 w-7"></i>
+                </div>
+
+                <div class="min-w-0">
+                    <h2 class="text-lg font-extrabold leading-tight"
+                        style="color:var(--lr-text)">
+                        {{ $customerName ?: 'Unnamed customer' }}
+                    </h2>
+
+                    <p class="lr-muted mt-1 text-xs font-semibold">
+                        {{ $customer?->customer_number ?? 'No customer number' }}
+                    </p>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <span class="lr-status lr-status-neutral">
+                            Customer being guaranteed
+                        </span>
+
+                        <span class="lr-status lr-status-approved">
+                            {{ $guarantorCount }}
+                            {{ $guarantorCount === 1 ? 'Guarantor' : 'Guarantors' }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-5 border-t pt-4 md:min-w-[250px] md:border-l md:border-t-0 md:pl-5 md:pt-0"
+                 style="border-color:var(--lr-border)">
+                <div>
+                    <p class="lr-field-label">Phone number</p>
+                    <p class="lr-field-value">{{ $customer?->phone ?? '—' }}</p>
+                </div>
+
+                <div>
+                    <p class="lr-field-label">Branch</p>
+                    <p class="lr-field-value">{{ $customer?->branch?->name ?? '—' }}</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
     {{-- CUSTOMER INFORMATION --}}
 
-    <div class="gp-card">
+    <section class="lr-card lr-section">
+        <div class="lr-section-heading">
+            <div class="lr-section-icon">
+                <i data-lucide="user-round" class="h-4 w-4"></i>
+            </div>
 
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="gp-section-title">Customer being guaranteed</h2>
-                <p class="gp-subheading">
-                    Main customer associated with these guarantor records.
+                <h2 class="lr-section-title">Customer information</h2>
+                <p class="lr-muted mt-1 text-[11px]">
+                    Main customer associated with this guarantor record.
                 </p>
             </div>
-
-            <span class="gp-status gp-status-active">
-                {{ $guarantors->count() }}
-                {{ $guarantors->count() === 1 ? 'Guarantor' : 'Guarantors' }} registered
-            </span>
         </div>
 
-        <div class="gp-detail-grid">
-
-            <div>
-                <p class="gp-label">Customer name</p>
-                <p class="gp-value">{{ $customerName ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Customer number</p>
-                <p class="gp-value">{{ $customer?->customer_number ?? '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Phone number</p>
-                <p class="gp-value">{{ $customer?->phone ?? '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">National ID</p>
-                <p class="gp-value">{{ $customer?->national_id ?? '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Branch</p>
-                <p class="gp-value">{{ $customer?->branch?->name ?? '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Loan officer</p>
-                <p class="gp-value">{{ $customer?->loanOfficer?->name ?? '—' }}</p>
-            </div>
-
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach([
+                'Customer name' => $customerName,
+                'Customer number' => $customer?->customer_number,
+                'Phone number' => $customer?->phone,
+                'National ID' => $customer?->national_id,
+                'Branch' => $customer?->branch?->name,
+                'Loan officer' => $customer?->loanOfficer?->name,
+            ] as $label => $value)
+                <div class="lr-field">
+                    <p class="lr-field-label">{{ $label }}</p>
+                    <p class="lr-field-value">
+                        {{ filled($value) ? $value : '—' }}
+                    </p>
+                </div>
+            @endforeach
         </div>
-
-    </div>
+    </section>
 
     {{-- ALL GUARANTORS FOR THIS CUSTOMER --}}
 
-    <div class="gp-card">
-
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="gp-section-title">Registered guarantors</h2>
-                <p class="gp-subheading">
-                    Select a guarantor to display their complete information below.
-                </p>
+    <section class="lr-card lr-section">
+        <div class="lr-section-heading">
+            <div class="lr-section-icon">
+                <i data-lucide="users" class="h-4 w-4"></i>
             </div>
 
-            <span class="text-xs font-bold app-muted">
-                {{ $guarantors->count() }} records
-            </span>
+            <div class="min-w-0">
+                <h2 class="lr-section-title">Registered guarantors</h2>
+                <p class="lr-muted mt-1 text-[11px]">
+                    Select a guarantor to view their complete information.
+                </p>
+            </div>
         </div>
 
-        <div class="gp-divider"></div>
-
-        @if($guarantors->isNotEmpty())
-
-            <div class="gp-guarantor-list">
-
-                @foreach($guarantors as $index => $item)
-
+        @if($guarantorRecords->isNotEmpty())
+            <div class="space-y-3">
+                @foreach($guarantorRecords as $index => $item)
                     <a href="{{ route('guarantors.show', $item) }}"
-                       class="gp-guarantor-item {{ (int) $item->id === (int) $guarantor->id ? 'selected' : '' }}">
+                       class="lr-directory-item {{ (int) $item->id === (int) $guarantor->id ? 'selected' : '' }}">
 
                         <div class="flex min-w-0 items-center gap-3">
-
-                            <div class="gp-directory-number">
+                            <div class="lr-directory-number">
                                 {{ $index + 1 }}
                             </div>
 
                             <div class="min-w-0">
-
-                                <p class="gp-guarantor-name">
+                                <p class="lr-directory-name">
                                     {{ $item->full_name }}
                                 </p>
 
-                                <p class="gp-guarantor-meta">
+                                <p class="lr-directory-meta">
                                     {{ $item->phone ?: 'No phone number' }}
                                     <span class="mx-1">•</span>
                                     ID: {{ $item->national_id ?: 'Not provided' }}
                                 </p>
 
-                                <p class="gp-guarantor-meta">
-                                    Relationship: {{ $item->relationship ?: 'Not specified' }}
+                                <p class="lr-directory-meta">
+                                    Relationship:
+                                    {{ $item->relationship ?: 'Not specified' }}
                                 </p>
-
                             </div>
-
                         </div>
 
                         <div class="flex flex-shrink-0 flex-col items-end gap-2">
+                            @php
+                                $itemStatusClass = $statusStyles[$item->status] ?? 'neutral';
+                            @endphp
 
-                            <span class="gp-status gp-status-{{ $statusStyles[$item->status] ?? 'released' }}">
+                            <span class="lr-status lr-status-{{ $itemStatusClass }}">
                                 {{ ucfirst($item->status ?? 'Unknown') }}
                             </span>
 
-                            <span class="text-xs font-bold text-blue-700 dark:text-blue-300">
-                                {{ (int) $item->id === (int) $guarantor->id ? 'Selected' : 'View details' }}
+                            <span class="text-[10px] font-bold lr-highlight">
+                                {{ (int) $item->id === (int) $guarantor->id
+                                    ? 'Selected'
+                                    : 'View details' }}
                             </span>
-
                         </div>
-
                     </a>
-
                 @endforeach
-
             </div>
-
         @else
+            <div class="lr-empty">
+                <div class="lr-empty-icon">
+                    <i data-lucide="users" class="h-5 w-5"></i>
+                </div>
 
-            <div class="py-8 text-center">
-                <i data-lucide="users" class="mx-auto h-8 w-8 app-muted"></i>
-                <p class="mt-3 text-sm font-bold">No guarantors found</p>
-                <p class="mt-1 text-xs app-muted">
+                <p class="mt-3 text-xs font-extrabold"
+                   style="color:var(--lr-text)">
+                    No guarantors found
+                </p>
+
+                <p class="lr-muted mt-1 text-[11px]">
                     There are currently no guarantor records for this customer.
                 </p>
             </div>
-
         @endif
 
-    </div>
-
-    {{-- SELECTED GUARANTOR PROFILE --}}
-
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h2 class="gp-heading">Guarantor details</h2>
-            <p class="gp-subheading">
-                Full information for {{ $guarantor->full_name }}.
-            </p>
-        </div>
-
-        @can('edit guarantors')
-            <a href="{{ route('guarantors.edit', $guarantor) }}"
-               class="gp-button gp-primary">
-                <i data-lucide="pencil" class="h-4 w-4"></i>
-                Edit details
-            </a>
+        @can('create guarantors')
+            <div class="mt-4 flex justify-end">
+                <a href="{{ route('guarantors.create', ['customer_id' => $customer?->id]) }}"
+                   class="lr-btn lr-btn-primary">
+                    <i data-lucide="user-plus" class="h-3.5 w-3.5"></i>
+                    Add another guarantor
+                </a>
+            </div>
         @endcan
-    </div>
+</section>
 
     {{-- FINANCIAL SUMMARY --}}
 
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-
-        <div class="gp-stat-card">
-            <p class="gp-label">Guarantee amount</p>
-            <p class="gp-stat-value tabular-nums">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="lr-card lr-section">
+            <p class="lr-field-label">Guarantee amount</p>
+            <p class="mt-2 text-lg font-extrabold tabular-nums"
+               style="color:var(--lr-text)">
                 {{ $money($guarantor->guarantee_amount) }}
             </p>
         </div>
 
-        <div class="gp-stat-card">
-            <p class="gp-label">Monthly income</p>
-            <p class="gp-stat-value tabular-nums">
+        <div class="lr-card lr-section">
+            <p class="lr-field-label">Monthly income</p>
+            <p class="mt-2 text-lg font-extrabold tabular-nums"
+               style="color:var(--lr-text)">
                 {{ $money($guarantor->monthly_income) }}
             </p>
         </div>
 
-        <div class="gp-stat-card">
-            <p class="gp-label">Guarantor status</p>
-
+        <div class="lr-card lr-section">
+            <p class="lr-field-label">Guarantor status</p>
             <div class="mt-3">
-                <span class="gp-status gp-status-{{ $statusStyles[$guarantor->status] ?? 'released' }}">
+                <span class="lr-status lr-status-{{ $statusClass }}">
                     {{ ucfirst($guarantor->status ?? 'Unknown') }}
                 </span>
             </div>
         </div>
-
     </div>
 
     {{-- STATUS UPDATE --}}
 
     @can('edit guarantors')
-
-        <div class="gp-card">
-
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-
+        <section class="lr-card lr-section">
+            <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                    <h2 class="gp-section-title">Update guarantor status</h2>
-                    <p class="gp-subheading">
+                    <h2 class="lr-section-title">Update guarantor status</h2>
+                    <p class="lr-muted mt-1 text-[11px]">
                         Change the current status of this guarantee record.
                     </p>
                 </div>
 
                 <form action="{{ route('guarantors.status', $guarantor) }}"
                       method="POST"
-                      class="gp-status-form">
+                      class="lr-status-form">
 
                     @csrf
                     @method('PATCH')
 
-                    <select name="status" class="gp-status-select">
+                    <select name="status" class="lr-status-select" required>
                         @foreach(['pending', 'active', 'rejected', 'released'] as $status)
-                            <option value="{{ $status }}" @selected($guarantor->status === $status)>
+                            <option value="{{ $status }}"
+                                @selected($guarantor->status === $status)>
                                 {{ ucfirst($status) }}
                             </option>
                         @endforeach
                     </select>
 
-                    <button type="submit" class="gp-button gp-primary">
-                        <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+                    <button type="submit" class="lr-btn lr-btn-primary">
+                        <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
                         Update status
                     </button>
-
                 </form>
-
             </div>
-
-        </div>
-
+        </section>
     @endcan
 
     {{-- PERSONAL INFORMATION --}}
 
-    <div class="gp-card">
-
-        <h2 class="gp-section-title">Personal information</h2>
-
-        <div class="gp-detail-grid">
-
-            <div>
-                <p class="gp-label">Full name</p>
-                <p class="gp-value">{{ $guarantor->full_name ?: '—' }}</p>
+    <section class="lr-card lr-section">
+        <div class="lr-section-heading">
+            <div class="lr-section-icon">
+                <i data-lucide="user-round" class="h-4 w-4"></i>
             </div>
 
             <div>
-                <p class="gp-label">National ID</p>
-                <p class="gp-value">{{ $guarantor->national_id ?: '—' }}</p>
+                <h2 class="lr-section-title">Personal information</h2>
+                <p class="lr-muted mt-1 text-[11px]">
+                    Guarantor identification and contact details.
+                </p>
             </div>
-
-            <div>
-                <p class="gp-label">Phone</p>
-                <p class="gp-value">{{ $guarantor->phone ?: '—' }}</p>
+             @can('edit guarantors')
+            <div class="flex w-full justify-end sm:w-auto sm:ml-auto">
+                <a href="{{ route('guarantors.edit', $guarantor) }}"
+                   class="lr-btn lr-btn-primary">
+                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                    Edit guarantor
+                </a>
             </div>
+        @endcan
+        </div>
 
-            <div>
-                <p class="gp-label">Alternative phone</p>
-                <p class="gp-value">{{ $guarantor->alternative_phone ?: '—' }}</p>
-            </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach([
+                'Full name' => $guarantor->full_name,
+                'National ID' => $guarantor->national_id,
+                'Phone' => $guarantor->phone,
+                'Alternative phone' => $guarantor->alternative_phone,
+                'Email' => $guarantor->email,
+                'Relationship to customer' => $guarantor->relationship,
+                'Occupation' => $guarantor->occupation,
+                'Employer' => $guarantor->employer_name,
+                'County' => $guarantor->county,
+                'Sub-county' => $guarantor->sub_county,
+                'Ward' => $guarantor->ward,
+                'Village / Estate' => $guarantor->village,
+            ] as $label => $value)
+                <div class="lr-field">
+                    <p class="lr-field-label">{{ $label }}</p>
+                    <p class="lr-field-value">
+                        {{ filled($value) ? $value : '—' }}
+                    </p>
+                </div>
+            @endforeach
 
-            <div>
-                <p class="gp-label">Email</p>
-                <p class="gp-value">{{ $guarantor->email ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Relationship to customer</p>
-                <p class="gp-value">{{ $guarantor->relationship ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Occupation</p>
-                <p class="gp-value">{{ $guarantor->occupation ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Employer</p>
-                <p class="gp-value">{{ $guarantor->employer_name ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">County</p>
-                <p class="gp-value">{{ $guarantor->county ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Sub-county</p>
-                <p class="gp-value">{{ $guarantor->sub_county ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Ward</p>
-                <p class="gp-value">{{ $guarantor->ward ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Village / Estate</p>
-                <p class="gp-value">{{ $guarantor->village ?: '—' }}</p>
-            </div>
-
-            <div>
-                <p class="gp-label">Registered customer</p>
-                <p class="gp-value">
-                    {{ $guarantor->registeredGuarantor
-                        ? collect([
-                            $guarantor->registeredGuarantor->first_name,
-                            $guarantor->registeredGuarantor->middle_name,
-                            $guarantor->registeredGuarantor->last_name,
-                        ])->filter()->implode(' ')
-                        : 'Not linked to a registered customer' }}
+            <div class="lr-field">
+                <p class="lr-field-label">Registered customer</p>
+                <p class="lr-field-value">
+                    {{ $registeredCustomerName ?: 'Not linked to a registered customer' }}
                 </p>
             </div>
 
-            <div>
-                <p class="gp-label">Registered customer number</p>
-                <p class="gp-value">
-                    {{ $guarantor->registeredGuarantor?->customer_number ?? '—' }}
+            <div class="lr-field">
+                <p class="lr-field-label">Registered customer number</p>
+                <p class="lr-field-value">
+                    {{ $registeredCustomer?->customer_number ?? '—' }}
                 </p>
             </div>
 
-            <div class="sm:col-span-2 lg:col-span-3">
-                <p class="gp-label">Physical address</p>
-                <p class="gp-value">
+            <div class="lr-field sm:col-span-2 lg:col-span-3">
+                <p class="lr-field-label">Physical address</p>
+                <p class="lr-field-value">
                     {{ $guarantor->physical_address ?: '—' }}
                 </p>
             </div>
-
         </div>
-
-    </div>
+    </section>
 
     {{-- ADDITIONAL NOTES --}}
 
-    <div class="gp-card">
+    <section class="lr-card lr-section">
+        <div class="lr-section-heading">
+            <div class="lr-section-icon">
+                <i data-lucide="notebook-text" class="h-4 w-4"></i>
+            </div>
 
-        <h2 class="gp-section-title">Additional notes</h2>
+            <div>
+                <h2 class="lr-section-title">Additional notes</h2>
+                <p class="lr-muted mt-1 text-[11px]">
+                    Other information recorded about this guarantor.
+                </p>
+            </div>
+        </div>
 
-        <p class="mt-3 whitespace-pre-line text-sm app-muted">
+        <p class="lr-field-normal whitespace-pre-line">
             {{ $guarantor->notes ?: 'No additional notes recorded.' }}
         </p>
-
-    </div>
+    </section>
 
     {{-- RECORD INFORMATION --}}
 
-    <div class="gp-card">
-
-        <h2 class="gp-section-title">Record information</h2>
-
-        <div class="gp-detail-grid">
-
-            <div>
-                <p class="gp-label">Guarantor record number</p>
-                <p class="gp-value">#{{ $guarantor->id }}</p>
+    <section class="lr-card lr-section">
+        <div class="lr-section-heading">
+            <div class="lr-section-icon">
+                <i data-lucide="clipboard-list" class="h-4 w-4"></i>
             </div>
 
             <div>
-                <p class="gp-label">Registered by</p>
-                <p class="gp-value">
-                    {{ $guarantor->createdBy?->name ?? 'System' }}
+                <h2 class="lr-section-title">Record information</h2>
+                <p class="lr-muted mt-1 text-[11px]">
+                    Registration and record tracking details.
                 </p>
             </div>
-
-            <div>
-                <p class="gp-label">Registration date</p>
-                <p class="gp-value">
-                    {{ $guarantor->created_at?->format('d M Y, h:i A') ?? '—' }}
-                </p>
-            </div>
-
-            <div>
-                <p class="gp-label">Last updated</p>
-                <p class="gp-value">
-                    {{ $guarantor->updated_at?->format('d M Y, h:i A') ?? '—' }}
-                </p>
-            </div>
-
         </div>
 
-    </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach([
+                'Guarantor record number' => '#' . $guarantor->id,
+                'Registered by' => $guarantor->createdBy?->name ?? 'System',
+                'Registration date' => $guarantor->created_at?->format('d M Y, h:i A'),
+                'Last updated' => $guarantor->updated_at?->format('d M Y, h:i A'),
+            ] as $label => $value)
+                <div class="lr-field">
+                    <p class="lr-field-label">{{ $label }}</p>
+                    <p class="lr-field-value">
+                        {{ filled($value) ? $value : '—' }}
+                    </p>
+                </div>
+            @endforeach
+        </div>
+    </section>
 
     {{-- DELETE ACTION --}}
 
     @can('delete guarantors')
-
         @if($guarantor->status !== 'active')
-
             <div class="flex justify-end">
-
                 <form action="{{ route('guarantors.destroy', $guarantor) }}"
                       method="POST"
                       onsubmit="return confirm('Are you sure you want to delete this guarantor record?')">
@@ -845,21 +952,13 @@
                     @csrf
                     @method('DELETE')
 
-                    <button type="submit"
-                            class="gp-button"
-                            style="background:#fff;color:#b91c1c;border-color:#fecaca;">
-
-                        <i data-lucide="trash-2" class="h-4 w-4"></i>
+                    <button type="submit" class="lr-btn lr-btn-danger">
+                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
                         Delete this guarantor
-
                     </button>
-
                 </form>
-
             </div>
-
         @endif
-
     @endcan
 
 </div>

@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', $config['title'])
@@ -149,8 +150,9 @@
     .organisation-page .org-filter-form {
         display: flex;
         align-items: flex-end;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 12px;
+        width: 100%;
     }
 
     .organisation-page .org-filter-group {
@@ -159,7 +161,8 @@
     }
 
     .organisation-page .org-search-group {
-        flex: 2 1 340px;
+        flex: 1 1 340px;
+        min-width: 0;
     }
 
     .organisation-page .org-filter-label {
@@ -197,6 +200,16 @@
         border: 1.5px solid var(--org-navy) !important;
         outline: none !important;
         box-shadow: none !important;
+    }
+
+    /* ADD BUTTON POSITION */
+
+    .organisation-page .org-add-button-wrap {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: flex-end;
+        justify-content: flex-end;
+        margin-left: auto;
     }
 
     /* =====================================================
@@ -374,9 +387,7 @@
         white-space: nowrap;
     }
 
-    /* =====================================================
-       TABLE
-    ===================================================== */
+    /* TABLE */
 
     .organisation-page .org-table-wrap {
         width: 100%;
@@ -493,10 +504,7 @@
         color: #991b1b;
     }
 
-    /* =====================================================
-       THREE-DOT ACTIONS DROPDOWN
-       NAVY LENDAXIS STYLE
-    ===================================================== */
+    /* THREE-DOT ACTIONS DROPDOWN */
 
     .organisation-page .org-row-actions {
         display: flex;
@@ -694,9 +702,7 @@
         line-height: 1.6;
     }
 
-    /* =====================================================
-       DARK MODE
-    ===================================================== */
+    /* DARK MODE */
 
     .dark .organisation-page .org-field,
     [data-theme="dark"] .organisation-page .org-field {
@@ -904,16 +910,34 @@
             align-items: flex-start;
         }
 
+        /* Keep search and Add button on one horizontal row. */
         .organisation-page .org-filter-form {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 11px;
+            display: flex;
+            align-items: flex-end;
+            flex-wrap: nowrap;
+            gap: 8px;
+            width: 100%;
         }
 
         .organisation-page .org-filter-group,
         .organisation-page .org-search-group {
+            flex: 1 1 auto;
             min-width: 0;
-            width: 100%;
+            width: auto;
+        }
+
+        .organisation-page .org-add-button-wrap {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: flex-end;
+            justify-content: flex-end;
+            margin-left: auto;
+        }
+
+        .organisation-page .org-add-button-wrap .org-button {
+            height: 38px;
+            padding: 0 10px;
+            font-size: 10px;
         }
 
         .organisation-page .org-filter-actions {
@@ -971,23 +995,26 @@
             flex-direction: column;
         }
     }
+
+    @media (max-width: 380px) {
+        .organisation-page .org-filter-form {
+            gap: 6px;
+        }
+
+        .organisation-page .org-add-button-wrap .org-button {
+            padding: 0 8px;
+            font-size: 9px;
+        }
+
+        .organisation-page .org-field {
+            padding-right: 8px;
+            padding-left: 8px;
+            font-size: 11px;
+        }
+    }
 </style>
 
 <div class="organisation-page space-y-4">
-
-    {{-- PAGE HEADER --}}
-    <div class="org-page-header">
-        <div>
-            <h1 class="org-page-title">{{ $config['title'] }}</h1>
-        </div>
-
-        @if($canCreate)
-            <a href="{{ route($type.'.create') }}"
-               class="org-button org-button-primary">
-                Add {{ $config['singular'] }}
-            </a>
-        @endif
-    </div>
 
     {{-- DIRECTORY CARD --}}
     <div class="org-card">
@@ -1000,11 +1027,6 @@
                     <h2 class="org-toolbar-title">
                         {{ $config['title'] }} directory
                     </h2>
-
-                    <p class="org-toolbar-subtitle">
-                        Showing {{ $records->firstItem() ?? 0 }}–{{ $records->lastItem() ?? 0 }}
-                        of {{ $records->total() }} records
-                    </p>
                 </div>
 
                 <div class="org-toolbar-actions">
@@ -1014,7 +1036,7 @@
                 </div>
             </div>
 
-            {{-- SEARCH AND FILTERS --}}
+            {{-- SEARCH AND ADD BUTTON --}}
             <form method="GET"
                   action="{{ route($type.'.index') }}"
                   class="org-filter-form">
@@ -1034,91 +1056,14 @@
                     >
                 </div>
 
-                <div class="org-filter-group">
-                    <label class="org-filter-label">
-                        Status
-                    </label>
-
-                    <div class="loan-select" data-custom-select>
-                        <input
-                            type="hidden"
-                            name="status"
-                            value="{{ $currentStatus }}"
-                            data-select-input
-                        >
-
-                        <button
-                            type="button"
-                            class="loan-select-trigger"
-                            data-select-trigger
-                            aria-haspopup="listbox"
-                            aria-expanded="false"
-                        >
-                            <span class="loan-select-value" data-select-label>
-                                {{ $currentStatus === 'active'
-                                    ? 'Active'
-                                    : ($currentStatus === 'inactive' ? 'Inactive' : 'All statuses') }}
-                            </span>
-
-                            <span class="loan-select-chevron">
-                                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
-                                    <path d="m5 7.5 5 5 5-5"
-                                          stroke="currentColor"
-                                          stroke-width="1.7"
-                                          stroke-linecap="round"
-                                          stroke-linejoin="round"/>
-                                </svg>
-                            </span>
-                        </button>
-
-                        <div class="loan-select-menu"
-                             data-select-menu
-                             role="listbox"
-                             tabindex="-1"
-                             aria-label="Filter by status">
-
-                            @foreach([
-                                '' => 'All statuses',
-                                'active' => 'Active',
-                                'inactive' => 'Inactive',
-                            ] as $value => $label)
-
-                                <button
-                                    type="button"
-                                    class="loan-select-option {{ $currentStatus === $value ? 'is-selected' : '' }}"
-                                    data-select-option
-                                    data-value="{{ $value }}"
-                                    role="option"
-                                    aria-selected="{{ $currentStatus === $value ? 'true' : 'false' }}"
-                                >
-                                    <span>{{ $label }}</span>
-
-                                    <span class="loan-select-option-check" aria-hidden="true">
-                                        <svg viewBox="0 0 20 20" width="15" height="15" fill="none">
-                                            <path d="m4 10 4 4 8-8"
-                                                  stroke="currentColor"
-                                                  stroke-width="2"
-                                                  stroke-linecap="round"
-                                                  stroke-linejoin="round"/>
-                                        </svg>
-                                    </span>
-                                </button>
-
-                            @endforeach
-                        </div>
+                @if($canCreate)
+                    <div class="org-add-button-wrap">
+                        <a href="{{ route($type.'.create') }}"
+                           class="org-button org-button-primary">
+                            Add {{ $config['singular'] }}
+                        </a>
                     </div>
-                </div>
-
-                <div class="org-filter-actions">
-                    <button type="submit" class="org-button org-button-primary">
-                        Search
-                    </button>
-
-                    <a href="{{ route($type.'.index') }}"
-                       class="org-button org-button-secondary">
-                        Clear
-                    </a>
-                </div>
+                @endif
 
             </form>
         </div>
@@ -1127,11 +1072,6 @@
         <div class="org-directory-heading">
             <div>
                 <h3 class="org-directory-title">Records</h3>
-
-                <p class="org-directory-count">
-                    {{ $records->total() }}
-                    {{ strtolower($config['singular']) }} records found
-                </p>
             </div>
         </div>
 
@@ -1568,18 +1508,15 @@ document.addEventListener('DOMContentLoaded', function () {
         let left = triggerRect.right - menuWidth;
         let top = triggerRect.bottom + spacing;
 
-        // Keep the menu inside the horizontal viewport.
         left = Math.max(
             8,
             Math.min(left, viewportWidth - menuWidth - 8)
         );
 
-        // Open upwards when there is insufficient space below.
         if (top + menuHeight > viewportHeight - 8) {
             top = triggerRect.top - menuHeight - spacing;
         }
 
-        // Keep the menu inside the vertical viewport.
         top = Math.max(
             8,
             Math.min(top, viewportHeight - menuHeight - 8)
@@ -1616,7 +1553,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        // Allow keyboard navigation inside the menu.
         trigger.addEventListener('keydown', function (event) {
 
             if (

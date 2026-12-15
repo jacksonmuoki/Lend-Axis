@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Area extends Model
 {
@@ -26,6 +27,12 @@ class Area extends Model
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Organisation Relationships
+    |--------------------------------------------------------------------------
+    */
+
     public function region(): BelongsTo
     {
         return $this->belongsTo(Region::class);
@@ -39,5 +46,17 @@ class Area extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * Assigned Area Manager.
+     */
+    public function areaManager(): HasOne
+    {
+        return $this->hasOne(User::class, 'area_id')
+            ->whereHas('roles', function ($query) {
+                $query->where('name', 'area_manager')
+                    ->where('guard_name', 'web');
+            });
     }
 }

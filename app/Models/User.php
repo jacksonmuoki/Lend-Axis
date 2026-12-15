@@ -18,6 +18,9 @@ use Spatie\Permission\Traits\HasRoles;
     'employee_number',
     'phone',
     'job_title',
+    'region_id',
+    'area_id',
+    'branch_id',
 ])]
 #[Hidden([
     'password',
@@ -37,6 +40,12 @@ class User extends Authenticatable
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Organisation Relationships
+    |--------------------------------------------------------------------------
+    */
+
     public function region(): BelongsTo
     {
         return $this->belongsTo(Region::class);
@@ -51,6 +60,12 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Branch::class);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Organisation Helpers
+    |--------------------------------------------------------------------------
+    */
 
     public function isHeadOffice(): bool
     {

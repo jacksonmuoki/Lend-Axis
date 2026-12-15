@@ -13,6 +13,12 @@
         'with' => 'With guarantors',
         'all' => 'All customers',
     ];
+
+    if (!array_key_exists($currentFilter, $filterOptions)) {
+        $currentFilter = 'without';
+    }
+
+    $currentSearch = request('search', '');
 @endphp
 
 <style>
@@ -155,6 +161,7 @@
         align-items: flex-end;
         flex-wrap: wrap;
         gap: 12px;
+        width: 100%;
     }
 
     .guarantors-page .guarantor-filter-group {
@@ -163,7 +170,8 @@
     }
 
     .guarantors-page .guarantor-search-group {
-        flex: 2 1 340px;
+        flex: 1 1 auto;
+        min-width: 220px;
     }
 
     .guarantors-page .guarantor-filter-label {
@@ -358,42 +366,64 @@
         background: var(--bg);
     }
 
+    /* REGISTER GUARANTOR ACTION */
+
+    .guarantors-page .guarantor-register-action {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    .guarantors-page .guarantor-register-action .guarantor-action-button {
+        height: 38px;
+    }
+
     /* QUICK FILTERS */
 
-    .guarantors-page .guarantor-quick-filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 13px;
-    }
+.guarantors-page .guarantor-quick-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 13px;
+}
 
-    .guarantors-page .guarantor-quick-filter {
-        min-height: 30px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0 12px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--card, #fff);
-        color: var(--muted);
-        font-size: 10px;
-        font-weight: 750;
-        text-decoration: none;
-        transition: background .15s ease, border-color .15s ease;
-    }
+.guarantors-page .guarantor-quick-filter {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card, #fff);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 750;
+    text-decoration: none;
+    transition: background .15s ease, border-color .15s ease;
+}
 
-    .guarantors-page .guarantor-quick-filter:hover {
-        background: #eaf0fa;
-        border-color: #b8c8e1;
-        color: var(--guarantor-navy);
-    }
+.guarantors-page .guarantor-quick-filter:hover {
+    background: #eaf0fa;
+    border-color: #b8c8e1;
+    color: var(--guarantor-navy);
+}
 
-    .guarantors-page .guarantor-quick-filter.active {
-        background: var(--guarantor-navy);
-        color: #fff;
-        border-color: var(--guarantor-navy);
+.guarantors-page .guarantor-quick-filter.active {
+    background: var(--guarantor-navy);
+    color: #fff;
+    border-color: var(--guarantor-navy);
+}
+
+/* Hide With Guarantors on smaller screens */
+
+@media (max-width: 767px) {
+    .guarantors-page .guarantor-quick-filter-with {
+        display: none !important;
     }
+}
 
     /* CUSTOMER TABLE */
 
@@ -528,10 +558,7 @@
         height: 18px;
     }
 
-    /* TELEPORTED ACTION MENU
-       This menu is outside the table and card.
-       Do not scope these rules to .guarantors-page.
-    */
+    /* TELEPORTED ACTION MENU */
 
     .guarantor-actions-dropdown-teleported[x-cloak] {
         display: none !important;
@@ -865,11 +892,37 @@
         }
 
         .guarantors-page .guarantor-filter-form {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-end;
+            flex-wrap: nowrap;
             gap: 10px;
         }
 
-        .guarantors-page .guarantor-filter-group,
+        /* Search takes the available space. */
+
         .guarantors-page .guarantor-search-group {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: auto;
+        }
+
+        /* Register button stays at the far right. */
+
+        .guarantors-page .guarantor-register-action {
+            width: auto;
+            flex: 0 0 auto;
+            margin-left: auto;
+        }
+
+        .guarantors-page .guarantor-register-action .guarantor-action-button {
+            width: auto;
+            height: 38px;
+            padding: 0 11px;
+            font-size: 10px;
+        }
+
+        .guarantors-page .guarantor-filter-group {
             flex: 1 1 100%;
         }
 
@@ -891,24 +944,40 @@
             align-items: flex-start;
             flex-direction: column;
         }
+
+        .guarantors-page .guarantor-filter-form {
+            gap: 7px;
+        }
+
+        .guarantors-page .guarantor-register-action .guarantor-action-button {
+            padding: 0 9px;
+            gap: 5px;
+            font-size: 10px;
+        }
+
+        .guarantors-page .guarantor-register-action .guarantor-action-button svg {
+            width: 14px;
+            height: 14px;
+        }
+    }
+
+    @media (max-width: 350px) {
+        .guarantors-page .guarantor-register-action .guarantor-action-button {
+            padding: 0 7px;
+            font-size: 9px;
+        }
+
+        .guarantors-page .guarantor-search-field {
+            padding-left: 34px !important;
+        }
+
+        .guarantors-page .guarantor-search-icon {
+            left: 10px;
+        }
     }
 </style>
 
 <div class="guarantors-page space-y-5">
-
-    {{-- HEADER --}}
-
-    <div class="guarantor-page-heading">
-        <div>
-            <h1 class="guarantor-page-title">Guarantors</h1>
-        </div>
-
-        <a href="{{ route('guarantors.create') }}"
-           class="guarantor-action-button guarantor-primary">
-            <i data-lucide="user-plus" class="w-4 h-4"></i>
-            Register guarantor
-        </a>
-    </div>
 
     {{-- NOTIFICATIONS --}}
 
@@ -933,9 +1002,6 @@
         <div class="guarantor-directory-heading">
             <div>
                 <h2 class="guarantor-directory-title">Customer directory</h2>
-                <p class="guarantor-directory-description">
-                    Select a customer to manage their guarantors.
-                </p>
             </div>
 
             <div class="guarantor-directory-count">
@@ -950,16 +1016,38 @@
 
             <form action="{{ route('guarantors.index') }}"
                   method="GET"
-                  class="guarantor-filter-form">
+                  class="guarantor-filter-form"
+                  x-data="{
+                      filter: @js($currentFilter),
+                      options: @js($filterOptions),
+                      open: false,
+
+                      selectFilter(value) {
+                          this.filter = value;
+                          this.open = false;
+                          this.$refs.filterInput.value = value;
+                          this.$refs.filterForm.submit();
+                      }
+                  }"
+                  x-ref="filterForm">
+
+                <input
+                    type="hidden"
+                    name="filter"
+                    x-ref="filterInput"
+                    value="{{ $currentFilter }}"
+                >
 
                 {{-- SEARCH --}}
 
                 <div class="guarantor-filter-group guarantor-search-group">
+
                     <label class="guarantor-filter-label" for="guarantor-search">
                         Search customers
                     </label>
 
                     <div class="guarantor-search-wrap">
+
                         <i data-lucide="search"
                            class="guarantor-search-icon"></i>
 
@@ -967,137 +1055,27 @@
                             type="search"
                             id="guarantor-search"
                             name="search"
-                            value="{{ request('search') }}"
+                            value="{{ $currentSearch }}"
                             class="guarantor-field guarantor-search-field"
                             placeholder="Name, customer number, ID or phone"
                             autocomplete="off"
                         >
-                    </div>
-                </div>
-
-                {{-- GUARANTOR STATUS DROPDOWN --}}
-
-                <div class="guarantor-filter-group">
-
-                    <label class="guarantor-filter-label">
-                        Guarantor status
-                    </label>
-
-                    <div
-                        class="guarantor-custom-select"
-                        x-data="{
-                            open: false,
-                            value: @js($currentFilter),
-
-                            options: @js(
-                                collect($filterOptions)->map(fn ($label, $value) => [
-                                    'value' => (string) $value,
-                                    'label' => $label
-                                ])->values()
-                            ),
-
-                            get selectedLabel() {
-                                return this.options.find(option => option.value === this.value)?.label ?? 'Without guarantors';
-                            },
-
-                            choose(option) {
-                                this.value = option.value;
-                                this.open = false;
-                            }
-                        }"
-                        @keydown.escape.window="open = false"
-                        @click.outside="open = false"
-                    >
-
-                        <input type="hidden" name="filter" :value="value">
-
-                        <button
-                            type="button"
-                            class="guarantor-field guarantor-select-trigger"
-                            :class="{ 'is-open': open }"
-                            aria-haspopup="listbox"
-                            :aria-expanded="open.toString()"
-                            @click="open = !open"
-                        >
-                            <span x-text="selectedLabel"></span>
-
-                            <svg
-                                class="guarantor-select-chevron"
-                                :class="{ 'rotate-180': open }"
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    fill-rule="evenodd"
-                                    d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z"
-                                    clip-rule="evenodd"
-                                />
-                            </svg>
-                        </button>
-
-                        <div
-                            x-cloak
-                            x-show="open"
-                            x-transition:enter="transition ease-out duration-100"
-                            x-transition:enter-start="opacity-0 translate-y-1"
-                            x-transition:enter-end="opacity-100 translate-y-0"
-                            x-transition:leave="transition ease-in duration-75"
-                            x-transition:leave-start="opacity-100"
-                            x-transition:leave-end="opacity-0"
-                            class="guarantor-select-menu"
-                            role="listbox"
-                            aria-label="Guarantor status"
-                        >
-                            <template x-for="option in options" :key="option.value">
-
-                                <button
-                                    type="button"
-                                    class="guarantor-select-option"
-                                    :class="{ 'is-selected': value === option.value }"
-                                    role="option"
-                                    :aria-selected="(value === option.value).toString()"
-                                    @click="choose(option)"
-                                >
-                                    <span x-text="option.label"></span>
-
-                                    <svg
-                                        x-cloak
-                                        x-show="value === option.value"
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        viewBox="0 0 20 20"
-                                        fill="currentColor"
-                                        aria-hidden="true"
-                                    >
-                                        <path
-                                            fill-rule="evenodd"
-                                            d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.004L3.3 9.218a1 1 0 1 1 1.4-1.428l4.08 4 6.51-6.494a1 1 0 0 1 1.414-.006Z"
-                                            clip-rule="evenodd"
-                                        />
-                                    </svg>
-                                </button>
-
-                            </template>
-                        </div>
 
                     </div>
+
                 </div>
 
-                {{-- FILTER ACTIONS --}}
+                {{-- REGISTER GUARANTOR --}}
 
-                <div class="guarantor-filter-actions">
+                <div class="guarantor-register-action">
 
-                    <button type="submit"
-                            class="guarantor-filter-button guarantor-primary">
-                        <i data-lucide="search" class="w-4 h-4"></i>
-                        Search
-                    </button>
+                    <a href="{{ route('guarantors.create') }}"
+                       class="guarantor-action-button guarantor-primary">
 
-                    <a href="{{ route('guarantors.index') }}"
-                       class="guarantor-filter-button guarantor-secondary">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                        Reset
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+
+                        Register guarantor
+
                     </a>
 
                 </div>
@@ -1106,23 +1084,40 @@
 
             {{-- QUICK FILTERS --}}
 
-            <div class="guarantor-quick-filters">
+<div class="guarantor-quick-filters">
 
-                @foreach($filterOptions as $key => $label)
+    @foreach($filterOptions as $value => $label)
 
-                    <a
-                        href="{{ route('guarantors.index', [
-                            'filter' => $key,
-                            'search' => request('search')
-                        ]) }}"
-                        class="guarantor-quick-filter {{ $currentFilter === $key ? 'active' : '' }}"
-                    >
-                        {{ $label }}
-                    </a>
+        <a
+            href="{{ route('guarantors.index', array_filter([
+                'filter' => $value,
+                'search' => $currentSearch ?: null,
+            ])) }}"
+            class="guarantor-quick-filter
+                {{ $currentFilter === $value ? 'active' : '' }}
+                {{ $value === 'with' ? 'guarantor-quick-filter-with' : '' }}"
+        >
+            {{ $label }}
 
-                @endforeach
+            @if($value === 'without')
+                <span class="ml-1">
+                    ({{ number_format($stats['without'] ?? 0) }})
+                </span>
+            @elseif($value === 'with')
+                <span class="ml-1">
+                    ({{ number_format($stats['with'] ?? 0) }})
+                </span>
+            @elseif($value === 'all')
+                <span class="ml-1">
+                    ({{ number_format($stats['total'] ?? 0) }})
+                </span>
+            @endif
 
-            </div>
+        </a>
+
+    @endforeach
+
+</div>
 
         </div>
 
@@ -1172,9 +1167,7 @@
                                 $customer->last_name,
                             ])->filter(fn ($name) => filled($name))->implode(' ');
 
-                            $firstGuarantor = $customer->guarantors
-                                ->sortByDesc('created_at')
-                                ->first();
+                            $firstGuarantor = $customer->guarantorRecords->first();
                         @endphp
 
                         <tr>

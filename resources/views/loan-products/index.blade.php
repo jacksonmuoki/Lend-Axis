@@ -274,7 +274,9 @@
         flex: 0 0 auto;
     }
 
-    /* Register table */
+    /* =========================================================
+       REGISTER TABLE
+    ========================================================= */
 
     .loan-products-page .lp-table-wrap {
         width: 100%;
@@ -374,7 +376,9 @@
         color: #475569;
     }
 
-    /* Three-dots action menu */
+    /* =========================================================
+       THREE-DOTS ACTION MENU
+    ========================================================= */
 
     .loan-products-page .lp-action-cell {
         text-align: right;
@@ -743,9 +747,19 @@
         background: #334155;
     }
 
+    @media (max-width: 767px) {
+        .loan-products-page .lp-create-wrap {
+            justify-content: flex-end;
+        }
+    }
+
     @media (max-width: 640px) {
         .loan-products-page .lp-heading {
             font-size: 21px;
+        }
+
+        .loan-products-page .lp-create-wrap .lp-btn {
+            width: 100%;
         }
     }
 </style>
@@ -754,25 +768,6 @@
 
     {{-- PAGE HEADER --}}
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-
-        <div class="min-w-0">
-            <p class="lp-eyebrow">Lending configuration</p>
-
-            <h1 class="lp-heading mt-1">
-                Loan Products
-            </h1>
-        </div>
-
-        @can('create loan products')
-            <div>
-                <a href="{{ route('loan-products.create') }}"
-                   class="lp-btn lp-btn-primary">
-                    <i data-lucide="plus" class="h-4 w-4"></i>
-                    Create loan product
-                </a>
-            </div>
-        @endcan
-
     </div>
 
     {{-- SUCCESS MESSAGE --}}
@@ -799,7 +794,7 @@
         </div>
     @endif
 
-    {{-- LOAN PRODUCTS REGISTER WITH INTEGRATED FILTERS --}}
+    {{-- LOAN PRODUCTS REGISTER --}}
     <div class="lp-card overflow-hidden">
 
         {{-- REGISTER HEADER AND FILTERS --}}
@@ -810,157 +805,48 @@
                 <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
                         <h2 class="lp-section-title">Loan product register</h2>
-
-                        <p class="lp-subtitle mt-1">
-                            Individual lending products and their configuration.
-                        </p>
                     </div>
-
-                    <span class="lp-muted text-xs font-bold">
-                        {{ $products->total() }} records
-                    </span>
                 </div>
 
-                {{-- INTEGRATED PRODUCT FILTERS --}}
-                <form method="GET"
-                      action="{{ route('loan-products.index') }}"
-                      class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                
+{{-- SEARCH AND CREATE BUTTON ON THE SAME HORIZONTAL LINE --}}
+<form method="GET"
+      action="{{ route('loan-products.index') }}"
+      class="flex flex-row items-end gap-3">
 
-                    {{-- SEARCH --}}
-                    <div>
-                        <label class="lp-filter-label">
-                            Search products
-                        </label>
+    {{-- SEARCH --}}
+    <div class="min-w-0 flex-1">
+        <label class="lp-filter-label" for="loan-product-search">
+            Search products
+        </label>
 
-                        <div class="relative">
-                            <i data-lucide="search"
-                               class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+        <div class="relative">
+            <i data-lucide="search"
+               class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
 
-                            <input
-                                type="text"
-                                name="search"
-                                value="{{ request('search') }}"
-                                placeholder="Product name or code..."
-                                class="lp-input pl-9"
-                            >
-                        </div>
-                    </div>
+            <input
+                id="loan-product-search"
+                type="text"
+                name="search"
+                value="{{ request('search') }}"
+                placeholder="Product name or code..."
+                class="lp-input pl-9"
+            >
+        </div>
+    </div>
 
-                    {{-- CUSTOM PRODUCT STATUS DROPDOWN --}}
-                    <div>
-                        <label class="lp-filter-label">
-                            Product status
-                        </label>
+    {{-- CREATE BUTTON --}}
+    @can('create loan products')
+        <div class="flex shrink-0 items-end">
+            <a href="{{ route('loan-products.create') }}"
+               class="lp-btn lp-btn-primary">
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                Create loan product
+            </a>
+        </div>
+    @endcan
 
-                        <div
-                            class="lp-custom-select"
-                            x-data="{
-                                open: false,
-                                value: @js($currentStatus),
-                                options: [
-                                    { value: '', label: 'All statuses' },
-                                    { value: 'active', label: 'Active' },
-                                    { value: 'inactive', label: 'Inactive' }
-                                ],
-
-                                get selectedLabel() {
-                                    return this.options.find(option => option.value === this.value)?.label ?? 'All statuses';
-                                },
-
-                                choose(option) {
-                                    this.value = option.value;
-                                    this.open = false;
-                                }
-                            }"
-                            @keydown.escape.window="open = false"
-                            @click.outside="open = false"
-                        >
-                            {{-- This hidden field submits the selected value to Laravel --}}
-                            <input type="hidden" name="status" :value="value">
-
-                            {{-- DROPDOWN TRIGGER --}}
-                            <button
-                                type="button"
-                                class="lp-input lp-select-trigger"
-                                :class="{ 'is-open': open }"
-                                aria-haspopup="listbox"
-                                :aria-expanded="open.toString()"
-                                @click="open = !open"
-                            >
-                                <span x-text="selectedLabel"></span>
-
-                                <svg
-                                    class="lp-select-chevron"
-                                    :class="{ 'rotate-180': open }"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    viewBox="0 0 20 20"
-                                    fill="currentColor"
-                                    aria-hidden="true"
-                                >
-                                    <path fill-rule="evenodd"
-                                          d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z"
-                                          clip-rule="evenodd"/>
-                                </svg>
-                            </button>
-
-                            {{-- CUSTOM OPTIONS MENU --}}
-                            <div
-                                x-cloak
-                                x-show="open"
-                                x-transition:enter="transition ease-out duration-100"
-                                x-transition:enter-start="opacity-0 translate-y-1"
-                                x-transition:enter-end="opacity-100 translate-y-0"
-                                x-transition:leave="transition ease-in duration-75"
-                                x-transition:leave-start="opacity-100"
-                                x-transition:leave-end="opacity-0"
-                                class="lp-select-menu"
-                                role="listbox"
-                                aria-label="Product status"
-                            >
-                                <template x-for="option in options" :key="option.value">
-                                    <button
-                                        type="button"
-                                        class="lp-select-option"
-                                        :class="{ 'is-selected': value === option.value }"
-                                        role="option"
-                                        :aria-selected="(value === option.value).toString()"
-                                        @click="choose(option)"
-                                    >
-                                        <span x-text="option.label"></span>
-
-                                        {{-- SELECTED OPTION CHECKMARK --}}
-                                        <svg
-                                            x-cloak
-                                            x-show="value === option.value"
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            viewBox="0 0 20 20"
-                                            fill="currentColor"
-                                            aria-hidden="true"
-                                        >
-                                            <path fill-rule="evenodd"
-                                                  d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.004L3.3 9.218a1 1 0 1 1 1.4-1.428l4.08 4 6.51-6.494a1 1 0 0 1 1.414-.006Z"
-                                                  clip-rule="evenodd"/>
-                                        </svg>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- FILTER BUTTONS --}}
-                    <div class="flex items-end gap-2">
-                        <button type="submit" class="lp-btn lp-btn-primary">
-                            <i data-lucide="filter" class="h-3.5 w-3.5"></i>
-                            Filter
-                        </button>
-
-                        <a href="{{ route('loan-products.index') }}" class="lp-btn">
-                            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-                            Reset
-                        </a>
-                    </div>
-
-                </form>
+</form>
 
             </div>
         </div>

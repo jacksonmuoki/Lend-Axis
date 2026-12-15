@@ -205,6 +205,7 @@
     .organisation-show .lr-status {
         display: inline-flex;
         width: fit-content;
+        flex-shrink: 0;
         align-items: center;
         justify-content: center;
         gap: 6px;
@@ -468,7 +469,7 @@
         background: #263852;
     }
 
-    /* MANAGEMENT PANELS */
+    /* MANAGEMENT */
 
     .organisation-show .lr-management {
         display: flex;
@@ -490,13 +491,8 @@
         line-height: 1.6;
     }
 
-    .organisation-show .lr-danger-card {
-        border-color: #fecaca;
-    }
-
-    .dark .organisation-show .lr-danger-card,
-    [data-theme="dark"] .organisation-show .lr-danger-card {
-        border-color: #7f1d1d;
+    .organisation-show .lr-management-divider {
+        border-top: 1px solid var(--lr-border);
     }
 
     .organisation-show .lr-danger-title {
@@ -521,69 +517,92 @@
     }
 
     @media (max-width: 640px) {
+        .organisation-show .lr-information-heading {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 7px;
+        }
+
+        .organisation-show .lr-information-heading > .min-w-0 {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .organisation-show .lr-information-actions {
+            order: 3;
+            flex: 0 0 auto;
+            width: auto;
+            margin-left: auto !important;
+            padding-left: 0;
+            text-align: right;
+        }
+
+        .organisation-show .lr-information-actions .lr-btn {
+            width: auto;
+            margin-left: auto;
+            justify-content: center;
+            white-space: nowrap;
+        }
+
         .organisation-show .lr-management {
-            align-items: stretch;
-            flex-direction: column;
+            align-items: flex-start;
+            gap: 12px;
         }
 
-        .organisation-show .lr-management form,
+        .organisation-show .lr-management > form {
+            flex-shrink: 0;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .organisation-show .lr-information-actions .lr-btn {
+            min-height: 34px;
+            padding: 7px 8px;
+            gap: 5px;
+            font-size: 9px;
+        }
+
+        .organisation-show .lr-management {
+            gap: 8px;
+        }
+
         .organisation-show .lr-management .lr-btn {
-            width: 100%;
+            min-height: 34px;
+            padding: 7px 9px;
+            font-size: 10px;
         }
 
-        .organisation-show .lr-header-actions {
-            width: 100%;
-        }
-
-        .organisation-show .lr-header-actions .lr-btn {
-            width: 100%;
+        .organisation-show .lr-management-description {
+            font-size: 10px;
         }
     }
 </style>
 
 <div class="organisation-show mx-auto max-w-7xl space-y-5">
 
-    {{-- PAGE HEADER --}}
-    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-
-        <div class="min-w-0">
-
-            <h1 class="lr-heading mt-2">
-                {{ $record->name }}
-            </h1>
-
-            <p class="lr-muted mt-1 text-xs font-semibold">
-                {{ $record->code ?: 'No code assigned' }}
-            </p>
-        </div>
-
-        <div class="lr-header-actions flex flex-wrap items-center gap-2">
-            @if($canEdit)
-                <a href="{{ route($type.'.edit', $record->id) }}"
-                   class="lr-btn lr-btn-primary">
-                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
-                    Edit {{ $config['singular'] }}
-                </a>
-            @endif
-        </div>
-
-    </div>
-
     {{-- ORGANISATION INFORMATION --}}
     <section class="lr-card lr-section">
 
-        <div class="lr-section-heading">
+        <div class="lr-section-heading lr-information-heading">
 
             <div class="lr-section-icon">
                 <i data-lucide="building-2" class="h-4 w-4"></i>
             </div>
 
-            <div>
-                <h2 class="lr-section-title">Organisation information</h2>
-                <p class="lr-muted mt-1 text-[11px]">
-                    Identification, location and organisational details
-                </p>
+            <div class="min-w-0 flex-1">
+                <h2 class="lr-section-title">Organisation Info.</h2>
             </div>
+
+            @if($canEdit)
+                <div class="lr-information-actions ml-auto flex-shrink-0">
+                    <a href="{{ route($type.'.edit', $record->id) }}"
+                       class="lr-btn lr-btn-primary">
+                        <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                        Edit {{ $config['singular'] }}
+                    </a>
+                </div>
+            @endif
 
         </div>
 
@@ -714,7 +733,7 @@
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
 
                 <div class="lr-manager-avatar">
-                    {{ $initial }}
+                    {{ strtoupper(substr($manager->name ?? 'M', 0, 1)) }}
                 </div>
 
                 <div class="min-w-0 flex-1">
@@ -857,119 +876,119 @@
 
     @endif
 
-    {{-- CHANGE STATUS --}}
-    @if($canEdit)
+    {{-- ORGANISATION MANAGEMENT: STATUS AND DELETE --}}
+    @if($canEdit || $canDelete)
 
         <section class="lr-card lr-section">
 
             <div class="lr-section-heading">
 
                 <div class="lr-section-icon">
-                    <i data-lucide="toggle-left" class="h-4 w-4"></i>
+                    <i data-lucide="settings-2" class="h-4 w-4"></i>
                 </div>
 
-                <div>
-                    <h2 class="lr-section-title">Organisation status</h2>
-                    <p class="lr-muted mt-1 text-[11px]">
-                        Manage the availability of this organisational unit
-                    </p>
+                <div class="min-w-0 flex-1">
+                    <h2 class="lr-section-title">Organisation Management</h2>
                 </div>
+
+                {{-- STATUS BADGE ON THE RIGHT --}}
+                <span class="lr-status {{ $isActive ? 'lr-status-approved' : 'lr-status-neutral' }}">
+                    @if($isActive)
+                        <i data-lucide="check-circle" class="h-3.5 w-3.5"></i>
+                        Active
+                    @else
+                        <i data-lucide="minus-circle" class="h-3.5 w-3.5"></i>
+                        Inactive
+                    @endif
+                </span>
 
             </div>
 
-            <div class="lr-management">
+            <div class="space-y-4">
 
-                <div>
-                    <p class="lr-management-title">
-                        {{ $isActive ? 'Deactivate this unit' : 'Activate this unit' }}
-                    </p>
+                {{-- ACTIVATE / DEACTIVATE --}}
+                @if($canEdit)
 
-                    <p class="lr-management-description">
-                        {{ $isActive
-                            ? 'Inactive units should not be used for new organisational assignments.'
-                            : 'Activating this unit will make it available for organisational assignments again.' }}
-                    </p>
-                </div>
+                    <div class="lr-management">
 
-                <form method="POST"
-                      action="{{ route($type.'.toggle', $record->id) }}">
+                        <div class="min-w-0">
+                            <p class="lr-management-title">
+                                {{ $isActive ? 'Deactivate this unit' : 'Activate this unit' }}
+                            </p>
 
-                    @csrf
-                    @method('PATCH')
+                            <p class="lr-management-description">
+                                {{ $isActive
+                                    ? 'Make this organisational unit inactive.'
+                                    : 'Restore this organisational unit to active status.' }}
+                            </p>
+                        </div>
 
-                    <button type="submit"
-                            class="lr-btn {{ $isActive ? '' : 'lr-btn-success' }}"
-                            @if($isActive)
-                                style="color:#b91c1c;border-color:#fecaca;"
-                            @endif>
+                        <form method="POST"
+                              action="{{ route($type.'.toggle', $record->id) }}">
 
-                        @if($isActive)
-                            <i data-lucide="pause-circle" class="h-3.5 w-3.5"></i>
-                            Deactivate
-                        @else
-                            <i data-lucide="check-circle" class="h-3.5 w-3.5"></i>
-                            Activate
-                        @endif
+                            @csrf
+                            @method('PATCH')
 
-                    </button>
+                            <button type="submit"
+                                    class="lr-btn {{ $isActive ? '' : 'lr-btn-success' }}"
+                                    @if($isActive)
+                                        style="color:#b91c1c;border-color:#fecaca;"
+                                    @endif>
 
-                </form>
+                                @if($isActive)
+                                    <i data-lucide="pause-circle" class="h-3.5 w-3.5"></i>
+                                    Deactivate
+                                @else
+                                    <i data-lucide="check-circle" class="h-3.5 w-3.5"></i>
+                                    Activate
+                                @endif
 
-            </div>
+                            </button>
 
-        </section>
+                        </form>
 
-    @endif
+                    </div>
 
-    {{-- DELETE --}}
-    @if($canDelete)
+                @endif
 
-        <section class="lr-card lr-section lr-danger-card">
+                {{-- DIVIDER --}}
+                @if($canEdit && $canDelete)
+                    <div class="lr-management-divider"></div>
+                @endif
 
-            <div class="lr-section-heading">
+                {{-- DELETE --}}
+                @if($canDelete)
 
-                <div class="lr-section-icon"
-                     style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">
+                    <div class="lr-management">
 
-                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                        <div class="min-w-0">
+                            <p class="lr-management-title lr-danger-title">
+                                Delete {{ $config['singular'] }}
+                            </p>
 
-                </div>
+                            <p class="lr-management-description">
+                                Permanently remove this organisational record.
+                                Deletion is blocked if staff or dependent units are linked.
+                            </p>
+                        </div>
 
-                <div>
-                    <h2 class="lr-section-title">Delete {{ $config['singular'] }}</h2>
+                        <form method="POST"
+                              action="{{ route($type.'.destroy', $record->id) }}"
+                              onsubmit="return confirm('Are you sure you want to delete this record?')">
 
-                    <p class="lr-muted mt-1 text-[11px]">
-                        Permanently remove this organisational record
-                    </p>
-                </div>
+                            @csrf
+                            @method('DELETE')
 
-            </div>
+                            <button type="submit" class="lr-btn lr-btn-danger">
+                                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                Delete
+                            </button>
 
-            <div class="lr-management">
+                        </form>
 
-                <div>
-                    <p class="lr-management-title" style="color:#b91c1c;">
-                        Permanent deletion
-                    </p>
+                    </div>
 
-                    <p class="lr-management-description">
-                        Deletion is blocked if staff or dependent units are linked.
-                    </p>
-                </div>
-
-                <form method="POST"
-                      action="{{ route($type.'.destroy', $record->id) }}"
-                      onsubmit="return confirm('Are you sure you want to delete this record?')">
-
-                    @csrf
-                    @method('DELETE')
-
-                    <button type="submit" class="lr-btn lr-btn-danger">
-                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-                        Delete {{ $config['singular'] }}
-                    </button>
-
-                </form>
+                @endif
 
             </div>
 

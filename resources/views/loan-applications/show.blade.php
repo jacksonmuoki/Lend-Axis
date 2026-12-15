@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Loan Application Details')
@@ -38,98 +39,109 @@
 
 <style>
     .loan-application-show {
-        --las-navy: #1e3a8a;
-        --las-navy-dark: #172f70;
-        --las-border: #dbe3ef;
-        color: #1e293b;
+        --las-primary: #1e3a8a;
+        --las-primary-hover: #172f70;
+        --las-text: #243653;
+        --las-muted: #526987;
+        --las-border: #d6dfed;
+        --las-header: #e4eaf6;
+        --las-surface: #f3f6fc;
+        --las-card: #ffffff;
+        --las-input-bg: #ffffff;
+        --las-input-text: #243653;
+        --las-focus: #1e3a8a;
+
+        color: var(--las-text);
     }
 
     .loan-application-show .las-card {
+        min-width: 0;
         border: 1px solid var(--las-border);
-        border-radius: 9px;
-        background: #fff;
+        border-radius: 8px;
+        background: var(--las-card);
     }
 
     .loan-application-show .las-section-heading {
         display: flex;
         align-items: center;
-        gap: 9px;
-        margin-bottom: 18px;
-        color: #172554;
+        gap: 10px;
+        margin-bottom: 17px;
+        color: var(--las-text);
         font-size: 14px;
-        font-weight: 850;
+        font-weight: 800;
     }
 
     .loan-application-show .las-heading-icon {
         display: inline-flex;
-        width: 31px;
-        height: 31px;
+        width: 32px;
+        height: 32px;
         flex-shrink: 0;
         align-items: center;
         justify-content: center;
-        border: 1px solid #dbeafe;
+        border: 1px solid var(--las-border);
         border-radius: 7px;
-        background: #eff4ff;
-        color: var(--las-navy);
+        background: var(--las-header);
+        color: var(--las-primary);
     }
 
     .loan-application-show .las-label {
-        color: #64748b;
+        color: var(--las-muted);
         font-size: 10px;
         font-weight: 800;
-        letter-spacing: .055em;
+        letter-spacing: .045em;
         text-transform: uppercase;
     }
 
     .loan-application-show .las-value {
         margin-top: 5px;
         overflow-wrap: anywhere;
-        color: #1e293b;
+        color: var(--las-text);
         font-size: 13px;
         font-weight: 750;
     }
 
     .loan-application-show .las-detail {
         min-width: 0;
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--las-border);
         border-radius: 8px;
-        background: #f8fafc;
+        background: var(--las-surface);
         padding: 12px;
     }
 
     .loan-application-show .las-stat {
         min-width: 0;
-        border: 1px solid #dbe3ef;
-        border-radius: 9px;
-        background: #fff;
-        padding: 17px;
+        border: 1px solid var(--las-border);
+        border-radius: 8px;
+        background: var(--las-card);
+        padding: 16px;
     }
 
     .loan-application-show .las-stat-label {
-        color: #64748b;
+        color: var(--las-muted);
         font-size: 11px;
         font-weight: 750;
     }
 
     .loan-application-show .las-stat-value {
-        margin-top: 7px;
+        margin-top: 8px;
         overflow-wrap: anywhere;
-        color: #172554;
-        font-size: 22px;
-        font-weight: 900;
-        letter-spacing: -.03em;
+        color: var(--las-primary);
+        font-size: clamp(19px, 2vw, 23px);
+        font-weight: 850;
+        letter-spacing: -.025em;
     }
 
     .loan-application-show .las-status {
         display: inline-flex;
+        max-width: 100%;
         align-items: center;
         gap: 6px;
         border: 1px solid transparent;
         border-radius: 6px;
-        padding: 7px 10px;
-        font-size: 11px;
-        font-weight: 850;
-        line-height: 1.3;
+        padding: 6px 10px;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1.4;
     }
 
     .loan-application-show .las-status-draft {
@@ -176,39 +188,57 @@
 
     .loan-application-show .las-primary {
         display: inline-flex;
-        min-height: 42px;
+        min-height: 40px;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        border: 1px solid var(--las-navy);
+        border: 1px solid var(--las-primary);
         border-radius: 7px;
-        background: var(--las-navy);
-        padding: 0 17px;
+        background: var(--las-primary);
+        padding: 0 16px;
         color: #fff;
         font-size: 12px;
-        font-weight: 850;
-        transition: background .15s ease;
+        font-weight: 800;
+        transition: background .15s ease, border-color .15s ease;
+        cursor: pointer;
     }
 
     .loan-application-show .las-primary:hover {
-        background: var(--las-navy-dark);
+        border-color: var(--las-primary-hover);
+        background: var(--las-primary-hover);
+    }
+
+    .loan-application-show .las-primary:focus-visible {
+        outline: 2px solid var(--las-focus);
+        outline-offset: 2px;
     }
 
     .loan-application-show .las-input {
         display: block;
         width: 100%;
-        min-height: 44px;
-        border: 1px solid #cbd5e1;
+        min-height: 42px;
+        border: 1px solid var(--las-border);
         border-radius: 7px;
-        background: #fff;
+        background: var(--las-input-bg);
         padding: 10px 12px;
-        color: #1e293b;
+        color: var(--las-input-text);
+        font-family: inherit;
         font-size: 13px;
         outline: none;
+        transition: border-color .15s ease;
+    }
+
+    .loan-application-show textarea.las-input {
+        min-height: 90px;
+        resize: vertical;
+    }
+
+    .loan-application-show .las-input::placeholder {
+        color: #94a3b8;
     }
 
     .loan-application-show .las-input:focus {
-        border: 2px solid var(--las-navy);
+        border: 2px solid var(--las-focus);
         padding: 9px 11px;
         outline: none;
         box-shadow: none;
@@ -216,7 +246,7 @@
 
     .loan-application-show .las-timeline {
         position: relative;
-        border-left: 2px solid #cbd5e1;
+        border-left: 2px solid var(--las-border);
         padding-left: 17px;
     }
 
@@ -226,10 +256,10 @@
         left: -6px;
         width: 10px;
         height: 10px;
-        border: 2px solid #fff;
+        border: 2px solid var(--las-card);
         border-radius: 50%;
-        background: var(--las-navy);
-        box-shadow: 0 0 0 1px var(--las-navy);
+        background: var(--las-primary);
+        box-shadow: 0 0 0 1px var(--las-primary);
     }
 
     .loan-application-show .las-alert {
@@ -250,54 +280,68 @@
         color: #991b1b;
     }
 
-    .dark .loan-application-show {
-        color: #e2e8f0;
+    .loan-application-show .las-submit-header {
+        border-bottom: 1px solid var(--las-border);
+        background: var(--las-surface);
     }
 
-    .dark .loan-application-show .las-card,
-    .dark .loan-application-show .las-stat {
-        border-color: #334155;
-        background: #111c31;
+    .loan-application-show .las-submit-heading {
+        color: var(--las-primary);
+    }
+
+    .loan-application-show .las-muted {
+        color: var(--las-muted);
+    }
+
+    .loan-application-show .las-divider {
+        border-color: var(--las-border);
+    }
+
+    .dark .loan-application-show {
+        --las-primary: #93b4ff;
+        --las-primary-hover: #b2c9ff;
+        --las-text: #e2eaf6;
+        --las-muted: #a8b8d0;
+        --las-border: #34445e;
+        --las-header: #172b50;
+        --las-surface: #1b2940;
+        --las-card: #17243a;
+        --las-input-bg: #101d32;
+        --las-input-text: #e2eaf6;
+        --las-focus: #93b4ff;
+
+        color: var(--las-text);
     }
 
     .dark .loan-application-show .las-section-heading,
-    .dark .loan-application-show .las-value,
+    .dark .loan-application-show .las-value {
+        color: var(--las-text);
+    }
+
     .dark .loan-application-show .las-stat-value {
-        color: #f1f5f9;
-    }
-
-    .dark .loan-application-show .las-label,
-    .dark .loan-application-show .las-stat-label {
-        color: #94a3b8;
-    }
-
-    .dark .loan-application-show .las-detail {
-        border-color: #334155;
-        background: #17243a;
-    }
-
-    .dark .loan-application-show .las-heading-icon {
-        border-color: #344b78;
-        background: #1e3156;
-        color: #bfdbfe;
+        color: var(--las-primary);
     }
 
     .dark .loan-application-show .las-input {
-        border-color: #475569;
-        background: #0f172a;
-        color: #f1f5f9;
+        border-color: var(--las-border);
+        background: var(--las-input-bg);
+        color: var(--las-input-text);
     }
 
     .dark .loan-application-show .las-input:focus {
-        border-color: #93b4ff;
+        border-color: var(--las-focus);
+    }
+
+    .dark .loan-application-show .las-input::placeholder {
+        color: #8294ad;
     }
 
     .dark .loan-application-show .las-timeline {
-        border-color: #475569;
+        border-color: #475a76;
     }
 
     .dark .loan-application-show .las-timeline-dot {
-        border-color: #111c31;
+        border-color: var(--las-card);
     }
 
     .dark .loan-application-show .las-status-draft {
@@ -353,16 +397,30 @@
         background: #450a0a;
         color: #fecaca;
     }
+
+    .dark .loan-application-show .las-submit-heading {
+        color: #bfdbfe;
+    }
+
+    @media (max-width: 640px) {
+        .loan-application-show .las-stat {
+            padding: 14px;
+        }
+
+        .loan-application-show .las-card {
+            padding: 16px;
+        }
+
+        .loan-application-show .las-primary {
+            width: 100%;
+        }
+    }
 </style>
 
-<div class="loan-application-show mx-auto max-w-7xl space-y-6">
+<div class="loan-application-show mx-auto max-w-7xl space-y-5">
 
     {{-- PAGE HEADER --}}
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-            <i data-lucide="file-text" class="h-4 w-4 text-blue-700 dark:text-blue-300"></i>
-            Application Record
-        </div>
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     </div>
 
     {{-- FLASH MESSAGES --}}
@@ -389,56 +447,11 @@
         </div>
     @endif
 
-    {{-- FINANCIAL SUMMARY --}}
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div class="las-stat">
-            <div class="flex items-center justify-between gap-3">
-                <p class="las-stat-label">Requested Amount</p>
-                <span class="las-heading-icon">
-                    <i data-lucide="wallet" class="h-4 w-4"></i>
-                </span>
-            </div>
-            <p class="las-stat-value">
-                {{ $money($application->requested_amount) }}
-            </p>
-        </div>
-
-        <div class="las-stat">
-            <div class="flex items-center justify-between gap-3">
-                <p class="las-stat-label">Processing Fee</p>
-                <span class="las-heading-icon">
-                    <i data-lucide="receipt" class="h-4 w-4"></i>
-                </span>
-            </div>
-            <p class="las-stat-value">
-                {{ $money($application->processing_fee_amount) }}
-            </p>
-            <p class="mt-2 text-xs font-extrabold text-green-700 dark:text-green-300">
-                {{ ucfirst($application->processing_fee_status) }}
-            </p>
-        </div>
-
-        <div class="las-stat">
-            <div class="flex items-center justify-between gap-3">
-                <p class="las-stat-label">Repayment Term</p>
-                <span class="las-heading-icon">
-                    <i data-lucide="calendar-days" class="h-4 w-4"></i>
-                </span>
-            </div>
-            <p class="las-stat-value">
-                {{ $application->repayment_term }}
-            </p>
-            <p class="mt-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                {{ ucfirst($application->repayment_frequency) }}
-            </p>
-        </div>
-    </div>
-
     {{-- CUSTOMER AND LOAN INFORMATION --}}
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 
         {{-- CUSTOMER INFORMATION --}}
-        <section class="las-card p-5 sm:p-6">
+        <section class="las-card p-5">
             <h2 class="las-section-heading">
                 <span class="las-heading-icon">
                     <i data-lucide="user-round" class="h-4 w-4"></i>
@@ -485,7 +498,7 @@
         </section>
 
         {{-- LOAN INFORMATION --}}
-        <section class="las-card p-5 sm:p-6">
+        <section class="las-card p-5">
             <h2 class="las-section-heading">
                 <span class="las-heading-icon">
                     <i data-lucide="landmark" class="h-4 w-4"></i>
@@ -533,7 +546,7 @@
     </div>
 
     {{-- GUARANTORS --}}
-    <section class="las-card p-5 sm:p-6">
+    <section class="las-card p-5">
         <h2 class="las-section-heading">
             <span class="las-heading-icon">
                 <i data-lucide="users" class="h-4 w-4"></i>
@@ -542,14 +555,14 @@
         </h2>
 
         @forelse($application->guarantors as $guarantor)
-            <div class="flex flex-col gap-3 border-b border-slate-100 py-3 last:border-0 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-3 border-b border-slate-200 py-3 last:border-0 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex min-w-0 items-start gap-3">
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-blue-800 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300">
                         <i data-lucide="user-round" class="h-4 w-4"></i>
                     </div>
 
                     <div class="min-w-0">
-                        <p class="text-sm font-extrabold text-slate-800 dark:text-white">
+                        <p class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
                             {{ $guarantor->full_name }}
                         </p>
                         <p class="mt-1 break-words text-xs text-slate-500 dark:text-slate-400">
@@ -558,9 +571,16 @@
                     </div>
                 </div>
 
-                <span class="inline-flex w-fit rounded-md border border-green-200 bg-green-50 px-2.5 py-1 text-[10px] font-extrabold uppercase text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">
-                    {{ ucfirst($guarantor->status) }}
-                </span>
+                @php
+    $guarantorIsActive = strtolower((string) $guarantor->status) === 'active';
+@endphp
+
+<span class="inline-flex w-fit rounded-md border px-2.5 py-1 text-[10px] font-extrabold uppercase
+    {{ $guarantorIsActive
+        ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300'
+        : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300' }}">
+    {{ ucfirst($guarantor->status) }}
+</span>
             </div>
         @empty
             <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
@@ -571,7 +591,7 @@
     </section>
 
     {{-- APPROVAL HISTORY --}}
-    <section class="las-card p-5 sm:p-6">
+    <section class="las-card p-5">
         <h2 class="las-section-heading">
             <span class="las-heading-icon">
                 <i data-lucide="history" class="h-4 w-4"></i>
@@ -586,7 +606,7 @@
 
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p class="text-sm font-extrabold text-slate-800 dark:text-white">
+                            <p class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
                                 {{ ucfirst(str_replace('_', ' ', $log->action)) }}
                                 <span class="font-medium text-slate-400">—</span>
                                 {{ ucfirst($log->stage) }}
@@ -616,19 +636,19 @@
 
     {{-- SUBMIT APPLICATION --}}
     @if($canSubmit)
-        <section class="las-card overflow-hidden border-blue-200 dark:border-blue-900">
-            <div class="border-b border-blue-100 bg-blue-50/70 px-5 py-4 dark:border-blue-900 dark:bg-blue-950/30 sm:px-6">
-                <h2 class="flex items-center gap-2 text-sm font-extrabold text-blue-950 dark:text-blue-200">
+        <section class="las-card overflow-hidden">
+            <div class="las-submit-header px-5 py-4">
+                <h2 class="las-submit-heading flex items-center gap-2 text-sm font-extrabold">
                     <i data-lucide="send" class="h-4 w-4"></i>
                     Submit Application
                 </h2>
 
-                <p class="mt-1 text-xs text-blue-800/80 dark:text-blue-300/80">
+                <p class="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                     Confirm that the application details are correct before sending it to your Branch Manager.
                 </p>
             </div>
 
-            <div class="p-5 sm:p-6">
+            <div class="p-5">
                 <form
                     method="POST"
                     action="{{ route('loan-applications.submit', $application) }}"
@@ -654,7 +674,7 @@
                         ></textarea>
                     </div>
 
-                    <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-col gap-3 border-t las-divider pt-4 sm:flex-row sm:items-center sm:justify-between">
                         <p class="max-w-xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                             Submitting this application will send it into the approval workflow.
                         </p>

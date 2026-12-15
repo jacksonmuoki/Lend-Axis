@@ -32,6 +32,8 @@ class Guarantor extends Model
         'status',
         'notes',
         'created_by',
+        'approved_by',
+        'rejected_by',
     ];
 
     protected function casts(): array
@@ -43,25 +45,19 @@ class Guarantor extends Model
     }
 
     /**
-     * The customer whose loan is being guaranteed.
+     * Customer whose loan is being guaranteed.
      */
     public function customer(): BelongsTo
     {
-        return $this->belongsTo(
-            Customer::class,
-            'customer_id'
-        );
+        return $this->belongsTo(Customer::class, 'customer_id');
     }
 
     /**
-     * The guarantor, if they are already a registered customer.
+     * Registered customer acting as the guarantor.
      */
     public function registeredGuarantor(): BelongsTo
     {
-        return $this->belongsTo(
-            Customer::class,
-            'registered_guarantor_id'
-        );
+        return $this->belongsTo(Customer::class, 'registered_guarantor_id');
     }
 
     /**
@@ -69,10 +65,7 @@ class Guarantor extends Model
      */
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(
-            User::class,
-            'created_by'
-        );
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     /**
@@ -80,10 +73,7 @@ class Guarantor extends Model
      */
     public function approvedBy(): BelongsTo
     {
-        return $this->belongsTo(
-            User::class,
-            'approved_by'
-        );
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     /**
@@ -91,10 +81,7 @@ class Guarantor extends Model
      */
     public function rejectedBy(): BelongsTo
     {
-        return $this->belongsTo(
-            User::class,
-            'rejected_by'
-        );
+        return $this->belongsTo(User::class, 'rejected_by');
     }
 
     /**
@@ -104,7 +91,9 @@ class Guarantor extends Model
     {
         return $this->belongsToMany(
             LoanApplication::class,
-            'loan_application_guarantors'
+            'loan_application_guarantors',
+            'guarantor_id',
+            'loan_application_id'
         )
             ->withPivot('guarantee_amount')
             ->withTimestamps();

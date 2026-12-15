@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Customer Profile')
@@ -426,15 +425,158 @@
         color: #93c5fd;
     }
 
+    /* =========================================
+       CUSTOMER SUMMARY LAYOUT
+    ========================================= */
+
+    .customer-profile .lr-summary-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(230px, 290px);
+        align-items: start;
+        gap: 22px;
+    }
+
+    .customer-profile .lr-summary-identity {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .customer-profile .lr-summary-identity-content {
+        display: flex;
+        min-width: 0;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .customer-profile .lr-summary-mobile-edit {
+        display: none;
+    }
+
+    .customer-profile .lr-summary-desktop-edit {
+        display: flex;
+    }
+
+    .customer-profile .lr-summary-avatar {
+        display: flex;
+        width: 56px;
+        height: 56px;
+        flex: 0 0 56px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--lr-border);
+        border-radius: 8px;
+        background: var(--lr-icon-bg);
+        color: var(--lr-navy);
+    }
+
+    .dark .customer-profile .lr-summary-avatar {
+        color: #bfdbfe;
+    }
+
+    .customer-profile .lr-summary-side {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 13px;
+    }
+
+    .customer-profile .lr-summary-edit-row {
+        display: flex;
+        justify-content: flex-end;
+        width: 100%;
+    }
+
+    .customer-profile .lr-summary-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        width: 100%;
+        padding-top: 12px;
+        border-top: 1px solid var(--lr-border);
+    }
+
+    .customer-profile .lr-summary-meta-item {
+        min-width: 0;
+    }
+
+    .customer-profile .lr-summary-meta-item .lr-field-value {
+        overflow-wrap: anywhere;
+    }
+
     /* Responsive */
 
     @media (max-width: 768px) {
         .customer-profile .lr-section {
             padding: 15px;
         }
+
+        .customer-profile .lr-summary-layout {
+            grid-template-columns: minmax(0, 1fr) minmax(215px, 250px);
+            gap: 16px;
+        }
     }
 
     @media (max-width: 640px) {
+        .customer-profile .lr-summary-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .customer-profile .lr-summary-identity {
+            display: flex;
+            width: 100%;
+            min-width: 0;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .customer-profile .lr-summary-identity-content {
+            flex: 1 1 auto;
+            min-width: 0;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .customer-profile .lr-summary-avatar {
+            width: 43px;
+            height: 43px;
+            flex-basis: 43px;
+        }
+
+        .customer-profile .lr-summary-mobile-edit {
+            display: flex;
+            flex: 0 0 auto;
+            margin-left: auto;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .customer-profile .lr-summary-mobile-edit .lr-btn {
+            min-height: 35px;
+            padding: 8px 10px;
+            font-size: 10px;
+        }
+
+        .customer-profile .lr-summary-desktop-edit {
+            display: none;
+        }
+
+        .customer-profile .lr-summary-side {
+            width: 100%;
+            gap: 10px;
+        }
+
+        .customer-profile .lr-summary-meta {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            padding-top: 11px;
+        }
+
         .customer-profile .lr-heading {
             font-size: 20px;
         }
@@ -447,33 +589,39 @@
             gap: 10px;
         }
     }
+
+    @media (max-width: 380px) {
+        .customer-profile .lr-summary-identity {
+            gap: 8px;
+        }
+
+        .customer-profile .lr-summary-identity-content {
+            gap: 8px;
+        }
+
+        .customer-profile .lr-summary-avatar {
+            width: 38px;
+            height: 38px;
+            flex-basis: 38px;
+        }
+
+        .customer-profile .lr-summary-mobile-edit .lr-btn {
+            min-height: 33px;
+            padding: 7px 8px;
+            font-size: 9px;
+        }
+
+        .customer-profile .lr-summary-meta {
+            gap: 8px;
+        }
+
+        .customer-profile .lr-summary-meta-item .lr-field-value {
+            font-size: 12px;
+        }
+    }
 </style>
 
 <div class="customer-profile mx-auto max-w-7xl space-y-5">
-
-    {{-- PAGE HEADER --}}
-    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-            <h1 class="lr-heading mt-2">Customer Profile</h1>
-            <p class="lr-muted mt-1 text-xs font-semibold">
-                {{ $customer->customer_number ?: 'Customer #' . $customer->id }}
-            </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('customers.index') }}" class="lr-back">
-                <i data-lucide="arrow-left" class="h-4 w-4"></i>
-                Back to customers
-            </a>
-
-            @can('edit customers')
-                <a href="{{ route('customers.edit', $customer) }}" class="lr-btn lr-btn-primary">
-                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
-                    Edit customer
-                </a>
-            @endcan
-        </div>
-    </div>
 
     {{-- FLASH MESSAGE --}}
     @if(session('success'))
@@ -485,62 +633,82 @@
 
     {{-- CUSTOMER SUMMARY --}}
     <section class="lr-card lr-section">
-        <div class="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+        <div class="lr-summary-layout">
 
-            <div class="flex min-w-0 items-center gap-4">
-                <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border"
-                     style="background:#eff4ff;border-color:#dbe3ef;color:#1e3a8a;">
-                    <i data-lucide="user-round" class="h-7 w-7"></i>
-                </div>
+            {{-- Customer identity and status --}}
+            <div class="lr-summary-identity">
+                <div class="lr-summary-identity-content">
+                    <div class="lr-summary-avatar">
+                        <i data-lucide="user-round" class="h-7 w-7"></i>
+                    </div>
 
-                <div class="min-w-0">
-                    <h2 class="text-lg font-extrabold leading-tight" style="color:var(--lr-text)">
-                        {{ $customerName ?: 'Unnamed customer' }}
-                    </h2>
+                    <div class="min-w-0">
+                        <h2 class="text-lg font-extrabold leading-tight" style="color:var(--lr-text)">
+                            {{ $customerName ?: 'Unnamed customer' }}
+                        </h2>
 
-                    <p class="lr-muted mt-1 text-xs font-semibold">
-                        {{ $customer->customer_number ?? 'No customer number' }}
-                    </p>
+                        <p class="lr-muted mt-1 text-xs font-semibold">
+                            {{ $customer->customer_number ?? 'No customer number' }}
+                        </p>
 
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                        @if($isBlacklisted)
-                            <span class="lr-status lr-status-rejected">
-                                <i data-lucide="shield-alert" class="h-3.5 w-3.5"></i>
-                                Blacklisted
-                            </span>
-                        @elseif($isActive)
-                            <span class="lr-status lr-status-approved">
-                                <i data-lucide="check-circle" class="h-3.5 w-3.5"></i>
-                                Active
-                            </span>
-                        @else
-                            <span class="lr-status lr-status-neutral">
-                                <i data-lucide="minus-circle" class="h-3.5 w-3.5"></i>
-                                Inactive
-                            </span>
-                        @endif
-
-                        <span class="lr-status lr-status-neutral">
-                            {{ ucfirst($customer->status ?? 'Unknown') }}
-                        </span>
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            @if($isBlacklisted)
+                                <span class="lr-status lr-status-rejected">
+                                    <i data-lucide="shield-alert" class="h-3.5 w-3.5"></i>
+                                    Blacklisted
+                                </span>
+                            @elseif($isActive)
+                                <span class="lr-status lr-status-approved">
+                                    <i data-lucide="check-circle" class="h-3.5 w-3.5"></i>
+                                    Active
+                                </span>
+                            @else
+                                <span class="lr-status lr-status-neutral">
+                                    <i data-lucide="minus-circle" class="h-3.5 w-3.5"></i>
+                                    Inactive
+                                </span>
+                            @endif
+                        </div>
                     </div>
                 </div>
+
+                @can('edit customers')
+                    <div class="lr-summary-mobile-edit">
+                        <a href="{{ route('customers.edit', $customer) }}"
+                           class="lr-btn lr-btn-primary">
+                            <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                            Edit
+                        </a>
+                    </div>
+                @endcan
             </div>
 
-            <div class="grid grid-cols-2 gap-5 border-t pt-4 md:min-w-[250px] md:border-l md:border-t-0 md:pl-5 md:pt-0"
-                 style="border-color:var(--lr-border)">
-                <div>
-                    <p class="lr-field-label">Registered on</p>
-                    <p class="lr-field-value">
-                        {{ $customer->created_at?->format('d M Y') ?? '—' }}
-                    </p>
-                </div>
+            {{-- Desktop edit button; registration details remain below it --}}
+            <div class="lr-summary-side">
+                @can('edit customers')
+                    <div class="lr-summary-edit-row lr-summary-desktop-edit">
+                        <a href="{{ route('customers.edit', $customer) }}"
+                           class="lr-btn lr-btn-primary">
+                            <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                            Edit customer
+                        </a>
+                    </div>
+                @endcan
 
-                <div>
-                    <p class="lr-field-label">Branch</p>
-                    <p class="lr-field-value">
-                        {{ $customer->branch?->name ?? 'Not assigned' }}
-                    </p>
+                <div class="lr-summary-meta">
+                    <div class="lr-summary-meta-item">
+                        <p class="lr-field-label">Registered on</p>
+                        <p class="lr-field-value">
+                            {{ $customer->created_at?->format('d M Y') ?? '—' }}
+                        </p>
+                    </div>
+
+                    <div class="lr-summary-meta-item">
+                        <p class="lr-field-label">Branch</p>
+                        <p class="lr-field-value">
+                            {{ $customer->branch?->name ?? 'Not assigned' }}
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>
