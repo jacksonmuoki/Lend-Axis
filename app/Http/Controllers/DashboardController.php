@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DashboardScope;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -9,1291 +10,381 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private ?DashboardScope $filter = null;
+    private array $branchIds = [];
+    private bool $all = false;
+
     public function index(): View
     {
         $user = auth()->user();
-
         $scope = $this->getBranchScope($user);
 
-        $branchIds = $scope['branch_ids'];
-        $allBranches = $scope['all'];
-
-        /*
-        |--------------------------------------------------------------------------
-        | Main portfolio statistics
-        |--------------------------------------------------------------------------
-        */
+        // Apply the dropdown selections on top of what the user may see
+        $this->filter = DashboardScope::for(request(), $scope['branch_ids'], $scope['all']);
+        $this->branchIds = $this->filter->branchIds;
+        $this->all = $scope['all'] && ! $this->filter->narrowed;
 
         $stats = [
-            'customers' => $this->countRecords(
-                'customers',
-                $branchIds,
-                $allBranches
-            ),
-
-            'inactive_customers' => $this->countInactiveCustomers(
-                $branchIds,
-                $allBranches
-            ),
-
-            'loans' => $this->countRecords(
-                'loans',
-                $branchIds,
-                $allBranches
-            ),
-
-            'active_loans' => $this->countByStatus(
-                'loans',
-                'active',
-                $branchIds,
-                $allBranches
-            ),
-
-            'applications' => $this->countRecords(
-                'loan_applications',
-                $branchIds,
-                $allBranches
-            ),
-
-            'pending_applications' => $this->countPendingApplications(
-                $branchIds,
-                $allBranches
-            ),
-
-            'branches' => $this->countBranches(
-                $branchIds,
-                $allBranches
-            ),
-
-            'areas' => $this->countAreas(
-                $user,
-                $allBranches
-            ),
-
-            'regions' => $this->countRegions(
-                $user,
-                $allBranches
-            ),
-
-            'outstanding' => $this->sumColumn(
-                'loans',
-                'outstanding_balance',
-                $branchIds,
-                $allBranches
-            ),
-
-            'disbursed' => $this->sumDisbursements(
-                $branchIds,
-                $allBranches
-            ),
+            'customers' => $this->records('customers')?->count() ?? 0,
+            'inactive_customers' => $this->records('customers', 'is_active')?->where('is_active', false)->count() ?? 0,
+            'loans' => $this->records('loans')?->count() ?? 0,
+            'active_loans' => $this->records('loans', 'status')?->where('status', 'active')->count() ?? 0,
+            'applications' => $this->records('loan_applications')?->count() ?? 0,
+            'pending_applications' => $this->records('loan_applications', 'status')?->whereIn('status', [
+                'submitted', 'pending', 'pending_branch_approval',
+                'pending_regional_approval', 'pending_super_admin_approval',
+            ])->count() ?? 0,
+            'branches' => count($this->branchIds),
+            'areas' => $this->countUnits('areas', $scope['all'], $user->area_id
+                ? ['id' => $user->area_id]
+                : ($user->region_id ? ['region_id' => $user->region_id] : null)),
+            'regions' => $this->countUnits('regions', $scope['all'], $user->region_id ? ['id' => $user->region_id] : null),
+            'outstanding' => (float) ($this->records('loans', 'outstanding_balance')?->sum('outstanding_balance') ?? 0),
+            'disbursed' => $this->totalDisbursed(),
         ];
 
-        /*
-        |--------------------------------------------------------------------------
-        | Collection, risk and PAR metrics
-        |--------------------------------------------------------------------------
-        */
-
-        $portfolioMetrics = $this->getPortfolioMetrics(
-            $branchIds,
-            $allBranches,
-            (float) $stats['outstanding']
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Monthly disbursement and repayment trend
-        |--------------------------------------------------------------------------
-        */
-
-        $trend = $this->getMonthlyTrend(
-            $branchIds,
-            $allBranches
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Organisation overview
-        |--------------------------------------------------------------------------
-        */
-
-        $scopeLabel = $this->getScopeLabel($user);
-
-        $orgUnits = $this->getOrgUnits(
-            $user,
-            $scope
-        );
-
-        $hasOrganisationalScope = $allBranches || !empty($branchIds);
-
-        return view('dashboard', compact(
-            'user',
-            'stats',
-            'trend',
-            'scopeLabel',
-            'orgUnits',
-            'hasOrganisationalScope',
-            'portfolioMetrics'
-        ));
+        return view('dashboard', [
+            'user' => $user,
+            'stats' => $stats,
+            'portfolioMetrics' => $this->getPortfolioMetrics($stats['outstanding']),
+            'trend' => $this->getMonthlyTrend(),
+            'scopeLabel' => $this->getScopeLabel($user),
+            'orgUnits' => $this->getOrgUnits($user, $scope['all']),
+            'hasOrganisationalScope' => $scope['all'] || ! empty($scope['branch_ids']),
+            'filters' => $this->filter->filters,
+        ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | ORGANISATIONAL SCOPE
-    |--------------------------------------------------------------------------
-    */
+    /* ---------- Scope ---------- */
 
     private function getBranchScope($user): array
     {
-        if ($user->hasAnyRole([
-            'super_admin',
-            'operations_manager',
-        ])) {
-            return [
-                'all' => true,
-                'branch_ids' => $this->getAllBranchIds(),
-            ];
-        }
+        $all = $user->hasAnyRole(['super_admin', 'operations_manager']);
 
-        if ($user->branch_id) {
-            return [
-                'all' => false,
-                'branch_ids' => $this->getAllBranchIds([
-                    $user->branch_id,
-                ]),
-            ];
-        }
-
-        if ($user->area_id) {
-            if (
-                !Schema::hasTable('branches') ||
-                !Schema::hasColumn('branches', 'area_id')
-            ) {
-                return [
-                    'all' => false,
-                    'branch_ids' => [],
-                ];
-            }
-
-            $query = DB::table('branches')
-                ->where('area_id', $user->area_id);
-
-            $this->excludeDeleted($query, 'branches');
-
-            return [
-                'all' => false,
-                'branch_ids' => $query->pluck('id')->all(),
-            ];
-        }
-
-        if ($user->region_id) {
-            if (
-                !Schema::hasTable('areas') ||
-                !Schema::hasColumn('areas', 'region_id') ||
-                !Schema::hasTable('branches') ||
-                !Schema::hasColumn('branches', 'area_id')
-            ) {
-                return [
-                    'all' => false,
-                    'branch_ids' => [],
-                ];
-            }
-
-            $areaQuery = DB::table('areas')
-                ->where('region_id', $user->region_id);
-
-            $this->excludeDeleted($areaQuery, 'areas');
-
-            $areaIds = $areaQuery->pluck('id')->all();
-
-            if (empty($areaIds)) {
-                return [
-                    'all' => false,
-                    'branch_ids' => [],
-                ];
-            }
-
-            $branchQuery = DB::table('branches')
-                ->whereIn('area_id', $areaIds);
-
-            $this->excludeDeleted($branchQuery, 'branches');
-
-            return [
-                'all' => false,
-                'branch_ids' => $branchQuery->pluck('id')->all(),
-            ];
-        }
-
-        return [
-            'all' => false,
-            'branch_ids' => [],
-        ];
-    }
-
-    private function getAllBranchIds(array $ids = []): array
-    {
-        if (!Schema::hasTable('branches')) {
-            return [];
+        if (! Schema::hasTable('branches') || (! $all && ! $user->branch_id && ! $user->area_id && ! $user->region_id)) {
+            return ['all' => $all, 'branch_ids' => []];
         }
 
         $query = DB::table('branches');
-
         $this->excludeDeleted($query, 'branches');
 
-        if (!empty($ids)) {
-            $query->whereIn('id', $ids);
+        if (! $all) {
+            if ($user->branch_id) {
+                $query->where('id', $user->branch_id);
+            } elseif ($user->area_id) {
+                $query->where('area_id', $user->area_id);
+            } else {
+                $areas = DB::table('areas')->where('region_id', $user->region_id);
+                $this->excludeDeleted($areas, 'areas');
+                $query->whereIn('area_id', $areas->pluck('id'));
+            }
         }
 
-        return $query->pluck('id')->all();
+        return ['all' => $all, 'branch_ids' => $query->pluck('id')->all()];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | GENERAL COUNTS
-    |--------------------------------------------------------------------------
-    */
+    /* ---------- Query builders: every figure goes through these ---------- */
 
-    private function countRecords(
-        string $table,
-        array $branchIds,
-        bool $allBranches
-    ): int {
-        if (!Schema::hasTable($table)) {
-            return 0;
+    private function has(string ...$tables): bool
+    {
+        return collect($tables)->every(fn ($table) => Schema::hasTable($table));
+    }
+
+    private function records(string $table, ?string $column = null)
+    {
+        if (! $this->has($table) || ($column && ! Schema::hasColumn($table, $column))) {
+            return null;
         }
 
         $query = DB::table($table);
-
         $this->excludeDeleted($query, $table);
+        $this->filter->apply($query, $table);
 
-        if (!$allBranches) {
-            if (!Schema::hasColumn($table, 'branch_id')) {
-                return 0;
+        if (! $this->all) {
+            if (! Schema::hasColumn($table, 'branch_id')) {
+                return null;
             }
-
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('branch_id', $branchIds);
+            $query->whereIn("$table.branch_id", $this->branchIds);
         }
 
-        return (int) $query->count();
+        return $query;
     }
 
-    private function countInactiveCustomers(
-        array $branchIds,
-        bool $allBranches
-    ): int {
-        if (
-            !Schema::hasTable('customers') ||
-            !Schema::hasColumn('customers', 'is_active')
-        ) {
-            return 0;
-        }
-
-        $query = DB::table('customers')
-            ->where('is_active', false);
-
-        $this->excludeDeleted($query, 'customers');
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('branch_id', $branchIds);
-        }
-
-        return (int) $query->count();
-    }
-
-    private function countByStatus(
-        string $table,
-        string $status,
-        array $branchIds,
-        bool $allBranches
-    ): int {
-        if (
-            !Schema::hasTable($table) ||
-            !Schema::hasColumn($table, 'status')
-        ) {
-            return 0;
-        }
-
-        $query = DB::table($table)
-            ->where('status', $status);
-
-        $this->excludeDeleted($query, $table);
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('branch_id', $branchIds);
-        }
-
-        return (int) $query->count();
-    }
-
-    private function countPendingApplications(
-        array $branchIds,
-        bool $allBranches
-    ): int {
-        if (
-            !Schema::hasTable('loan_applications') ||
-            !Schema::hasColumn('loan_applications', 'status')
-        ) {
-            return 0;
-        }
-
-        $statuses = [
-            'submitted',
-            'pending',
-            'pending_branch_approval',
-            'pending_regional_approval',
-            'pending_super_admin_approval',
-        ];
-
-        $query = DB::table('loan_applications')
-            ->whereIn('status', $statuses);
-
-        $this->excludeDeleted($query, 'loan_applications');
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('branch_id', $branchIds);
-        }
-
-        return (int) $query->count();
-    }
-
-    private function countBranches(
-        array $branchIds,
-        bool $allBranches
-    ): int {
-        if (!Schema::hasTable('branches')) {
-            return 0;
-        }
-
-        $query = DB::table('branches');
-
-        $this->excludeDeleted($query, 'branches');
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('id', $branchIds);
-        }
-
-        return (int) $query->count();
-    }
-
-    private function countAreas($user, bool $allBranches): int
+    private function onLoans($query)
     {
-        if (!Schema::hasTable('areas')) {
-            return 0;
+        $this->excludeDeleted($query, 'loans');
+        $this->filter->apply($query, 'loans');
+
+        if (! $this->all) {
+            $query->whereIn('loans.branch_id', $this->branchIds);
         }
 
-        $query = DB::table('areas');
-
-        $this->excludeDeleted($query, 'areas');
-
-        if ($allBranches) {
-            return (int) $query->count();
-        }
-
-        if ($user->area_id) {
-            return (int) $query
-                ->where('id', $user->area_id)
-                ->count();
-        }
-
-        if ($user->region_id) {
-            return (int) $query
-                ->where('region_id', $user->region_id)
-                ->count();
-        }
-
-        return 0;
+        return $query;
     }
 
-    private function countRegions($user, bool $allBranches): int
+    private function loanChild(string $table)
     {
-        if (!Schema::hasTable('regions')) {
-            return 0;
-        }
-
-        $query = DB::table('regions');
-
-        $this->excludeDeleted($query, 'regions');
-
-        if ($allBranches) {
-            return (int) $query->count();
-        }
-
-        if ($user->region_id) {
-            return (int) $query
-                ->where('id', $user->region_id)
-                ->count();
-        }
-
-        return 0;
+        return $this->has($table, 'loans')
+            ? $this->onLoans(DB::table($table)->join('loans', 'loans.id', '=', "$table.loan_id"))
+            : null;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | FINANCIAL TOTALS
-    |--------------------------------------------------------------------------
-    */
-
-    private function sumColumn(
-        string $table,
-        string $column,
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable($table) ||
-            !Schema::hasColumn($table, $column)
-        ) {
-            return 0;
+    private function allocations(Carbon $start, Carbon $end)
+    {
+        if (! $this->has('loan_repayment_allocations', 'loan_repayments', 'loan_repayment_schedules', 'loans')) {
+            return null;
         }
 
-        $query = DB::table($table);
-
-        $this->excludeDeleted($query, $table);
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('branch_id', $branchIds);
-        }
-
-        return (float) $query->sum($column);
+        return $this->onLoans(DB::table('loan_repayment_allocations')
+            ->join('loan_repayments', 'loan_repayments.id', '=', 'loan_repayment_allocations.loan_repayment_id')
+            ->join('loan_repayment_schedules', 'loan_repayment_schedules.id', '=', 'loan_repayment_allocations.loan_repayment_schedule_id')
+            ->join('loans', 'loans.id', '=', 'loan_repayment_schedules.loan_id')
+            ->where('loan_repayments.status', 'posted')
+            ->whereBetween('loan_repayments.paid_at', [$start, $end]));
     }
 
-    private function sumDisbursements(
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable('loan_disbursements') ||
-            !Schema::hasColumn('loan_disbursements', 'amount')
-        ) {
+    /* ---------- Totals ---------- */
+
+    private function totalDisbursed(): float
+    {
+        if (! $this->has('loan_disbursements') || ! Schema::hasColumn('loan_disbursements', 'amount')) {
             return 0;
         }
 
-        $query = DB::table('loan_disbursements')
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_disbursements.loan_id'
-            );
+        $query = $this->loanChild('loan_disbursements');
 
         if (Schema::hasColumn('loan_disbursements', 'status')) {
-            $query->where('loan_disbursements.status', 'posted');
+            $query?->where('loan_disbursements.status', 'posted');
         }
 
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        return (float) $query->sum('loan_disbursements.amount');
+        return (float) ($query?->sum('loan_disbursements.amount') ?? 0);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | REPAYMENT TOTALS
-    |--------------------------------------------------------------------------
-    */
+    private function repaymentAmount(Carbon $start, Carbon $end): float
+    {
+        $query = $this->loanChild('loan_repayments');
 
-    private function repaymentAmount(
-        Carbon $start,
-        Carbon $end,
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable('loan_repayments') ||
-            !Schema::hasTable('loans')
-        ) {
+        if (! $query) {
             return 0;
         }
 
-        $query = DB::table('loan_repayments')
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_repayments.loan_id'
-            )
-            ->where('loan_repayments.status', 'posted')
-            ->whereBetween('loan_repayments.paid_at', [
-                $start,
-                $end,
-            ]);
+        $this->filter->applyCashier($query);
 
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        return (float) $query->sum('loan_repayments.amount');
+        return (float) $query->where('loan_repayments.status', 'posted')
+            ->whereBetween('loan_repayments.paid_at', [$start, $end])
+            ->sum('loan_repayments.amount');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | COLLECTION METRICS
-    |--------------------------------------------------------------------------
-    */
+    private function scheduledAmount(Carbon $start, Carbon $end): float
+    {
+        return (float) ($this->loanChild('loan_repayment_schedules')
+            ?->whereBetween('loan_repayment_schedules.due_date', [$start->toDateString(), $end->toDateString()])
+            ->sum('loan_repayment_schedules.total_due') ?? 0);
+    }
 
-    private function getPortfolioMetrics(
-        array $branchIds,
-        bool $allBranches,
-        float $outstanding
-    ): array {
-        $todayStart = Carbon::today()->startOfDay();
-        $todayEnd = Carbon::today()->endOfDay();
+    // Paid in the period against instalments due in the same period
+    private function paidAgainstDue(Carbon $start, Carbon $end): float
+    {
+        return (float) ($this->allocations($start, $end)
+            ?->whereBetween('loan_repayment_schedules.due_date', [$start->toDateString(), $end->toDateString()])
+            ->sum('loan_repayment_allocations.amount') ?? 0);
+    }
 
-        $monthStart = Carbon::now()->startOfMonth();
-        $monthEnd = Carbon::now()->endOfMonth();
+    private function prepaymentAmount(Carbon $start, Carbon $end): float
+    {
+        $query = $this->allocations($start, $end);
 
-        $todayDue = $this->scheduledAmount(
-            $todayStart,
-            $todayEnd,
-            $branchIds,
-            $allBranches
-        );
+        if (! $query) {
+            return 0;
+        }
 
-        $mtdDue = $this->scheduledAmount(
-            $monthStart,
-            $monthEnd,
-            $branchIds,
-            $allBranches
-        );
+        $this->filter->applyCashier($query);
 
-        $todayCollected = $this->repaymentAmount(
-            $todayStart,
-            $todayEnd,
-            $branchIds,
-            $allBranches
-        );
+        return (float) $query->whereColumn('loan_repayments.paid_at', '<', 'loan_repayment_schedules.due_date')
+            ->sum('loan_repayment_allocations.amount');
+    }
 
-        $mtdCollected = $this->repaymentAmount(
-            $monthStart,
-            $monthEnd,
-            $branchIds,
-            $allBranches
-        );
+    /* ---------- Metrics ---------- */
 
-        $prepaymentAmount = $this->prepaymentAmount(
-            $monthStart,
-            $monthEnd,
-            $branchIds,
-            $allBranches
-        );
+    private function getPortfolioMetrics(float $outstanding): array
+    {
+        [$dayStart, $dayEnd] = [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()];
+        [$monthStart, $monthEnd] = [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()];
 
-        $todayPaidAgainstDue = $this->allocatedToDueSchedules(
-            $todayStart,
-            $todayEnd,
-            $todayStart,
-            $todayEnd,
-            $branchIds,
-            $allBranches
-        );
+        $percent = fn ($part, $whole) => $whole > 0 ? ($part / $whole) * 100 : 0;
 
-        $todayCollectionRate = $todayDue > 0
-            ? ($todayPaidAgainstDue / $todayDue) * 100
-            : 0;
-
-        $mtdPaidAgainstDue = $this->allocatedToDueSchedules(
-            $monthStart,
-            $monthEnd,
-            $monthStart,
-            $monthEnd,
-            $branchIds,
-            $allBranches
-        );
-
-        $mtdCollectionRate = $mtdDue > 0
-            ? ($mtdPaidAgainstDue / $mtdDue) * 100
-            : 0;
-
-        $dueTodayStats = $this->dueTodayStats(
-            $branchIds,
-            $allBranches
-        );
-
-        $par = $this->getParMetrics(
-            $branchIds,
-            $allBranches,
-            $outstanding
-        );
-
-        $nplAmount = $par['days_90_plus']['amount'];
+        $todayDue = $this->scheduledAmount($dayStart, $dayEnd);
+        $mtdDue = $this->scheduledAmount($monthStart, $monthEnd);
+        $mtdCollected = $this->repaymentAmount($monthStart, $monthEnd);
+        $prepaid = $this->prepaymentAmount($monthStart, $monthEnd);
+        $dueToday = $this->dueTodayStats();
+        $par = $this->getParMetrics($outstanding);
+        $npl = $par['buckets']['days_90_plus'];
 
         return [
             'collection' => [
-                'today_collected' => $todayCollected,
+                'today_collected' => $this->repaymentAmount($dayStart, $dayEnd),
                 'today_due' => $todayDue,
-                'today_percent' => $todayCollectionRate,
-
+                'today_percent' => $percent($this->paidAgainstDue($dayStart, $dayEnd), $todayDue),
                 'mtd_collected' => $mtdCollected,
                 'mtd_due' => $mtdDue,
-                'mtd_percent' => $mtdCollectionRate,
-
-                'prepayment_amount' => $prepaymentAmount,
-                'prepayment_percent' => $mtdCollected > 0
-                    ? ($prepaymentAmount / $mtdCollected) * 100
-                    : 0,
+                'mtd_percent' => $percent($this->paidAgainstDue($monthStart, $monthEnd), $mtdDue),
+                'prepayment_amount' => $prepaid,
+                'prepayment_percent' => $percent($prepaid, $mtdCollected),
             ],
-
             'risk' => [
-                'performing_balance' => max(
-                    0,
-                    $outstanding - $nplAmount
-                ),
-
-                'mtd_arrears' => $par['total_amount'],
+                'performing_balance' => max(0, $outstanding - $npl),
+                'mtd_arrears' => $par['total'],
                 'arrears_loans' => $par['arrears_loans'],
-                'par_30_percent' => $par['par_30_percent'],
-
-                'dues_today' => $dueTodayStats['amount'],
-                'installments_due' => $dueTodayStats['count'],
-                'installments_paid_percent' => $dueTodayStats['paid_percent'],
-
-                'npl_amount' => $nplAmount,
+                'par_30_percent' => $percent($par['total'], $outstanding), // same as before: includes 1–30 days
+                'dues_today' => $dueToday['amount'],
+                'installments_due' => $dueToday['count'],
+                'installments_paid_percent' => $dueToday['paid_percent'],
+                'npl_amount' => $npl,
                 'npl_loans' => $par['npl_loans'],
-                'npl_percent' => $outstanding > 0
-                    ? ($nplAmount / $outstanding) * 100
-                    : 0,
+                'npl_percent' => $percent($npl, $outstanding),
             ],
-
-            'par' => [
-                'days_1_30' => $this->parBucket(
-                    $par['days_1_30']['amount'],
-                    $outstanding
-                ),
-
-                'days_31_60' => $this->parBucket(
-                    $par['days_31_60']['amount'],
-                    $outstanding
-                ),
-
-                'days_61_90' => $this->parBucket(
-                    $par['days_61_90']['amount'],
-                    $outstanding
-                ),
-
-                'days_90_plus' => $this->parBucket(
-                    $par['days_90_plus']['amount'],
-                    $outstanding
-                ),
-
-                'total_percent' => $outstanding > 0
-                    ? ($par['total_amount'] / $outstanding) * 100
-                    : 0,
-            ],
+            'par' => array_map(
+                fn ($amount) => ['amount' => $amount, 'percent' => $percent($amount, $outstanding)],
+                $par['buckets']
+            ) + ['total_percent' => $percent($par['total'], $outstanding)],
         ];
     }
 
-    private function scheduledAmount(
-        Carbon $start,
-        Carbon $end,
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable('loan_repayment_schedules') ||
-            !Schema::hasTable('loans')
-        ) {
-            return 0;
-        }
+    private function dueTodayStats(): array
+    {
+        $rows = $this->loanChild('loan_repayment_schedules')
+            ?->whereDate('loan_repayment_schedules.due_date', Carbon::today())
+            ->get(['loan_repayment_schedules.total_due', 'loan_repayment_schedules.total_paid']) ?? collect();
 
-        $query = DB::table('loan_repayment_schedules')
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_repayment_schedules.loan_id'
-            )
-            ->whereBetween('loan_repayment_schedules.due_date', [
-                $start->toDateString(),
-                $end->toDateString(),
-            ]);
-
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        return (float) $query->sum('loan_repayment_schedules.total_due');
-    }
-
-    /**
-     * Amount allocated to instalments due within a period,
-     * using payments received within the same period.
-     */
-    private function allocatedToDueSchedules(
-        Carbon $paymentStart,
-        Carbon $paymentEnd,
-        Carbon $dueStart,
-        Carbon $dueEnd,
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable('loan_repayment_allocations') ||
-            !Schema::hasTable('loan_repayments') ||
-            !Schema::hasTable('loan_repayment_schedules') ||
-            !Schema::hasTable('loans')
-        ) {
-            return 0;
-        }
-
-        $query = DB::table('loan_repayment_allocations')
-            ->join(
-                'loan_repayments',
-                'loan_repayments.id',
-                '=',
-                'loan_repayment_allocations.loan_repayment_id'
-            )
-            ->join(
-                'loan_repayment_schedules',
-                'loan_repayment_schedules.id',
-                '=',
-                'loan_repayment_allocations.loan_repayment_schedule_id'
-            )
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_repayment_schedules.loan_id'
-            )
-            ->where('loan_repayments.status', 'posted')
-            ->whereBetween('loan_repayments.paid_at', [
-                $paymentStart,
-                $paymentEnd,
-            ])
-            ->whereBetween('loan_repayment_schedules.due_date', [
-                $dueStart->toDateString(),
-                $dueEnd->toDateString(),
-            ]);
-
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        return (float) $query->sum('loan_repayment_allocations.amount');
-    }
-
-    private function prepaymentAmount(
-        Carbon $start,
-        Carbon $end,
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable('loan_repayment_allocations') ||
-            !Schema::hasTable('loan_repayments') ||
-            !Schema::hasTable('loan_repayment_schedules') ||
-            !Schema::hasTable('loans')
-        ) {
-            return 0;
-        }
-
-        $query = DB::table('loan_repayment_allocations')
-            ->join(
-                'loan_repayments',
-                'loan_repayments.id',
-                '=',
-                'loan_repayment_allocations.loan_repayment_id'
-            )
-            ->join(
-                'loan_repayment_schedules',
-                'loan_repayment_schedules.id',
-                '=',
-                'loan_repayment_allocations.loan_repayment_schedule_id'
-            )
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_repayment_schedules.loan_id'
-            )
-            ->where('loan_repayments.status', 'posted')
-            ->whereBetween('loan_repayments.paid_at', [
-                $start,
-                $end,
-            ])
-            ->whereColumn(
-                'loan_repayments.paid_at',
-                '<',
-                'loan_repayment_schedules.due_date'
-            );
-
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        return (float) $query->sum('loan_repayment_allocations.amount');
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | DUES TODAY
-    |--------------------------------------------------------------------------
-    */
-
-    private function dueTodayStats(
-        array $branchIds,
-        bool $allBranches
-    ): array {
-        if (
-            !Schema::hasTable('loan_repayment_schedules') ||
-            !Schema::hasTable('loans')
-        ) {
-            return [
-                'amount' => 0,
-                'count' => 0,
-                'paid_percent' => 0,
-            ];
-        }
-
-        $query = DB::table('loan_repayment_schedules')
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_repayment_schedules.loan_id'
-            )
-            ->whereDate(
-                'loan_repayment_schedules.due_date',
-                Carbon::today()
-            );
-
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return [
-                    'amount' => 0,
-                    'count' => 0,
-                    'paid_percent' => 0,
-                ];
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        $schedules = $query->get([
-            'loan_repayment_schedules.total_due',
-            'loan_repayment_schedules.total_paid',
-        ]);
-
-        $due = (float) $schedules->sum('total_due');
-
-        $paid = (float) $schedules->sum('total_paid');
+        $due = (float) $rows->sum('total_due');
+        $paid = (float) $rows->sum('total_paid');
 
         return [
             'amount' => max(0, $due - $paid),
-            'count' => $schedules->count(),
-            'paid_percent' => $due > 0
-                ? min(100, ($paid / $due) * 100)
-                : 0,
+            'count' => $rows->count(),
+            'paid_percent' => $due > 0 ? min(100, ($paid / $due) * 100) : 0,
         ];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | PORTFOLIO AT RISK
-    |--------------------------------------------------------------------------
-    */
+    private function getParMetrics(float $outstanding): array
+    {
+        $buckets = ['days_1_30' => 0, 'days_31_60' => 0, 'days_61_90' => 0, 'days_90_plus' => 0];
+        $loans = [];
+        $nplLoans = [];
 
-    private function getParMetrics(
-        array $branchIds,
-        bool $allBranches,
-        float $outstanding
-    ): array {
-        $result = [
-            'days_1_30' => ['amount' => 0],
-            'days_31_60' => ['amount' => 0],
-            'days_61_90' => ['amount' => 0],
-            'days_90_plus' => ['amount' => 0],
-            'total_amount' => 0,
-            'arrears_loans' => 0,
-            'npl_loans' => 0,
-            'par_30_percent' => 0,
-        ];
-
-        if (
-            !Schema::hasTable('loan_repayment_schedules') ||
-            !Schema::hasTable('loans')
-        ) {
-            return $result;
-        }
-
-        $query = DB::table('loan_repayment_schedules')
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_repayment_schedules.loan_id'
-            )
-            ->whereDate(
+        $rows = $this->loanChild('loan_repayment_schedules')
+            ?->whereDate('loan_repayment_schedules.due_date', '<', Carbon::today())
+            ->whereRaw('(loan_repayment_schedules.total_due - loan_repayment_schedules.total_paid) > 0')
+            ->get([
+                'loans.id as loan_id',
                 'loan_repayment_schedules.due_date',
-                '<',
-                Carbon::today()
-            )
-            ->whereRaw(
-                '(loan_repayment_schedules.total_due - loan_repayment_schedules.total_paid) > 0'
-            );
-
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return $result;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        $rows = $query->get([
-            'loans.id as loan_id',
-            'loan_repayment_schedules.due_date',
-            'loan_repayment_schedules.total_due',
-            'loan_repayment_schedules.total_paid',
-        ]);
-
-        $loanIds = [];
-        $nplLoanIds = [];
+                'loan_repayment_schedules.total_due',
+                'loan_repayment_schedules.total_paid',
+            ]) ?? [];
 
         foreach ($rows as $row) {
-            $daysLate = Carbon::parse($row->due_date)
-                ->startOfDay()
-                ->diffInDays(Carbon::today()->startOfDay());
+            $days = Carbon::parse($row->due_date)->startOfDay()->diffInDays(Carbon::today());
+            $key = $days <= 30 ? 'days_1_30' : ($days <= 60 ? 'days_31_60' : ($days <= 90 ? 'days_61_90' : 'days_90_plus'));
 
-            $unpaid = max(
-                0,
-                (float) $row->total_due - (float) $row->total_paid
-            );
+            $buckets[$key] += (float) $row->total_due - (float) $row->total_paid;
+            $loans[$row->loan_id] = true;
 
-            if ($unpaid <= 0) {
-                continue;
-            }
-
-            $loanIds[] = $row->loan_id;
-
-            if ($daysLate <= 30) {
-                $result['days_1_30']['amount'] += $unpaid;
-            } elseif ($daysLate <= 60) {
-                $result['days_31_60']['amount'] += $unpaid;
-            } elseif ($daysLate <= 90) {
-                $result['days_61_90']['amount'] += $unpaid;
-            } else {
-                $result['days_90_plus']['amount'] += $unpaid;
-                $nplLoanIds[] = $row->loan_id;
+            if ($key === 'days_90_plus') {
+                $nplLoans[$row->loan_id] = true;
             }
         }
 
-        $result['total_amount'] =
-            $result['days_1_30']['amount'] +
-            $result['days_31_60']['amount'] +
-            $result['days_61_90']['amount'] +
-            $result['days_90_plus']['amount'];
-
-        $result['arrears_loans'] = count(array_unique($loanIds));
-
-        $result['npl_loans'] = count(array_unique($nplLoanIds));
-
-        $par30Amount =
-            $result['days_31_60']['amount'] +
-            $result['days_61_90']['amount'] +
-            $result['days_90_plus']['amount'] +
-            $result['days_1_30']['amount'];
-
-        $result['par_30_percent'] = $outstanding > 0
-            ? ($par30Amount / $outstanding) * 100
-            : 0;
-
-        return $result;
-    }
-
-    private function parBucket(
-        float $amount,
-        float $outstanding
-    ): array {
         return [
-            'amount' => $amount,
-            'percent' => $outstanding > 0
-                ? ($amount / $outstanding) * 100
-                : 0,
+            'buckets' => $buckets,
+            'total' => array_sum($buckets),
+            'arrears_loans' => count($loans),
+            'npl_loans' => count($nplLoans),
         ];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | MONTHLY TREND
-    |--------------------------------------------------------------------------
-    */
-
-    private function getMonthlyTrend(
-        array $branchIds,
-        bool $allBranches
-    ): array {
+    private function getMonthlyTrend(): array
+    {
+        $dateColumn = $this->has('loan_disbursements') && Schema::hasColumn('loan_disbursements', 'disbursed_at')
+            ? 'disbursed_at' : 'created_at';
         $months = [];
 
         for ($i = 5; $i >= 0; $i--) {
-            $date = Carbon::now()
-                ->startOfMonth()
-                ->subMonths($i);
-
-            $start = $date->copy()->startOfMonth();
-            $end = $date->copy()->endOfMonth();
+            $start = Carbon::now()->startOfMonth()->subMonths($i);
+            $end = $start->copy()->endOfMonth();
 
             $months[] = [
-                'label' => $date->format('M'),
-
-                'disbursed' => $this->monthlyDisbursements(
-                    $start,
-                    $end,
-                    $branchIds,
-                    $allBranches
-                ),
-
-                'collected' => $this->repaymentAmount(
-                    $start,
-                    $end,
-                    $branchIds,
-                    $allBranches
-                ),
+                'label' => $start->format('M'),
+                'disbursed' => (float) ($this->loanChild('loan_disbursements')
+                    ?->whereBetween("loan_disbursements.$dateColumn", [$start, $end])
+                    ->sum('loan_disbursements.amount') ?? 0),
+                'collected' => $this->repaymentAmount($start, $end),
             ];
         }
 
         return $months;
     }
 
-    private function monthlyDisbursements(
-        Carbon $start,
-        Carbon $end,
-        array $branchIds,
-        bool $allBranches
-    ): float {
-        if (
-            !Schema::hasTable('loan_disbursements') ||
-            !Schema::hasTable('loans')
-        ) {
+    /* ---------- Organisation ---------- */
+
+    private function countUnits(string $table, bool $all, ?array $where): int
+    {
+        if (! $this->has($table) || (! $all && ! $where)) {
             return 0;
         }
 
-        $dateColumn = Schema::hasColumn(
-            'loan_disbursements',
-            'disbursed_at'
-        ) ? 'disbursed_at' : 'created_at';
+        $query = DB::table($table);
+        $this->excludeDeleted($query, $table);
 
-        if (!Schema::hasColumn('loan_disbursements', $dateColumn)) {
-            return 0;
-        }
-
-        $query = DB::table('loan_disbursements')
-            ->join(
-                'loans',
-                'loans.id',
-                '=',
-                'loan_disbursements.loan_id'
-            )
-            ->whereBetween(
-                'loan_disbursements.'.$dateColumn,
-                [$start, $end]
-            );
-
-        if (Schema::hasColumn('loans', 'deleted_at')) {
-            $query->whereNull('loans.deleted_at');
-        }
-
-        if (!$allBranches) {
-            if (empty($branchIds)) {
-                return 0;
-            }
-
-            $query->whereIn('loans.branch_id', $branchIds);
-        }
-
-        return (float) $query->sum('loan_disbursements.amount');
+        return (int) ($all ? $query : $query->where($where))->count();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | ORGANISATION OVERVIEW
-    |--------------------------------------------------------------------------
-    */
-
-    private function getOrgUnits($user, array $scope): array
+    private function getOrgUnits($user, bool $all): array
     {
-        $type = 'Organisation units';
-        $items = collect();
+        [$type, $table, $column, $value] = match (true) {
+            $all => ['Regions', 'regions', null, null],
+            $user->region_id && ! $user->area_id => ['Areas', 'areas', 'region_id', $user->region_id],
+            $user->area_id && ! $user->branch_id => ['Branches', 'branches', 'area_id', $user->area_id],
+            (bool) $user->branch_id => ['Assigned branch', 'branches', 'id', $user->branch_id],
+            default => ['Organisation units', null, null, null],
+        };
 
-        if ($scope['all']) {
-            $type = 'Regions';
-
-            if (Schema::hasTable('regions')) {
-                $query = DB::table('regions');
-
-                $this->excludeDeleted($query, 'regions');
-
-                $items = $query
-                    ->orderBy('name')
-                    ->limit(10)
-                    ->get();
-            }
-        } elseif ($user->region_id && !$user->area_id) {
-            $type = 'Areas';
-
-            if (Schema::hasTable('areas')) {
-                $query = DB::table('areas')
-                    ->where('region_id', $user->region_id);
-
-                $this->excludeDeleted($query, 'areas');
-
-                $items = $query
-                    ->orderBy('name')
-                    ->limit(10)
-                    ->get();
-            }
-        } elseif ($user->area_id && !$user->branch_id) {
-            $type = 'Branches';
-
-            if (Schema::hasTable('branches')) {
-                $query = DB::table('branches')
-                    ->where('area_id', $user->area_id);
-
-                $this->excludeDeleted($query, 'branches');
-
-                $items = $query
-                    ->orderBy('name')
-                    ->limit(10)
-                    ->get();
-            }
-        } elseif ($user->branch_id) {
-            $type = 'Assigned branch';
-
-            if (Schema::hasTable('branches')) {
-                $query = DB::table('branches')
-                    ->where('id', $user->branch_id);
-
-                $this->excludeDeleted($query, 'branches');
-
-                $items = $query->limit(10)->get();
-            }
+        if (! $table || ! $this->has($table)) {
+            return ['type' => $type, 'items' => collect()];
         }
 
-        return [
-            'type' => $type,
-            'items' => $items,
-        ];
+        $query = DB::table($table);
+        $this->excludeDeleted($query, $table);
+
+        if ($column) {
+            $query->where($column, $value);
+        }
+
+        return ['type' => $type, 'items' => $query->orderBy('name')->limit(10)->get()];
     }
 
     private function getScopeLabel($user): string
     {
-        if ($user->hasAnyRole([
-            'super_admin',
-            'operations_manager',
-        ])) {
+        if ($user->hasAnyRole(['super_admin', 'operations_manager'])) {
             return 'Head Office · All regions';
         }
 
-        if ($user->branch_id && Schema::hasTable('branches')) {
-            $name = DB::table('branches')
-                ->where('id', $user->branch_id)
-                ->value('name');
+        foreach (['branch' => 'branches', 'area' => 'areas', 'region' => 'regions'] as $level => $table) {
+            $id = $user->{$level.'_id'};
 
-            return 'Branch · '.($name ?: 'Assigned branch');
-        }
+            if ($id && $this->has($table)) {
+                $name = DB::table($table)->where('id', $id)->value('name');
 
-        if ($user->area_id && Schema::hasTable('areas')) {
-            $name = DB::table('areas')
-                ->where('id', $user->area_id)
-                ->value('name');
-
-            return 'Area · '.($name ?: 'Assigned area');
-        }
-
-        if ($user->region_id && Schema::hasTable('regions')) {
-            $name = DB::table('regions')
-                ->where('id', $user->region_id)
-                ->value('name');
-
-            return 'Region · '.($name ?: 'Assigned region');
+                return ucfirst($level).' · '.($name ?: "Assigned $level");
+            }
         }
 
         return 'No organisational scope assigned';
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | SOFT DELETE HELPER
-    |--------------------------------------------------------------------------
-    */
-
     private function excludeDeleted($query, string $table): void
     {
-        if (
-            Schema::hasTable($table) &&
-            Schema::hasColumn($table, 'deleted_at')
-        ) {
+        if (Schema::hasTable($table) && Schema::hasColumn($table, 'deleted_at')) {
             $query->whereNull($table.'.deleted_at');
         }
     }

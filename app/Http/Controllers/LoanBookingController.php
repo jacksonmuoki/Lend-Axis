@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Loan;
 use App\Models\LoanApplication;
 use App\Models\LoanProduct;
 use App\Models\SavingsAccount;
@@ -32,6 +33,35 @@ class LoanBookingController extends Controller
             403,
             'Your account is not assigned to a branch.'
         );
+    }
+
+    /**
+     * Check whether the customer has an application
+     * still being processed or an outstanding loan.
+     */
+    private function hasExistingLoanRestriction(int $customerId): bool
+    {
+        $existingApplication = LoanApplication::query()
+            ->where('customer_id', $customerId)
+            ->whereIn('status', [
+                'draft',
+                'submitted',
+                'pending_branch_approval',
+                'pending_regional_approval',
+                'pending_super_admin_approval',
+                'approved',
+            ])
+            ->exists();
+
+        if ($existingApplication) {
+            return true;
+        }
+
+        return Loan::query()
+            ->where('customer_id', $customerId)
+            ->where('status', 'active')
+            ->where('outstanding_balance', '>', 0)
+            ->exists();
     }
 
     public function create()
@@ -115,22 +145,9 @@ class LoanBookingController extends Controller
             ], 422);
         }
 
-        $existingApplication = LoanApplication::query()
-            ->where('customer_id', $customer->id)
-            ->whereIn('status', [
-                'draft',
-                'submitted',
-                'pending_branch_approval',
-                'pending_regional_approval',
-                'pending_super_admin_approval',
-                'approved',
-                'disbursed',
-            ])
-            ->exists();
-
-        if ($existingApplication) {
+        if ($this->hasExistingLoanRestriction($customer->id)) {
             return response()->json([
-                'message' => 'This customer already has an application in progress or an approved/disbursed application.',
+                'message' => 'This customer already has an application in progress or an outstanding loan.',
             ], 422);
         }
 
@@ -233,6 +250,13 @@ class LoanBookingController extends Controller
                 ]);
             }
 
+            // Check existing applications and outstanding loans.
+            if ($this->hasExistingLoanRestriction($customer->id)) {
+                throw ValidationException::withMessages([
+                    'customer_id' => 'This customer already has an application in progress or an outstanding loan.',
+                ]);
+            }
+
             $amountCents = (int) round(
                 (float) $data['requested_amount'] * 100
             );
@@ -270,6 +294,7 @@ class LoanBookingController extends Controller
                 ]);
             }
 
+            // Validate active guarantors belonging to this customer.
             $guarantorIds = $data['guarantor_ids'] ?? [];
 
             $activeGuarantors = $customer->guarantorRecords()
@@ -291,25 +316,6 @@ class LoanBookingController extends Controller
                     'guarantor_ids' => 'This product requires at least '
                         . $product->minimum_guarantors
                         . ' active guarantor(s).',
-                ]);
-            }
-
-            $duplicate = LoanApplication::query()
-                ->where('customer_id', $customer->id)
-                ->whereIn('status', [
-                    'draft',
-                    'submitted',
-                    'pending_branch_approval',
-                    'pending_regional_approval',
-                    'pending_super_admin_approval',
-                    'approved',
-                    'disbursed',
-                ])
-                ->exists();
-
-            if ($duplicate) {
-                throw ValidationException::withMessages([
-                    'customer_id' => 'This customer already has an application in progress or an approved/disbursed application.',
                 ]);
             }
 
@@ -343,7 +349,11 @@ class LoanBookingController extends Controller
             $fee = number_format($feeCents / 100, 2, '.', '');
 
             /*
+<<<<<<< Updated upstream
              * Check and deduct savings BEFORE creating the application.
+=======
+             * Check and deduct savings before creating the application.
+>>>>>>> Stashed changes
              */
             $savingsAccount = SavingsAccount::query()
                 ->where('customer_id', $customer->id)
@@ -389,6 +399,9 @@ class LoanBookingController extends Controller
             /*
              * Deduct the full processing fee.
              */
+            $balanceBefore = null;
+            $balanceAfter = null;
+
             if ($feeCents > 0) {
                 $newBalanceCents = $balanceCents - $feeCents;
 
@@ -411,7 +424,7 @@ class LoanBookingController extends Controller
             }
 
             /*
-             * Create application only after fee affordability is confirmed.
+             * Create the loan application.
              */
             $application = LoanApplication::create([
                 'application_number' => $this->generateApplicationNumber(),
@@ -420,7 +433,12 @@ class LoanBookingController extends Controller
                 'branch_id' => $customer->branch_id,
                 'loan_officer_id' => $user->id,
                 'booked_by' => $user->id,
-                'requested_amount' => number_format($amountCents / 100, 2, '.', ''),
+                'requested_amount' => number_format(
+                    $amountCents / 100,
+                    2,
+                    '.',
+                    ''
+                ),
                 'repayment_term' => $data['repayment_term'],
                 'repayment_frequency' => $product->repayment_frequency,
                 'interest_rate' => $product->interest_rate,
@@ -457,6 +475,9 @@ class LoanBookingController extends Controller
                 ]);
             }
 
+            /*
+             * Attach selected active guarantors.
+             */
             foreach ($activeGuarantors as $guarantor) {
                 $application->guarantors()->attach($guarantor->id, [
                     'guarantee_amount' => 0,
@@ -470,7 +491,7 @@ class LoanBookingController extends Controller
             ->route('loan-applications.create')
             ->with(
                 'success',
-                'Loan application booked successfully. The full processing fee has been deducted from customer savings.'
+                'Loan application booked successfully.'
             )
             ->with('created_application_number', $application->application_number);
     }

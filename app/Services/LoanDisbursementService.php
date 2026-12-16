@@ -87,12 +87,27 @@ class LoanDisbursementService
                 ]);
             }
 
-            $firstPaymentDate = $data['first_payment_date'] ?? null;
+            // Record one consistent disbursement timestamp.
+            $disbursedAt = now();
 
-            if (! $firstPaymentDate) {
-                throw ValidationException::withMessages([
-                    'first_payment_date' => 'The first repayment date is required.',
-                ]);
+            /*
+             * Weekly loans:
+             * First repayment is automatically due seven days
+             * after the actual disbursement date.
+             */
+            if ($application->repayment_frequency === 'weekly') {
+                $firstPaymentDate = $disbursedAt
+                    ->copy()
+                    ->addWeek()
+                    ->toDateString();
+            } else {
+                $firstPaymentDate = $data['first_payment_date'] ?? null;
+
+                if (! $firstPaymentDate) {
+                    throw ValidationException::withMessages([
+                        'first_payment_date' => 'The first repayment date is required.',
+                    ]);
+                }
             }
 
             $paymentMethod = $data['payment_method'] ?? null;
@@ -149,7 +164,7 @@ class LoanDisbursementService
 
                 'first_payment_date' => $schedule['first_payment_date'],
                 'maturity_date' => $schedule['maturity_date'],
-                'disbursed_at' => now(),
+                'disbursed_at' => $disbursedAt,
                 'status' => 'active',
             ]);
 
@@ -160,7 +175,7 @@ class LoanDisbursementService
                 'payment_method' => $paymentMethod,
                 'reference' => $reference,
                 'disbursed_by' => $disbursedBy->id,
-                'disbursed_at' => now(),
+                'disbursed_at' => $disbursedAt,
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -173,7 +188,7 @@ class LoanDisbursementService
             $application->update([
                 'status' => 'disbursed',
                 'disbursed_amount' => $approvedAmount,
-                'disbursed_at' => now(),
+                'disbursed_at' => $disbursedAt,
                 'disbursement_method' => $paymentMethod,
                 'disbursement_reference' => $reference,
                 'disbursed_by' => $disbursedBy->id,
