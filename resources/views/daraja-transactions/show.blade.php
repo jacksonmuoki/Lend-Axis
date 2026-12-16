@@ -1,253 +1,884 @@
-
 @extends('layouts.app')
 
+@section('title', 'Daraja Transaction Details')
+@section('page-title', 'Daraja Transaction Details')
+@section('page-description', 'View transaction information, payment allocation, processing results and reconciliation history.')
+
 @section('content')
-<div class="mx-auto max-w-6xl space-y-6">
 
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-            <a href="{{ route('daraja.transactions.index') }}"
-               class="text-sm font-medium text-blue-600 hover:underline">
-                ← Back to transactions
-            </a>
+@php
+    $statusClass = match ($transaction->status) {
+        'successful' => 'dd-status-success',
+        'failed' => 'dd-status-failed',
+        'pending' => 'dd-status-pending',
+        'review' => 'dd-status-review',
+        'suspense' => 'dd-status-suspense',
+        default => 'dd-status-default',
+    };
 
-            <h1 class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-                Transaction Details
-            </h1>
+    $money = fn ($amount) => 'KES ' . number_format((float) ($amount ?? 0), 2);
+@endphp
 
-            <p class="mt-1 text-sm text-slate-500">
-                {{ $transaction->local_reference }}
-            </p>
+<style>
+    /* =========================================================
+       LENDAXIS - DARAJA TRANSACTION DETAILS
+    ========================================================= */
+
+    .daraja-details {
+        --dd-primary: #1e3a8a;
+        --dd-primary-hover: #172f70;
+        --dd-text: #243653;
+        --dd-muted: #526987;
+        --dd-border: #d6dfed;
+        --dd-header: #e4eaf6;
+        --dd-surface: #f3f6fc;
+        --dd-white: #ffffff;
+
+        width: 100%;
+        min-width: 0;
+        color: var(--dd-text);
+    }
+
+    .dark .daraja-details {
+        --dd-primary: #93b4ff;
+        --dd-primary-hover: #b0c7ff;
+        --dd-text: #e2eaf7;
+        --dd-muted: #9aacc6;
+        --dd-border: #34445e;
+        --dd-header: #202e45;
+        --dd-surface: #18253a;
+        --dd-white: #172338;
+    }
+
+    .daraja-details,
+    .daraja-details * {
+        box-sizing: border-box;
+    }
+
+    .daraja-details .dd-card {
+        min-width: 0;
+        background: var(--dd-white);
+        border: 1px solid var(--dd-border);
+        border-radius: 8px;
+    }
+
+    /* Compact transaction amount summary */
+
+    .daraja-details .dd-amount-card {
+    overflow: hidden;
+    padding: 14px 18px;
+    border: 1px solid #263b56;
+    border-radius: 8px;
+    background: #203047;
+    color: #ffffff;
+}
+
+    .dark .daraja-details .dd-amount-card {
+    border-color: #344a65;
+    background: #16263e;
+}
+
+    .daraja-details .dd-amount-top {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+    }
+
+    .daraja-details .dd-amount-main {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .daraja-details .dd-amount-label {
+        margin: 0;
+        color: #cbd8f1;
+        font-size: 10px;
+        line-height: 1.4;
+        font-weight: 600;
+    }
+
+    .daraja-details .dd-amount-value {
+        margin: 3px 0 0;
+        color: #ffffff;
+        font-size: 24px;
+        line-height: 1.25;
+        font-weight: 750;
+        letter-spacing: -.035em;
+        overflow-wrap: anywhere;
+    }
+
+    .daraja-details .dd-amount-actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-left: auto;
+    }
+
+    .daraja-details .dd-back-btn {
+        display: inline-flex;
+        min-height: 34px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 7px 11px;
+        border: 1px solid rgba(255,255,255,.35);
+        border-radius: 6px;
+        background: rgba(255,255,255,.12);
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: .15s ease;
+    }
+
+    .daraja-details .dd-back-btn:hover {
+        border-color: #ffffff;
+        background: rgba(255,255,255,.22);
+        color: #ffffff;
+    }
+
+    .daraja-details .dd-amount-divider {
+        height: 1px;
+        margin: 12px 0;
+        background: rgba(255,255,255,.18);
+    }
+
+    .daraja-details .dd-summary-label {
+        margin: 0;
+        color: #bdcbea;
+        font-size: 9px;
+        line-height: 1.4;
+        font-weight: 600;
+    }
+
+    .daraja-details .dd-summary-value {
+        margin: 3px 0 0;
+        color: #ffffff;
+        font-size: 11px;
+        line-height: 1.4;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    /* Status badges */
+
+    .daraja-details .dd-status {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 750;
+        white-space: nowrap;
+    }
+
+    .daraja-details .dd-status-success {
+        background: #e5f5eb;
+        color: #187343;
+    }
+
+    .daraja-details .dd-status-failed {
+        background: #fee9e9;
+        color: #b42318;
+    }
+
+    .daraja-details .dd-status-pending,
+    .daraja-details .dd-status-suspense {
+        background: #fff4dc;
+        color: #95600c;
+    }
+
+    .daraja-details .dd-status-review {
+        background: #fff0e5;
+        color: #b45309;
+    }
+
+    .daraja-details .dd-status-default {
+        background: #e7efff;
+        color: #2454a6;
+    }
+
+    .dark .daraja-details .dd-status-success {
+        background: #173c2d;
+        color: #86d9a9;
+    }
+
+    .dark .daraja-details .dd-status-failed {
+        background: #4b2227;
+        color: #fca5a5;
+    }
+
+    .dark .daraja-details .dd-status-pending,
+    .dark .daraja-details .dd-status-suspense {
+        background: #493819;
+        color: #f5ca72;
+    }
+
+    .dark .daraja-details .dd-status-review {
+        background: #4a2b1a;
+        color: #fdba74;
+    }
+
+    .dark .daraja-details .dd-status-default {
+        background: #1c345b;
+        color: #9bbcff;
+    }
+
+    /* Section headings */
+
+    .daraja-details .dd-section-heading {
+        margin: 0;
+        color: var(--dd-text);
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .daraja-details .dd-section-description {
+        margin-top: 4px;
+        color: var(--dd-muted);
+        font-size: 10px;
+        line-height: 1.5;
+    }
+
+    .daraja-details .dd-card-header {
+        padding: 15px 17px;
+        border-bottom: 1px solid var(--dd-border);
+    }
+
+    .daraja-details .dd-card-body {
+        padding: 17px;
+    }
+
+    /* Allocation cards */
+
+    .daraja-details .dd-allocation-card {
+        padding: 15px;
+    }
+
+    .daraja-details .dd-allocation-label {
+        color: var(--dd-muted);
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .daraja-details .dd-allocation-value {
+        margin-top: 8px;
+        color: var(--dd-text);
+        font-size: 19px;
+        line-height: 1.3;
+        font-weight: 750;
+        overflow-wrap: anywhere;
+    }
+
+    .daraja-details .dd-allocation-received {
+        color: var(--dd-primary);
+    }
+
+    .daraja-details .dd-allocation-allocated {
+        color: #16804b;
+    }
+
+    .daraja-details .dd-allocation-suspense {
+        color: #a66b12;
+    }
+
+    .dark .daraja-details .dd-allocation-allocated {
+        color: #72d6a0;
+    }
+
+    .dark .daraja-details .dd-allocation-suspense {
+        color: #f5ca72;
+    }
+
+    /* Information rows */
+
+    .daraja-details .dd-info-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .daraja-details .dd-info-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--dd-border);
+        font-size: 11px;
+    }
+
+    .daraja-details .dd-info-row:first-child {
+        padding-top: 0;
+    }
+
+    .daraja-details .dd-info-row:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .daraja-details .dd-info-label {
+        flex: 0 0 42%;
+        color: var(--dd-muted);
+    }
+
+    .daraja-details .dd-info-value {
+        min-width: 0;
+        color: var(--dd-text);
+        font-weight: 650;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    /* Processing result */
+
+    .daraja-details .dd-result-text {
+        margin-top: 10px;
+        color: var(--dd-muted);
+        font-size: 11px;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    /* Reconciliation table */
+
+    .daraja-details .dd-table-card {
+        overflow: hidden;
+    }
+
+    .daraja-details .dd-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .daraja-details .dd-table {
+        width: 100%;
+        min-width: 850px;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 11px;
+    }
+
+    .daraja-details .dd-table thead {
+        background: var(--dd-header);
+    }
+
+    .daraja-details .dd-table th {
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--dd-border);
+        color: var(--dd-muted);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .daraja-details .dd-table td {
+        padding: 13px 14px;
+        border-bottom: 1px solid var(--dd-border);
+        color: var(--dd-text);
+        vertical-align: top;
+    }
+
+    .daraja-details .dd-table tbody tr {
+        transition: background .12s ease;
+    }
+
+    .daraja-details .dd-table tbody tr:hover {
+        background: var(--dd-surface);
+    }
+
+    .daraja-details .dd-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .daraja-details .dd-table-main {
+        color: var(--dd-text);
+        font-weight: 700;
+    }
+
+    .daraja-details .dd-table-note {
+        margin-top: 5px;
+        color: var(--dd-muted);
+        font-size: 10px;
+        line-height: 1.5;
+        white-space: normal;
+    }
+
+    .daraja-details .dd-table-empty {
+        padding: 35px 15px !important;
+        color: var(--dd-muted) !important;
+        text-align: center;
+    }
+
+    /* Callback payload */
+
+    .daraja-details .dd-payload {
+        max-height: 390px;
+        margin: 15px 0 0;
+        padding: 15px;
+        overflow: auto;
+        border: 1px solid #263b35;
+        border-radius: 6px;
+        background: #101b18;
+        color: #9de2bd;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10px;
+        line-height: 1.7;
+        white-space: pre;
+        tab-size: 4;
+    }
+
+    .daraja-details .dd-payload::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+
+    .daraja-details .dd-payload::-webkit-scrollbar-thumb {
+        border-radius: 5px;
+        background: #40574c;
+    }
+
+    /* Responsive */
+
+    @media (max-width: 640px) {
+        .daraja-details .dd-amount-card {
+            padding: 12px 13px;
+        }
+
+        .daraja-details .dd-amount-top {
+            gap: 8px;
+        }
+
+        .daraja-details .dd-amount-value {
+            font-size: 20px;
+        }
+
+        .daraja-details .dd-back-btn {
+            min-height: 32px;
+            gap: 5px;
+            padding: 6px 8px;
+            font-size: 9px;
+        }
+
+        .daraja-details .dd-amount-actions {
+            gap: 5px;
+        }
+
+        .daraja-details .dd-status {
+            padding: 5px 7px;
+            font-size: 9px;
+        }
+
+        .daraja-details .dd-amount-divider {
+            margin: 10px 0;
+        }
+
+        .daraja-details .dd-info-row {
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .daraja-details .dd-info-label {
+            flex-basis: auto;
+        }
+
+        .daraja-details .dd-info-value {
+            text-align: left;
+        }
+
+        .daraja-details .dd-card-body {
+            padding: 14px;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .daraja-details .dd-amount-card {
+            padding: 11px;
+        }
+
+        .daraja-details .dd-amount-top {
+            gap: 5px;
+        }
+
+        .daraja-details .dd-amount-value {
+            font-size: 17px;
+        }
+
+        .daraja-details .dd-back-btn {
+            gap: 4px;
+            padding: 6px;
+            font-size: 8px;
+        }
+
+        .daraja-details .dd-status {
+            padding: 5px 6px;
+            font-size: 8px;
+        }
+
+        .daraja-details .dd-amount-actions {
+            gap: 4px;
+        }
+    }
+</style>
+
+<div class="daraja-details space-y-5">
+
+    {{-- Transaction Amount Summary --}}
+    <div class="dd-amount-card">
+
+        <div class="dd-amount-top">
+
+            <div class="dd-amount-main">
+                <p class="dd-amount-label">
+                    Transaction Amount
+                </p>
+
+                <h2 class="dd-amount-value">
+                    {{ $transaction->currency }} {{ number_format($transaction->amount, 2) }}
+                </h2>
+            </div>
+
+            {{-- Right-aligned status and back button --}}
+            <div class="dd-amount-actions">
+
+                <span class="dd-status {{ $statusClass }}">
+                    {{ ucfirst($transaction->status) }}
+                </span>
+
+                <a href="{{ route('daraja.transactions.index') }}"
+                   class="dd-back-btn">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    Back
+                </a>
+
+            </div>
+
         </div>
 
-        <span class="inline-flex w-fit rounded-full px-4 py-2 text-sm font-semibold
-            {{ $transaction->status === 'successful' ? 'bg-green-100 text-green-700' : ($transaction->status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700') }}">
-            {{ ucfirst($transaction->status) }}
-        </span>
-    </div>
+        <div class="dd-amount-divider"></div>
 
-    {{-- Amount --}}
-    <div class="rounded-xl bg-slate-900 p-6 text-white shadow-sm">
-        <p class="text-sm text-slate-300">Transaction Amount</p>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 
-        <h2 class="mt-2 text-3xl font-bold">
-            {{ $transaction->currency }} {{ number_format($transaction->amount, 2) }}
-        </h2>
-
-        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-                <p class="text-xs text-slate-400">Transaction Type</p>
-                <p class="mt-1 font-semibold">
+                <p class="dd-summary-label">Transaction Type</p>
+                <p class="dd-summary-value">
                     {{ strtoupper($transaction->transaction_type) }}
                 </p>
             </div>
 
             <div>
-                <p class="text-xs text-slate-400">Direction</p>
-                <p class="mt-1 font-semibold">
+                <p class="dd-summary-label">Direction</p>
+                <p class="dd-summary-value">
                     {{ ucfirst($transaction->direction) }}
                 </p>
             </div>
 
             <div>
-                <p class="text-xs text-slate-400">Transaction Date</p>
-                <p class="mt-1 font-semibold">
+                <p class="dd-summary-label">Transaction Date</p>
+                <p class="dd-summary-value">
                     {{ $transaction->transacted_at?->format('d M Y H:i:s') ?? 'Not available' }}
                 </p>
             </div>
+
         </div>
     </div>
 
-    {{-- Allocation --}}
+    {{-- C2B Allocation --}}
     @if($transaction->transaction_type === 'c2b')
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-                <p class="text-sm text-slate-500">Received</p>
-                <p class="mt-2 text-xl font-bold text-slate-900 dark:text-white">
-                    KES {{ number_format($transaction->amount, 2) }}
+
+        <div>
+            <div class="mb-3">
+                <h2 class="dd-section-heading">Payment Allocation</h2>
+                <p class="dd-section-description">
+                    Breakdown of the received payment and its allocation status.
                 </p>
             </div>
 
-            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-                <p class="text-sm text-slate-500">Allocated</p>
-                <p class="mt-2 text-xl font-bold text-green-600">
-                    KES {{ number_format($transaction->allocated_amount, 2) }}
-                </p>
-            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 
-            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-                <p class="text-sm text-slate-500">Suspense</p>
-                <p class="mt-2 text-xl font-bold text-amber-600">
-                    KES {{ number_format($transaction->suspense_amount, 2) }}
-                </p>
+                <div class="dd-card dd-allocation-card">
+                    <p class="dd-allocation-label">Received</p>
+                    <p class="dd-allocation-value dd-allocation-received">
+                        {{ $money($transaction->amount) }}
+                    </p>
+                </div>
+
+                <div class="dd-card dd-allocation-card">
+                    <p class="dd-allocation-label">Allocated</p>
+                    <p class="dd-allocation-value dd-allocation-allocated">
+                        {{ $money($transaction->allocated_amount) }}
+                    </p>
+                </div>
+
+                <div class="dd-card dd-allocation-card">
+                    <p class="dd-allocation-label">Suspense</p>
+                    <p class="dd-allocation-value dd-allocation-suspense">
+                        {{ $money($transaction->suspense_amount) }}
+                    </p>
+                </div>
+
             </div>
         </div>
+
     @endif
 
-    {{-- Transaction information --}}
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    {{-- Transaction and Customer Information --}}
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 
-        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-            <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">
-                Transaction Information
-            </h2>
+        {{-- Transaction Information --}}
+        <div class="dd-card">
 
-            <dl class="space-y-4 text-sm">
-                @foreach([
-                    'Local Reference' => $transaction->local_reference,
-                    'Safaricom Receipt' => $transaction->provider_receipt,
-                    'Conversation ID' => $transaction->conversation_id,
-                    'Originator Conversation ID' => $transaction->originator_conversation_id,
-                    'Account Reference' => $transaction->account_reference,
-                    'Phone Number' => $transaction->phone_number,
-                    'Result Code' => $transaction->result_code,
-                    'Processed At' => $transaction->processed_at?->format('d M Y H:i:s'),
-                ] as $label => $value)
-                    <div class="flex flex-col justify-between gap-1 border-b border-slate-100 pb-3 dark:border-slate-800 sm:flex-row">
-                        <dt class="text-slate-500">{{ $label }}</dt>
-                        <dd class="break-all font-medium text-slate-800 dark:text-slate-200">
-                            {{ $value ?: '—' }}
+            <div class="dd-card-header">
+                <h2 class="dd-section-heading">
+                    <i class="fa-solid fa-receipt mr-2 text-blue-700 dark:text-blue-300"></i>
+                    Transaction Information
+                </h2>
+                <p class="dd-section-description">
+                    Provider references and transaction processing details.
+                </p>
+            </div>
+
+            <div class="dd-card-body">
+                <dl class="dd-info-list">
+
+                    @foreach([
+                        'Local Reference' => $transaction->local_reference,
+                        'Safaricom Receipt' => $transaction->provider_receipt,
+                        'Conversation ID' => $transaction->conversation_id,
+                        'Originator Conversation ID' => $transaction->originator_conversation_id,
+                        'Account Reference' => $transaction->account_reference,
+                        'Phone Number' => $transaction->phone_number,
+                        'Result Code' => $transaction->result_code,
+                        'Processed At' => $transaction->processed_at?->format('d M Y H:i:s'),
+                    ] as $label => $value)
+
+                        <div class="dd-info-row">
+                            <dt class="dd-info-label">{{ $label }}</dt>
+
+                            <dd class="dd-info-value">
+                                {{ $value ?: '—' }}
+                            </dd>
+                        </div>
+
+                    @endforeach
+
+                </dl>
+            </div>
+        </div>
+
+        {{-- Customer and Loan Information --}}
+        <div class="dd-card">
+
+            <div class="dd-card-header">
+                <h2 class="dd-section-heading">
+                    <i class="fa-solid fa-user-group mr-2 text-blue-700 dark:text-blue-300"></i>
+                    Customer and Loan Information
+                </h2>
+                <p class="dd-section-description">
+                    Customer, loan and transaction ownership details.
+                </p>
+            </div>
+
+            <div class="dd-card-body">
+                <dl class="dd-info-list">
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Customer</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->customer
+                                ? trim($transaction->customer->first_name.' '.$transaction->customer->last_name)
+                                : 'Unmatched customer' }}
                         </dd>
                     </div>
-                @endforeach
-            </dl>
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Customer Number</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->customer?->customer_number ?? '—' }}
+                        </dd>
+                    </div>
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Loan Number</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->loan?->loan_number ?? 'Not linked' }}
+                        </dd>
+                    </div>
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Loan Application</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->loan_application_id ?? '—' }}
+                        </dd>
+                    </div>
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Repayment ID</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->loan_repayment_id ?? '—' }}
+                        </dd>
+                    </div>
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Initiated By</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->initiatedBy?->name ?? 'System / Callback' }}
+                        </dd>
+                    </div>
+
+                    <div class="dd-info-row">
+                        <dt class="dd-info-label">Loan Finalised At</dt>
+                        <dd class="dd-info-value">
+                            {{ $transaction->loan_finalized_at?->format('d M Y H:i:s') ?? 'Not finalised' }}
+                        </dd>
+                    </div>
+
+                </dl>
+            </div>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-            <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">
-                Customer and Loan Information
+    </div>
+
+    {{-- Processing Result --}}
+    <div class="dd-card">
+
+        <div class="dd-card-header">
+            <h2 class="dd-section-heading">
+                <i class="fa-solid fa-circle-info mr-2 text-blue-700 dark:text-blue-300"></i>
+                Processing Result
             </h2>
-
-            <dl class="space-y-4 text-sm">
-                <div>
-                    <dt class="text-slate-500">Customer</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->customer
-                            ? trim($transaction->customer->first_name.' '.$transaction->customer->last_name)
-                            : 'Unmatched customer' }}
-                    </dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Customer Number</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->customer?->customer_number ?? '—' }}
-                    </dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Loan Number</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->loan?->loan_number ?? 'Not linked' }}
-                    </dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Loan Application</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->loan_application_id ?? '—' }}
-                    </dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Repayment ID</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->loan_repayment_id ?? '—' }}
-                    </dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Initiated By</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->initiatedBy?->name ?? 'System / Callback' }}
-                    </dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Loan Finalised At</dt>
-                    <dd class="mt-1 font-medium text-slate-800 dark:text-white">
-                        {{ $transaction->loan_finalized_at?->format('d M Y H:i:s') ?? 'Not finalised' }}
-                    </dd>
-                </div>
-            </dl>
         </div>
+
+        <div class="dd-card-body">
+            <p class="dd-result-text">
+                {{ $transaction->result_description ?: 'No processing description available.' }}
+            </p>
+        </div>
+
     </div>
 
-    {{-- Result description --}}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-        <h2 class="font-semibold text-slate-900 dark:text-white">
-            Processing Result
-        </h2>
+    {{-- Reconciliation History --}}
+    <div class="dd-card dd-table-card">
 
-        <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {{ $transaction->result_description ?: 'No processing description available.' }}
-        </p>
-    </div>
-
-    {{-- Reconciliation history --}}
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-            <h2 class="font-semibold text-slate-900 dark:text-white">
+        <div class="dd-card-header">
+            <h2 class="dd-section-heading">
+                <i class="fa-solid fa-clock-rotate-left mr-2 text-blue-700 dark:text-blue-300"></i>
                 Reconciliation History
             </h2>
+
+            <p class="dd-section-description">
+                Recorded actions and changes made during transaction reconciliation.
+            </p>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-800">
-                    <tr class="text-left text-xs uppercase text-slate-500">
-                        <th class="px-5 py-3">Action</th>
-                        <th class="px-5 py-3">Previous Status</th>
-                        <th class="px-5 py-3">New Status</th>
-                        <th class="px-5 py-3">Amount</th>
-                        <th class="px-5 py-3">Performed By</th>
-                        <th class="px-5 py-3">Date</th>
+        <div class="dd-table-wrap">
+            <table class="dd-table">
+
+                <thead>
+                    <tr>
+                        <th>Action</th>
+                        <th>Previous Status</th>
+                        <th>New Status</th>
+                        <th>Amount</th>
+                        <th>Performed By</th>
+                        <th>Date</th>
                     </tr>
                 </thead>
 
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody>
+
                     @forelse($transaction->reconciliationLogs as $log)
+
                         <tr>
-                            <td class="px-5 py-4 font-medium text-slate-800 dark:text-white">
-                                {{ ucfirst(str_replace('_', ' ', $log->action)) }}
+
+                            <td>
+                                <p class="dd-table-main">
+                                    {{ ucfirst(str_replace('_', ' ', $log->action)) }}
+                                </p>
+
                                 @if($log->notes)
-                                    <p class="mt-1 text-xs font-normal text-slate-500">
+                                    <p class="dd-table-note">
                                         {{ $log->notes }}
                                     </p>
                                 @endif
                             </td>
-                            <td class="px-5 py-4">{{ $log->previous_status ?? '—' }}</td>
-                            <td class="px-5 py-4">{{ $log->new_status ?? '—' }}</td>
-                            <td class="px-5 py-4">
-                                {{ $log->amount !== null ? 'KES '.number_format((float)$log->amount, 2) : '—' }}
+
+                            <td>
+                                {{ $log->previous_status ?? '—' }}
                             </td>
-                            <td class="px-5 py-4">
+
+                            <td>
+                                {{ $log->new_status ?? '—' }}
+                            </td>
+
+                            <td class="whitespace-nowrap font-semibold">
+                                {{ $log->amount !== null ? $money($log->amount) : '—' }}
+                            </td>
+
+                            <td>
                                 {{ $log->performedBy?->name ?? 'System' }}
                             </td>
-                            <td class="whitespace-nowrap px-5 py-4">
+
+                            <td class="whitespace-nowrap">
                                 {{ $log->created_at?->format('d M Y H:i') }}
                             </td>
+
                         </tr>
+
                     @empty
+
                         <tr>
-                            <td colspan="6" class="px-5 py-8 text-center text-slate-500">
-                                No reconciliation activity recorded.
+                            <td colspan="6" class="dd-table-empty">
+                                <i class="fa-solid fa-clock-rotate-left mb-2 text-lg"></i>
+
+                                <p class="font-semibold">
+                                    No reconciliation activity recorded
+                                </p>
+
+                                <p class="mt-1 text-xs">
+                                    Reconciliation actions will appear here when recorded.
+                                </p>
                             </td>
                         </tr>
+
                     @endforelse
+
                 </tbody>
+
             </table>
         </div>
+
     </div>
 
-    {{-- Raw callback --}}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-        <h2 class="font-semibold text-slate-900 dark:text-white">
-            Safaricom Callback Payload
-        </h2>
+    {{-- Safaricom Callback Payload --}}
+    <div class="dd-card">
 
-        <pre class="mt-4 max-h-96 overflow-auto rounded-lg bg-slate-950 p-4 text-xs text-green-300">{{ json_encode($transaction->callback_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+        <div class="dd-card-header">
+            <h2 class="dd-section-heading">
+                <i class="fa-solid fa-code mr-2 text-blue-700 dark:text-blue-300"></i>
+                Safaricom Callback Payload
+            </h2>
+
+            <p class="dd-section-description">
+                Raw callback data received from the Safaricom integration.
+            </p>
+        </div>
+
+        <div class="dd-card-body">
+            <pre class="dd-payload">{{ json_encode($transaction->callback_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+        </div>
+
     </div>
 
 </div>
+
 @endsection
