@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', $record->name)
@@ -606,7 +605,8 @@
 
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {{-- Two columns on small screens, three on large screens --}}
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 
             <div class="lr-field">
                 <p class="lr-field-label">Name</p>
@@ -697,7 +697,7 @@
                 </div>
             </div>
 
-            <div class="lr-field sm:col-span-2 lg:col-span-3">
+            <div class="lr-field col-span-2 lg:col-span-3">
                 <p class="lr-field-label">Description</p>
                 <p class="lr-field-normal">
                     {{ $record->description ?: 'No description provided.' }}
