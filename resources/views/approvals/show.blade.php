@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Loan Application Review')
@@ -50,19 +49,6 @@
     $regionalManagerCanDecide = $isRegionalManager
         && $pendingStage === 'regional';
 
-    /*
-    |--------------------------------------------------------------------------
-    | Decision permissions
-    |--------------------------------------------------------------------------
-    | Super Admin can decide at any pending stage.
-    | Branch Managers can decide at the branch stage.
-    | Regional Managers can decide at the regional stage.
-    | Other users require their respective Spatie permissions.
-    |
-    | The controller must still enforce branch and regional access restrictions.
-    |--------------------------------------------------------------------------
-    */
-
     $canApprove = $isPending && (
         $isSuperAdmin
         || $branchManagerCanDecide
@@ -93,48 +79,54 @@
         'approved' => 'lr-status-approved',
         'rejected', 'returned' => 'lr-status-rejected',
         'disbursed' => 'lr-status-disbursed',
-        default => $isPending ? 'lr-status-pending' : '',
+        default => $isPending ? 'lr-status-pending' : 'lr-status-neutral',
     };
 
     $approvals = $application->approvals ?? collect();
     $approvalLogs = $application->approvalLogs ?? collect();
     $guarantors = $application->guarantors ?? collect();
+
+    $summaryTerm = $application->approved_term ?? $application->repayment_term;
+    $summaryFrequency = ucfirst($application->repayment_frequency ?? '');
 @endphp
 
 <style>
     .loan-review {
-        --lr-navy: #1e3a8a;
-        --lr-navy-dark: #172f70;
-        --lr-border: #cbd5e8;
+        --lr-primary: #1e3a8a;
+        --lr-primary-hover: #172f70;
+        --lr-text: #1e293b;
         --lr-muted: #64748b;
-        --lr-text: #243653;
+        --lr-border: #dbe3ef;
+        --lr-field-border: #e2e8f0;
         --lr-surface: #ffffff;
-        --lr-soft: #f3f6fc;
+        --lr-soft: #f8fafc;
+        --lr-icon-bg: #eff4ff;
         --lr-table-head: #e4eaf6;
-        --lr-table-row: #f3f6fc;
-        --lr-table-alt: #eaf0fa;
-        --lr-table-hover: #dce7f8;
+
         width: 100%;
         color: var(--lr-text);
     }
 
     .dark .loan-review {
-        --lr-border: #354761;
+        --lr-text: #e2e8f0;
         --lr-muted: #94a3b8;
-        --lr-text: #dbe5f4;
-        --lr-surface: #1e293b;
-        --lr-soft: #1b2940;
+        --lr-border: #334155;
+        --lr-field-border: #354761;
+        --lr-surface: #111c31;
+        --lr-soft: #17243a;
+        --lr-icon-bg: #1e3152;
         --lr-table-head: #172b50;
-        --lr-table-row: #1b2940;
-        --lr-table-alt: #202f49;
-        --lr-table-hover: #2a4063;
     }
 
     .loan-review .lr-card {
         background: var(--lr-surface);
         border: 1px solid var(--lr-border);
-        border-radius: 8px;
+        border-radius: 9px;
         box-shadow: none;
+    }
+
+    .loan-review .lr-section {
+        padding: 19px;
     }
 
     .loan-review .lr-heading {
@@ -145,10 +137,38 @@
         letter-spacing: -.025em;
     }
 
+    .loan-review .lr-section-heading {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        margin-bottom: 17px;
+        padding-bottom: 13px;
+        border-bottom: 1px solid var(--lr-border);
+    }
+
+    .loan-review .lr-section-icon {
+        display: flex;
+        width: 31px;
+        height: 31px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--lr-border);
+        border-radius: 7px;
+        background: var(--lr-icon-bg);
+        color: var(--lr-primary);
+    }
+
+    .dark .loan-review .lr-section-icon {
+        color: #bfdbfe;
+        border-color: #354b70;
+    }
+
     .loan-review .lr-section-title {
         color: var(--lr-text);
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 800;
+        line-height: 1.4;
     }
 
     .loan-review .lr-muted {
@@ -167,70 +187,186 @@
     }
 
     .loan-review .lr-back:hover {
-        color: var(--lr-navy);
+        color: var(--lr-primary);
     }
 
     .dark .loan-review .lr-back:hover {
         color: #93c5fd;
     }
 
-    .loan-review .lr-section {
-        padding: 19px;
+    /* Full-width application summary */
+
+    .loan-review .lr-summary-card {
+        width: 100%;
+        overflow: hidden;
     }
 
-    .loan-review .lr-section-heading {
+    .loan-review .lr-summary-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 17px;
+    }
+
+    .loan-review .lr-summary-identity {
         display: flex;
         align-items: center;
-        gap: 11px;
-        margin-bottom: 19px;
-        padding-bottom: 13px;
-        border-bottom: 1px solid var(--lr-border);
+        gap: 12px;
+        min-width: 0;
     }
 
-    .loan-review .lr-section-icon {
+    .loan-review .lr-summary-avatar {
         display: flex;
-        width: 35px;
-        height: 35px;
+        width: 42px;
+        height: 42px;
         flex-shrink: 0;
         align-items: center;
         justify-content: center;
-        border: 1px solid #cbd5e8;
-        border-radius: 7px;
-        background: #e4eaf6;
-        color: var(--lr-navy);
+        border: 1px solid var(--lr-border);
+        border-radius: 8px;
+        background: var(--lr-icon-bg);
+        color: var(--lr-primary);
+        font-size: 17px;
     }
 
-    .dark .loan-review .lr-section-icon {
-        background: #172b50;
-        border-color: #30496f;
+    .dark .loan-review .lr-summary-avatar {
         color: #bfdbfe;
+        border-color: #354b70;
+    }
+
+    .loan-review .lr-summary-name {
+        color: var(--lr-text);
+        font-size: 15px;
+        font-weight: 850;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .loan-review .lr-summary-number {
+        color: var(--lr-muted);
+        font-size: 11px;
+        font-weight: 650;
+        margin-top: 3px;
+        overflow-wrap: anywhere;
+    }
+
+    .loan-review .lr-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .loan-review .lr-summary-item {
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid var(--lr-field-border);
+        border-radius: 7px;
+        background: var(--lr-soft);
+    }
+
+    .loan-review .lr-summary-label {
+        color: var(--lr-muted);
+        font-size: 9px;
+        font-weight: 850;
+        letter-spacing: .055em;
+        line-height: 1.5;
+        text-transform: uppercase;
+    }
+
+    .loan-review .lr-summary-value {
+        margin-top: 6px;
+        color: var(--lr-text);
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    .loan-review .lr-summary-value.lr-summary-amount {
+        color: var(--lr-primary);
+        font-size: 15px;
+    }
+
+    .dark .loan-review .lr-summary-value.lr-summary-amount {
+        color: #93c5fd;
+    }
+
+    .loan-review .lr-summary-bottom {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        margin-top: 14px;
+        padding-top: 13px;
+        border-top: 1px solid var(--lr-border);
+    }
+
+    .loan-review .lr-summary-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--lr-muted);
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    /* Detail fields */
+
+    .loan-review .lr-info-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .loan-review .lr-info-item {
+        min-width: 0;
+        padding: 11px 12px;
+        border: 1px solid var(--lr-field-border);
+        border-radius: 8px;
+        background: var(--lr-soft);
     }
 
     .loan-review .lr-field-label {
         color: var(--lr-muted);
-        font-size: 11px;
-        font-weight: 600;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .055em;
+        line-height: 1.5;
+        text-transform: uppercase;
     }
 
     .loan-review .lr-field-value {
         margin-top: 5px;
         color: var(--lr-text);
         font-size: 12px;
-        font-weight: 700;
-        overflow-wrap: anywhere;
+        font-weight: 750;
         line-height: 1.6;
+        overflow-wrap: anywhere;
     }
+
+    .loan-review .lr-highlight-value {
+        color: var(--lr-primary);
+    }
+
+    .dark .loan-review .lr-highlight-value {
+        color: #93c5fd;
+    }
+
+    /* Status badges */
 
     .loan-review .lr-status {
         display: inline-flex;
-        align-items: center;
-        gap: 6px;
         width: fit-content;
-        padding: 7px 11px;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 8px;
         border: 1px solid transparent;
         border-radius: 6px;
         font-size: 10px;
         font-weight: 800;
+        line-height: 1.4;
         white-space: nowrap;
     }
 
@@ -258,6 +394,12 @@
         border-color: #bfdbfe;
     }
 
+    .loan-review .lr-status-neutral {
+        color: #475569;
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+    }
+
     .dark .loan-review .lr-status-approved {
         background: #052e16;
         color: #86efac;
@@ -282,19 +424,29 @@
         border-color: #1e40af;
     }
 
+    .dark .loan-review .lr-status-neutral {
+        background: #1e293b;
+        color: #cbd5e1;
+        border-color: #475569;
+    }
+
+    /* Subpanels */
+
     .loan-review .lr-subpanel {
-        padding: 13px;
-        border: 1px solid var(--lr-border);
-        border-radius: 7px;
+        padding: 12px;
+        border: 1px solid var(--lr-field-border);
+        border-radius: 8px;
         background: var(--lr-soft);
     }
+
+    /* Inputs */
 
     .loan-review .lr-input,
     .loan-review .lr-textarea {
         display: block;
         width: 100%;
-        border: 1px solid var(--lr-border);
-        border-radius: 6px;
+        border: 1px solid var(--lr-field-border);
+        border-radius: 7px;
         background: var(--lr-surface);
         color: var(--lr-text);
         font-size: 12px;
@@ -304,8 +456,8 @@
     }
 
     .loan-review .lr-input {
-        min-height: 40px;
-        padding: 9px 11px;
+        min-height: 39px;
+        padding: 8px 11px;
     }
 
     .loan-review .lr-textarea {
@@ -321,7 +473,7 @@
 
     .loan-review .lr-input:focus,
     .loan-review .lr-textarea:focus {
-        border: 1px solid var(--lr-navy);
+        border-color: var(--lr-primary);
         outline: none;
         box-shadow: none;
     }
@@ -336,18 +488,20 @@
         color: #94a3b8;
     }
 
+    /* Buttons */
+
     .loan-review .lr-primary-btn {
         display: inline-flex;
         width: 100%;
-        min-height: 42px;
+        min-height: 39px;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        padding: 10px 14px;
-        border: 1px solid var(--lr-navy);
-        border-radius: 6px;
-        background: var(--lr-navy);
-        color: #fff;
+        padding: 9px 13px;
+        border: 1px solid var(--lr-primary);
+        border-radius: 7px;
+        background: var(--lr-primary);
+        color: #ffffff;
         font-size: 12px;
         font-weight: 800;
         cursor: pointer;
@@ -355,14 +509,14 @@
     }
 
     .loan-review .lr-primary-btn:hover {
-        background: var(--lr-navy-dark);
-        border-color: var(--lr-navy-dark);
+        background: var(--lr-primary-hover);
+        border-color: var(--lr-primary-hover);
     }
 
     .loan-review .lr-approve-btn {
         background: #15803d;
         border-color: #15803d;
-        color: #fff;
+        color: #ffffff;
     }
 
     .loan-review .lr-approve-btn:hover {
@@ -414,11 +568,14 @@
         border-color: #b45309;
     }
 
+    /* Alerts */
+
     .loan-review .lr-alert {
-        padding: 13px 15px;
+        padding: 12px 14px;
         border: 1px solid;
-        border-radius: 7px;
+        border-radius: 8px;
         font-size: 12px;
+        line-height: 1.6;
     }
 
     .loan-review .lr-alert-success {
@@ -457,10 +614,12 @@
         border-color: #1e40af;
     }
 
+    /* Approval history */
+
     .loan-review .lr-timeline-item {
         display: flex;
-        gap: 12px;
-        padding-bottom: 17px;
+        gap: 11px;
+        padding-bottom: 16px;
     }
 
     .loan-review .lr-timeline-item:last-child {
@@ -469,15 +628,19 @@
 
     .loan-review .lr-timeline-icon {
         display: flex;
-        width: 32px;
-        height: 32px;
+        width: 31px;
+        height: 31px;
         flex-shrink: 0;
         align-items: center;
         justify-content: center;
         border: 1px solid var(--lr-border);
-        border-radius: 50%;
-        background: var(--lr-soft);
-        color: var(--lr-muted);
+        border-radius: 7px;
+        background: var(--lr-icon-bg);
+        color: var(--lr-primary);
+    }
+
+    .dark .loan-review .lr-timeline-icon {
+        color: #bfdbfe;
     }
 
     .loan-review .lr-divider {
@@ -488,13 +651,7 @@
         border-top: 1px solid var(--lr-border);
     }
 
-    .loan-review .lr-highlight-value {
-        color: var(--lr-navy);
-    }
-
-    .dark .loan-review .lr-highlight-value {
-        color: #93c5fd;
-    }
+    /* Decision panel */
 
     .loan-review .lr-decision-panel {
         width: 100%;
@@ -502,20 +659,21 @@
 
     .loan-review .lr-form-divider {
         border-top: 1px solid var(--lr-border);
-        padding-top: 17px;
+        padding-top: 16px;
     }
 
     .loan-review .lr-decision-actions {
         display: flex;
         flex-direction: column;
         gap: 15px;
-        margin-top: 20px;
+        margin-top: 18px;
     }
 
     .loan-review .lr-decision-label {
-        margin-bottom: 8px;
+        display: block;
+        margin-bottom: 7px;
         color: var(--lr-text);
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 800;
     }
 
@@ -523,6 +681,12 @@
         .loan-review .lr-decision-panel {
             position: sticky;
             top: 20px;
+        }
+    }
+
+    @media (max-width: 1024px) {
+        .loan-review .lr-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
 
@@ -539,6 +703,32 @@
             margin-bottom: 15px;
         }
 
+        .loan-review .lr-info-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 10px;
+        }
+
+        .loan-review .lr-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .loan-review .lr-summary-item {
+            padding: 10px;
+        }
+
+        .loan-review .lr-summary-value {
+            font-size: 12px;
+        }
+
+        .loan-review .lr-summary-value.lr-summary-amount {
+            font-size: 13px;
+        }
+
+        .loan-review .lr-summary-bottom {
+            gap: 9px 13px;
+        }
+
         .loan-review .lr-field-value {
             overflow-wrap: anywhere;
         }
@@ -546,22 +736,6 @@
 </style>
 
 <div class="loan-review mx-auto max-w-7xl space-y-5">
-
-    {{-- PAGE HEADER --}}
-    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-            <h1 class="lr-heading mt-3">Loan Application Review</h1>
-
-            <p class="lr-muted mt-1 text-xs font-semibold">
-                {{ $application->application_number ?: 'Application #' . $application->id }}
-            </p>
-        </div>
-
-        <span class="lr-status {{ $statusClass }}">
-            <i data-lucide="circle-dot" class="h-3.5 w-3.5"></i>
-            {{ ucwords(str_replace('_', ' ', $applicationStatus)) }}
-        </span>
-    </div>
 
     {{-- FLASH MESSAGES --}}
     @foreach(['success' => 'lr-alert-success', 'error' => 'lr-alert-error', 'info' => 'lr-alert-info'] as $key => $style)
@@ -583,6 +757,95 @@
             </ul>
         </div>
     @endif
+
+    {{-- FULL-WIDTH LOAN APPLICATION SUMMARY --}}
+    <section class="lr-card lr-section lr-summary-card">
+
+        <div class="lr-summary-top">
+            <div class="lr-summary-identity">
+                <div class="lr-summary-avatar">
+                    <i data-lucide="file-check-2" class="h-5 w-5"></i>
+                </div>
+
+                <div class="min-w-0">
+                    <h2 class="lr-section-title">Loan Application Summary</h2>
+
+                    <p class="lr-summary-name mt-1">
+                        {{ $customerName ?: 'Customer name unavailable' }}
+                    </p>
+
+                    <p class="lr-summary-number">
+                        {{ $application->application_number ?: 'Application #' . $application->id }}
+                        <span class="mx-1">·</span>
+                        {{ $customer?->customer_number ?? 'No customer number' }}
+                    </p>
+                </div>
+            </div>
+
+            <span class="lr-status {{ $statusClass }}">
+                <i data-lucide="circle-dot" class="h-3.5 w-3.5"></i>
+                {{ ucwords(str_replace('_', ' ', $applicationStatus)) }}
+            </span>
+        </div>
+
+        <div class="lr-summary-grid">
+
+            <div class="lr-summary-item">
+                <p class="lr-summary-label">Loan product</p>
+                <p class="lr-summary-value">
+                    {{ $application->product?->name ?? '—' }}
+                </p>
+            </div>
+
+            <div class="lr-summary-item">
+                <p class="lr-summary-label">Requested amount</p>
+                <p class="lr-summary-value lr-summary-amount">
+                    {{ $currencyCode }} {{ number_format((float) $application->requested_amount, 2) }}
+                </p>
+            </div>
+
+            <div class="lr-summary-item">
+                <p class="lr-summary-label">Approved amount</p>
+                <p class="lr-summary-value lr-summary-amount">
+                    {{ $currencyCode }} {{ number_format((float) ($application->approved_amount ?? 0), 2) }}
+                </p>
+            </div>
+
+            <div class="lr-summary-item">
+                <p class="lr-summary-label">Repayment term</p>
+                <p class="lr-summary-value">
+                    {{ $summaryTerm ?? '—' }}
+                    {{ $summaryFrequency }}
+                    {{ filled($summaryTerm) ? 'instalments' : '' }}
+                </p>
+            </div>
+
+        </div>
+
+        <div class="lr-summary-bottom">
+            <span class="lr-summary-meta">
+                <i data-lucide="map-pin" class="h-3.5 w-3.5"></i>
+                {{ $application->branch?->name ?? 'Branch unavailable' }}
+            </span>
+
+            <span class="lr-summary-meta">
+                <i data-lucide="user-round" class="h-3.5 w-3.5"></i>
+                {{ $application->loanOfficer?->name ?? 'Loan officer unavailable' }}
+            </span>
+
+            <span class="lr-summary-meta">
+                <i data-lucide="calendar-days" class="h-3.5 w-3.5"></i>
+                {{ $application->created_at?->format('d M Y') ?? 'Date unavailable' }}
+            </span>
+
+            <span class="lr-summary-meta">
+                <i data-lucide="wallet" class="h-3.5 w-3.5"></i>
+                Processing fee:
+                {{ $currencyCode }} {{ number_format((float) ($application->processing_fee_amount ?? 0), 2) }}
+            </span>
+        </div>
+
+    </section>
 
     {{-- SUPER ADMIN NOTICE --}}
     @if($isSuperAdmin && $isPending)
@@ -619,6 +882,16 @@
     {{-- REGIONAL MANAGER NOTICE --}}
     @if($regionalManagerCanDecide)
         <div class="lr-alert lr-alert-info">
+            <div class="flex items-start gap-3">
+                <i data-lucide="map-pinned" class="mt-0.5 h-5 w-5 shrink-0"></i>
+                <div>
+                    <p class="font-extrabold">Regional approval access</p>
+                    <p class="mt-1 leading-5">
+                        This application is awaiting regional approval.
+                        You can approve, reject or return it at this stage.
+                    </p>
+                </div>
+            </div>
         </div>
     @endif
 
@@ -639,37 +912,37 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-                    <div>
+                <div class="lr-info-grid">
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Customer name</p>
                         <p class="lr-field-value">{{ $customerName ?: '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Customer number</p>
                         <p class="lr-field-value">{{ $customer?->customer_number ?? '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Phone</p>
                         <p class="lr-field-value">{{ $customer?->phone ?? '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">National ID / Passport</p>
                         <p class="lr-field-value">
                             {{ $customer?->national_id ?? $customer?->passport_number ?? '—' }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Customer approval</p>
                         <p class="lr-field-value">
                             {{ ucfirst($customer?->approval_status ?? 'unknown') }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Loan limit</p>
                         <p class="lr-field-value">
                             {{ $currencyCode }} {{ number_format((float) ($customer?->loan_limit ?? 0), 2) }}
@@ -690,27 +963,27 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-                    <div>
+                <div class="lr-info-grid">
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Loan product</p>
                         <p class="lr-field-value">{{ $application->product?->name ?? '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Requested amount</p>
                         <p class="lr-field-value">
                             {{ $currencyCode }} {{ number_format((float) $application->requested_amount, 2) }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Approved amount</p>
                         <p class="lr-field-value lr-highlight-value">
                             {{ $currencyCode }} {{ number_format((float) ($application->approved_amount ?? 0), 2) }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Repayment term</p>
                         <p class="lr-field-value">
                             {{ $application->approved_term ?? $application->repayment_term }}
@@ -718,7 +991,7 @@
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Interest rate</p>
                         <p class="lr-field-value">
                             {{ number_format((float) $application->interest_rate, 2) }}%
@@ -726,31 +999,33 @@
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Interest method</p>
                         <p class="lr-field-value">
                             {{ ucwords(str_replace('_', ' ', $application->interest_method ?? '—')) }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Processing fee</p>
                         <p class="lr-field-value">
                             {{ $currencyCode }} {{ number_format((float) $application->processing_fee_amount, 2) }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Processing fee status</p>
-                        <span class="lr-status mt-1 {{ $processingFeeStatus === 'paid' ? 'lr-status-approved' : 'lr-status-pending' }}">
-                            {{ ucfirst($processingFeeStatus) }}
-                        </span>
+                        <div class="mt-1">
+                            <span class="lr-status {{ $processingFeeStatus === 'paid' ? 'lr-status-approved' : 'lr-status-pending' }}">
+                                {{ ucfirst($processingFeeStatus) }}
+                            </span>
+                        </div>
                     </div>
                 </div>
 
                 @if($application->loan_officer_notes)
-                    <div class="lr-subpanel mt-5">
-                        <p class="lr-field-label font-extrabold">Loan officer notes</p>
+                    <div class="lr-subpanel mt-4">
+                        <p class="lr-field-label">Loan officer notes</p>
                         <p class="mt-2 whitespace-pre-line text-xs leading-5" style="color: var(--lr-text);">
                             {{ $application->loan_officer_notes }}
                         </p>
@@ -770,37 +1045,37 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-                    <div>
+                <div class="lr-info-grid">
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Region</p>
                         <p class="lr-field-value">
                             {{ $application->branch?->area?->region?->name ?? '—' }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Area</p>
                         <p class="lr-field-value">
                             {{ $application->branch?->area?->name ?? '—' }}
                         </p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Branch</p>
                         <p class="lr-field-value">{{ $application->branch?->name ?? '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Loan officer</p>
                         <p class="lr-field-value">{{ $application->loanOfficer?->name ?? '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Booked by</p>
                         <p class="lr-field-value">{{ $application->bookedBy?->name ?? '—' }}</p>
                     </div>
 
-                    <div>
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Application date</p>
                         <p class="lr-field-value">
                             {{ $application->created_at?->format('d M Y, H:i') ?? '—' }}
@@ -841,7 +1116,9 @@
                             </div>
                         </div>
                     @empty
-                        <p class="lr-muted text-xs">No guarantors attached to this application.</p>
+                        <div class="lr-subpanel">
+                            <p class="lr-muted text-xs">No guarantors attached to this application.</p>
+                        </div>
                     @endforelse
                 </div>
             </section>
@@ -886,14 +1163,16 @@
                             </div>
                         </div>
                     @empty
-                        <p class="lr-muted text-xs">No approval decisions recorded yet.</p>
+                        <div class="lr-subpanel">
+                            <p class="lr-muted text-xs">No approval decisions recorded yet.</p>
+                        </div>
                     @endforelse
                 </div>
 
                 @if($approvalLogs->isNotEmpty())
                     <div class="lr-audit-panel mt-5 pt-5">
                         <div class="mb-4 flex items-center gap-2">
-                            <i data-lucide="shield-check" class="h-4 w-4" style="color: var(--lr-navy);"></i>
+                            <i data-lucide="shield-check" class="h-4 w-4" style="color: var(--lr-primary);"></i>
                             <h3 class="lr-section-title">Override and audit activity</h3>
                         </div>
 
@@ -944,7 +1223,7 @@
                         </div>
                     </div>
 
-                    <div class="lr-subpanel">
+                    <div class="lr-info-item">
                         <p class="lr-field-label">Current approval stage</p>
                         <p class="lr-field-value">
                             @if($pendingStage)
@@ -954,11 +1233,6 @@
                             @endif
                         </p>
                     </div>
-
-                    {{-- REGIONAL MANAGER STAGE NOTICE --}}
-                    @if($regionalManagerCanDecide)
-                        </div>
-                    @endif
 
                     {{-- DECISION BUTTONS --}}
                     @if($isPending && $hasDecisionPermission)
@@ -984,7 +1258,7 @@
                                         </div>
 
                                         <div>
-                                            <label for="approved_amount" class="lr-decision-label block">
+                                            <label for="approved_amount" class="lr-decision-label">
                                                 Approved amount (KES)
                                             </label>
 
@@ -1000,7 +1274,7 @@
                                         </div>
 
                                         <div>
-                                            <label for="approved_term" class="lr-decision-label block">
+                                            <label for="approved_term" class="lr-decision-label">
                                                 Approved repayment term
                                             </label>
 
@@ -1020,7 +1294,7 @@
                                     @endif
 
                                     <div>
-                                        <label for="approve_comments" class="lr-decision-label block">
+                                        <label for="approve_comments" class="lr-decision-label">
                                             Approval comments
                                         </label>
 
@@ -1049,7 +1323,7 @@
                                     @csrf
                                     @method('PATCH')
 
-                                    <label for="reject_comments" class="lr-decision-label block">
+                                    <label for="reject_comments" class="lr-decision-label">
                                         Rejection reason
                                     </label>
 
@@ -1078,7 +1352,7 @@
                                     @csrf
                                     @method('PATCH')
 
-                                    <label for="return_comments" class="lr-decision-label block">
+                                    <label for="return_comments" class="lr-decision-label">
                                         Return reason
                                     </label>
 

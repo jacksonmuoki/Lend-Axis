@@ -1,197 +1,533 @@
-
 @extends('layouts.app')
 
+@section('title', 'Loan Disbursements')
+
 @section('content')
-<div class="space-y-6">
 
-    {{-- Page heading --}}
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-            <p class="text-sm font-semibold text-[#1f5fa8]">Loans / Finance</p>
-            <h1 class="mt-1 text-2xl font-extrabold text-[#14233a]">
-                Loan Disbursements
-            </h1>
-            <p class="mt-1 text-sm text-[#66758a]">
-                Manage approved loans and monitor completed disbursements.
-            </p>
-        </div>
-    </div>
+<style>
+    .disbursements-page {
+        --dp-primary: #1e3a8a;
+        --dp-primary-hover: #172f70;
+        --dp-text: #1e293b;
+        --dp-muted: #64748b;
+        --dp-border: #dbe3ef;
+        --dp-field-border: #e2e8f0;
+        --dp-surface: #ffffff;
+        --dp-soft: #f8fafc;
+        --dp-icon-bg: #eff4ff;
+        --dp-table-head: #e4eaf6;
+        --dp-table-row: #f3f6fc;
+        --dp-table-alt: #eaf0fa;
+        --dp-table-hover: #dce7f8;
 
-    {{-- Flash messages --}}
+        width: 100%;
+        color: var(--dp-text);
+    }
+
+    .dark .disbursements-page {
+        --dp-text: #e2e8f0;
+        --dp-muted: #94a3b8;
+        --dp-border: #334155;
+        --dp-field-border: #354761;
+        --dp-surface: #111c31;
+        --dp-soft: #17243a;
+        --dp-icon-bg: #1e3152;
+        --dp-table-head: #172b50;
+        --dp-table-row: #1b2940;
+        --dp-table-alt: #202f49;
+        --dp-table-hover: #2a4063;
+    }
+
+    /* Page heading */
+
+    .disbursements-page .dp-heading {
+        color: var(--dp-text);
+        font-size: 22px;
+        line-height: 1.3;
+        font-weight: 800;
+        letter-spacing: -.025em;
+    }
+
+    .disbursements-page .dp-breadcrumb {
+        color: var(--dp-primary);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .055em;
+        text-transform: uppercase;
+    }
+
+    .dark .disbursements-page .dp-breadcrumb {
+        color: #93c5fd;
+    }
+
+    .disbursements-page .dp-muted {
+        color: var(--dp-muted);
+    }
+
+    /* Cards */
+
+    .disbursements-page .dp-card {
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid var(--dp-border);
+        border-radius: 9px;
+        background: var(--dp-surface);
+        box-shadow: none;
+    }
+
+    .disbursements-page .dp-summary-card {
+        padding: 17px;
+    }
+
+    .disbursements-page .dp-summary-icon {
+        display: flex;
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--dp-border);
+        border-radius: 7px;
+        background: var(--dp-icon-bg);
+        color: var(--dp-primary);
+    }
+
+    .dark .disbursements-page .dp-summary-icon {
+        color: #bfdbfe;
+    }
+
+    .disbursements-page .dp-summary-label {
+        color: var(--dp-muted);
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .disbursements-page .dp-summary-value {
+        margin-top: 12px;
+        color: var(--dp-text);
+        font-size: 26px;
+        line-height: 1.25;
+        font-weight: 800;
+        letter-spacing: -.025em;
+        overflow-wrap: anywhere;
+    }
+
+    .disbursements-page .dp-summary-description {
+        margin-top: 5px;
+        color: var(--dp-muted);
+        font-size: 10px;
+        font-weight: 600;
+    }
+
+    /* Section headings */
+
+    .disbursements-page .dp-section-header {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--dp-border);
+    }
+
+    .disbursements-page .dp-section-title {
+        color: var(--dp-text);
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .disbursements-page .dp-section-description {
+        margin-top: 4px;
+        color: var(--dp-muted);
+        font-size: 11px;
+    }
+
+    .disbursements-page .dp-section-count {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        padding: 5px 9px;
+        border: 1px solid #cbd5e8;
+        border-radius: 6px;
+        background: #eff4ff;
+        color: var(--dp-primary);
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .dark .disbursements-page .dp-section-count {
+        border-color: #354b70;
+        background: #1e3152;
+        color: #bfdbfe;
+    }
+
+    /* Tables */
+
+    .disbursements-page .dp-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .disbursements-page .dp-table thead {
+        background: var(--dp-table-head);
+    }
+
+    .disbursements-page .dp-table th {
+        padding: 11px 15px;
+        color: #526987;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .045em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .dark .disbursements-page .dp-table th {
+        color: #a9bddb;
+    }
+
+    .disbursements-page .dp-table tbody {
+        background: var(--dp-surface);
+    }
+
+    .disbursements-page .dp-table td {
+        padding: 12px 15px;
+        border-top: 1px solid var(--dp-border);
+        color: var(--dp-text);
+        font-size: 11px;
+        vertical-align: middle;
+    }
+
+    .disbursements-page .dp-table tbody tr {
+        transition: background .15s ease;
+    }
+
+    .disbursements-page .dp-table tbody tr:hover {
+        background: var(--dp-table-hover);
+    }
+
+    .disbursements-page .dp-cell-primary {
+        color: var(--dp-text);
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .disbursements-page .dp-cell-secondary {
+        margin-top: 4px;
+        color: var(--dp-muted);
+        font-size: 10px;
+        font-weight: 600;
+    }
+
+    .disbursements-page .dp-amount {
+        color: var(--dp-text);
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    /* Status */
+
+    .disbursements-page .dp-status {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 8px;
+        border: 1px solid #bbf7d0;
+        border-radius: 6px;
+        background: #f0fdf4;
+        color: #166534;
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .dark .disbursements-page .dp-status {
+        border-color: #166534;
+        background: #052e16;
+        color: #86efac;
+    }
+
+    /* Buttons */
+
+    .disbursements-page .dp-review-btn {
+        display: inline-flex;
+        min-height: 33px;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 7px 11px;
+        border: 1px solid var(--dp-primary);
+        border-radius: 6px;
+        background: var(--dp-primary);
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .disbursements-page .dp-review-btn:hover {
+        border-color: var(--dp-primary-hover);
+        background: var(--dp-primary-hover);
+    }
+
+    /* Alerts */
+
+    .disbursements-page .dp-alert {
+        padding: 11px 14px;
+        border: 1px solid;
+        border-radius: 7px;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .disbursements-page .dp-alert-success {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+        color: #166534;
+    }
+
+    .disbursements-page .dp-alert-error {
+        border-color: #fecaca;
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .disbursements-page .dp-alert-info {
+        border-color: #bfdbfe;
+        background: #eff6ff;
+        color: #1e40af;
+    }
+
+    .dark .disbursements-page .dp-alert-success {
+        border-color: #166534;
+        background: #052e16;
+        color: #86efac;
+    }
+
+    .dark .disbursements-page .dp-alert-error {
+        border-color: #991b1b;
+        background: #450a0a;
+        color: #fca5a5;
+    }
+
+    .dark .disbursements-page .dp-alert-info {
+        border-color: #1e40af;
+        background: #172554;
+        color: #bfdbfe;
+    }
+
+    /* Empty states */
+
+    .disbursements-page .dp-empty {
+        padding: 38px 20px;
+        text-align: center;
+    }
+
+    .disbursements-page .dp-empty-icon {
+        display: flex;
+        width: 48px;
+        height: 48px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto;
+        border: 1px solid var(--dp-border);
+        border-radius: 8px;
+        background: var(--dp-icon-bg);
+        color: var(--dp-primary);
+    }
+
+    .dark .disbursements-page .dp-empty-icon {
+        color: #bfdbfe;
+    }
+
+    .disbursements-page .dp-empty-title {
+        margin-top: 13px;
+        color: var(--dp-text);
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .disbursements-page .dp-empty-description {
+        max-width: 390px;
+        margin: 6px auto 0;
+        color: var(--dp-muted);
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    /* Pagination */
+
+    .disbursements-page .dp-pagination {
+        padding: 13px 17px;
+        border-top: 1px solid var(--dp-border);
+    }
+
+    .disbursements-page .dp-pagination nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .disbursements-page .dp-pagination svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .dark .disbursements-page .dp-pagination {
+        color: var(--dp-text);
+    }
+
+    @media (min-width: 640px) {
+        .disbursements-page .dp-section-header {
+            flex-direction: row;
+            align-items: center;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .disbursements-page .dp-heading {
+            font-size: 20px;
+        }
+
+        .disbursements-page .dp-summary-value {
+            font-size: 24px;
+        }
+
+        .disbursements-page .dp-table th,
+        .disbursements-page .dp-table td {
+            padding: 10px 12px;
+        }
+    }
+</style>
+
+<div class="disbursements-page mx-auto max-w-7xl space-y-5">
+
+    {{-- FLASH MESSAGES --}}
     @if(session('success'))
-        <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        <div class="dp-alert dp-alert-success">
             {{ session('success') }}
         </div>
     @endif
 
     @if(session('error'))
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div class="dp-alert dp-alert-error">
             {{ session('error') }}
         </div>
     @endif
 
     @if(session('info'))
-        <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+        <div class="dp-alert dp-alert-info">
             {{ session('info') }}
         </div>
     @endif
+    {{-- APPROVED APPLICATIONS --}}
+    <section class="dp-card">
 
-    {{-- Summary cards --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-
-        <div class="rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <p class="text-sm font-medium text-[#66758a]">Awaiting disbursement</p>
-                <span class="rounded-xl bg-blue-50 p-2 text-[#1f5fa8]">
-                    <i data-lucide="clock-3" class="h-5 w-5"></i>
-                </span>
-            </div>
-
-            <p class="mt-3 text-3xl font-extrabold text-[#14233a]">
-                {{ number_format($statistics['approved_count'] ?? 0) }}
-            </p>
-
-            <p class="mt-1 text-xs text-[#66758a]">
-                Finally approved applications
-            </p>
-        </div>
-
-        <div class="rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <p class="text-sm font-medium text-[#66758a]">Completed disbursements</p>
-                <span class="rounded-xl bg-green-50 p-2 text-[#1f8a5b]">
-                    <i data-lucide="check-circle-2" class="h-5 w-5"></i>
-                </span>
-            </div>
-
-            <p class="mt-3 text-3xl font-extrabold text-[#14233a]">
-                {{ number_format($statistics['disbursed_count'] ?? 0) }}
-            </p>
-
-            <p class="mt-1 text-xs text-[#66758a]">
-                Successfully disbursed loans
-            </p>
-        </div>
-
-        <div class="rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-1">
-            <div class="flex items-center justify-between">
-                <p class="text-sm font-medium text-[#66758a]">Total disbursed</p>
-                <span class="rounded-xl bg-teal-50 p-2 text-[#0f7c8a]">
-                    <i data-lucide="wallet" class="h-5 w-5"></i>
-                </span>
-            </div>
-
-            <p class="mt-3 text-3xl font-extrabold text-[#14233a]">
-                KES {{ number_format($statistics['total_disbursed'] ?? 0, 2) }}
-            </p>
-
-            <p class="mt-1 text-xs text-[#66758a]">
-                Total recorded disbursement value
-            </p>
-        </div>
-
-    </div>
-
-    {{-- Approved applications --}}
-    <div class="overflow-hidden rounded-[22px] border border-[#e2e8f0] bg-white shadow-sm">
-
-        <div class="flex flex-col justify-between gap-3 border-b border-[#e2e8f0] p-5 sm:flex-row sm:items-center">
+        <div class="dp-section-header">
             <div>
-                <h2 class="text-lg font-bold text-[#14233a]">
+                <h2 class="dp-section-title">
                     Ready for disbursement
                 </h2>
-                <p class="mt-1 text-sm text-[#66758a]">
+
+                <p class="dp-section-description">
                     Applications that have received final approval.
                 </p>
             </div>
 
-            <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#1f5fa8]">
+            <span class="dp-section-count">
                 {{ $approvedApplications->total() }} applications
             </span>
         </div>
 
         @if($approvedApplications->count())
+
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#e2e8f0]">
-                    <thead class="bg-[#f8fafc]">
+                <table class="dp-table min-w-full">
+                    <thead>
                         <tr>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Application
-                            </th>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Customer
-                            </th>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Product
-                            </th>
-                            <th class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Approved amount
-                            </th>
-                            <th class="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Term
-                            </th>
-                            <th class="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Status
-                            </th>
-                            <th class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Action
-                            </th>
+                            <th class="text-left">Application</th>
+                            <th class="text-left">Customer</th>
+                            <th class="text-left">Product</th>
+                            <th class="text-right">Approved amount</th>
+                            <th class="text-center">Term</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-right">Action</th>
                         </tr>
                     </thead>
 
-                    <tbody class="divide-y divide-[#e2e8f0] bg-white">
+                    <tbody>
                         @foreach($approvedApplications as $application)
-                            <tr class="transition hover:bg-[#f8fafc]">
-                                <td class="whitespace-nowrap px-5 py-4">
-                                    <p class="font-bold text-[#14233a]">
+                            <tr>
+                                {{-- Application --}}
+                                <td class="whitespace-nowrap">
+                                    <p class="dp-cell-primary">
                                         {{ $application->application_number }}
                                     </p>
-                                    <p class="mt-1 text-xs text-[#66758a]">
+
+                                    <p class="dp-cell-secondary">
                                         {{ $application->created_at?->format('d M Y') }}
                                     </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4">
-                                    <p class="font-semibold text-[#14233a]">
+                                {{-- Customer --}}
+                                <td class="whitespace-nowrap">
+                                    <p class="dp-cell-primary">
                                         {{ $application->customer?->first_name }}
                                         {{ $application->customer?->last_name }}
                                     </p>
-                                    <p class="mt-1 text-xs text-[#66758a]">
+
+                                    <p class="dp-cell-secondary">
                                         {{ $application->customer?->customer_number ?? '—' }}
                                     </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4">
-                                    <p class="font-medium text-[#14233a]">
+                                {{-- Product --}}
+                                <td class="whitespace-nowrap">
+                                    <p class="dp-cell-primary font-semibold">
                                         {{ $application->product?->name ?? '—' }}
                                     </p>
-                                    <p class="mt-1 text-xs text-[#66758a]">
+
+                                    <p class="dp-cell-secondary">
                                         {{ ucfirst($application->repayment_frequency) }}
                                     </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-right">
-                                    <p class="font-bold text-[#14233a]">
+                                {{-- Approved amount --}}
+                                <td class="whitespace-nowrap text-right">
+                                    <p class="dp-amount">
                                         KES {{ number_format((float) $application->approved_amount, 2) }}
                                     </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-center">
-                                    {{ $application->approved_term }}
-                                    {{ ucfirst($application->repayment_frequency) }}
+                                {{-- Term --}}
+                                <td class="whitespace-nowrap text-center">
+                                    <span class="font-semibold">
+                                        {{ $application->approved_term }}
+                                        {{ ucfirst($application->repayment_frequency) }}
+                                    </span>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-center">
-                                    <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+                                {{-- Status --}}
+                                <td class="whitespace-nowrap text-center">
+                                    <span class="dp-status">
+                                        <i data-lucide="check-circle-2" class="h-3 w-3"></i>
                                         Approved
                                     </span>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-right">
+                                {{-- Action --}}
+                                <td class="whitespace-nowrap text-right">
                                     <a href="{{ route('disbursements.show', $application) }}"
-                                       class="inline-flex items-center gap-2 rounded-xl bg-[#12305a] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#1f5fa8]">
+                                       class="dp-review-btn">
                                         Review
-                                        <i data-lucide="arrow-up-right" class="h-4 w-4"></i>
+                                        <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
                                     </a>
                                 </td>
                             </tr>
@@ -200,92 +536,100 @@
                 </table>
             </div>
 
-            <div class="border-t border-[#e2e8f0] p-5">
+            <div class="dp-pagination">
                 {{ $approvedApplications->links() }}
             </div>
+
         @else
-            <div class="px-6 py-14 text-center">
-                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eef3f9] text-[#1f5fa8]">
-                    <i data-lucide="wallet" class="h-7 w-7"></i>
+
+            <div class="dp-empty">
+                <div class="dp-empty-icon">
+                    <i data-lucide="wallet" class="h-6 w-6"></i>
                 </div>
 
-                <h3 class="mt-4 font-bold text-[#14233a]">
+                <h3 class="dp-empty-title">
                     No loans awaiting disbursement
                 </h3>
+            </div>
 
-                <p class="mx-auto mt-2 max-w-md text-sm text-[#66758a]">
-                    Applications will appear here after completing the required approval stages.
+        @endif
+
+    </section>
+
+    {{-- DISBURSEMENT HISTORY --}}
+    <section class="dp-card">
+
+        <div class="dp-section-header">
+            <div>
+                <h2 class="dp-section-title">
+                    Disbursement history
+                </h2>
+
+                <p class="dp-section-description">
+                    Recently completed loan disbursements.
                 </p>
             </div>
-        @endif
-    </div>
-
-    {{-- Recent disbursements --}}
-    <div class="overflow-hidden rounded-[22px] border border-[#e2e8f0] bg-white shadow-sm">
-
-        <div class="border-b border-[#e2e8f0] p-5">
-            <h2 class="text-lg font-bold text-[#14233a]">
-                Disbursement history
-            </h2>
-            <p class="mt-1 text-sm text-[#66758a]">
-                Recently completed loan disbursements.
-            </p>
         </div>
 
         @if($disbursements->count())
+
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#e2e8f0]">
-                    <thead class="bg-[#f8fafc]">
+                <table class="dp-table min-w-full">
+                    <thead>
                         <tr>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Loan
-                            </th>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Customer
-                            </th>
-                            <th class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Amount
-                            </th>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Method
-                            </th>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Disbursed by
-                            </th>
-                            <th class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-[#66758a]">
-                                Date
-                            </th>
+                            <th class="text-left">Loan</th>
+                            <th class="text-left">Customer</th>
+                            <th class="text-right">Amount</th>
+                            <th class="text-left">Method</th>
+                            <th class="text-left">Disbursed by</th>
+                            <th class="text-left">Date</th>
                         </tr>
                     </thead>
 
-                    <tbody class="divide-y divide-[#e2e8f0]">
+                    <tbody>
                         @foreach($disbursements as $disbursement)
-                            <tr class="hover:bg-[#f8fafc]">
-                                <td class="whitespace-nowrap px-5 py-4 font-bold text-[#14233a]">
-                                    {{ $disbursement->loan?->loan_number ?? '—' }}
+                            <tr>
+                                {{-- Loan --}}
+                                <td class="whitespace-nowrap">
+                                    <p class="dp-cell-primary">
+                                        {{ $disbursement->loan?->loan_number ?? '—' }}
+                                    </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4">
-                                    <p class="font-semibold text-[#14233a]">
+                                {{-- Customer --}}
+                                <td class="whitespace-nowrap">
+                                    <p class="dp-cell-primary font-semibold">
                                         {{ $disbursement->loan?->customer?->first_name }}
                                         {{ $disbursement->loan?->customer?->last_name }}
                                     </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-right font-bold text-[#14233a]">
-                                    KES {{ number_format((float) $disbursement->amount, 2) }}
+                                {{-- Amount --}}
+                                <td class="whitespace-nowrap text-right">
+                                    <p class="dp-amount">
+                                        KES {{ number_format((float) $disbursement->amount, 2) }}
+                                    </p>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-[#66758a]">
-                                    {{ strtoupper($disbursement->payment_method) }}
+                                {{-- Method --}}
+                                <td class="whitespace-nowrap">
+                                    <span class="font-semibold">
+                                        {{ strtoupper($disbursement->payment_method) }}
+                                    </span>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-[#66758a]">
-                                    {{ $disbursement->disbursedBy?->name ?? '—' }}
+                                {{-- Disbursed by --}}
+                                <td class="whitespace-nowrap">
+                                    <span class="font-semibold">
+                                        {{ $disbursement->disbursedBy?->name ?? '—' }}
+                                    </span>
                                 </td>
 
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-[#66758a]">
-                                    {{ $disbursement->disbursed_at?->format('d M Y, H:i') }}
+                                {{-- Date --}}
+                                <td class="whitespace-nowrap">
+                                    <span class="dp-muted">
+                                        {{ $disbursement->disbursed_at?->format('d M Y, H:i') }}
+                                    </span>
                                 </td>
                             </tr>
                         @endforeach
@@ -293,16 +637,30 @@
                 </table>
             </div>
 
-            <div class="border-t border-[#e2e8f0] p-5">
+            <div class="dp-pagination">
                 {{ $disbursements->links() }}
             </div>
+
         @else
-            <div class="px-6 py-10 text-center text-sm text-[#66758a]">
-                No disbursement records yet.
+
+            <div class="dp-empty">
+                <div class="dp-empty-icon">
+                    <i data-lucide="history" class="h-6 w-6"></i>
+                </div>
+
+                <h3 class="dp-empty-title">
+                    No disbursement records yet
+                </h3>
+
+                <p class="dp-empty-description">
+                    Completed loan disbursements will appear here.
+                </p>
             </div>
+
         @endif
 
-    </div>
+    </section>
 
 </div>
+
 @endsection

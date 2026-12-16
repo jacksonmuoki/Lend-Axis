@@ -1,20 +1,6 @@
-
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
-      x-data="{
-          showPassword: false,
-          theme: localStorage.getItem('lendaxis-theme') || 'light',
-          init() {
-              document.documentElement.classList.toggle('dark', this.theme === 'dark');
-          },
-          toggleTheme() {
-              this.theme = this.theme === 'dark' ? 'light' : 'dark';
-              document.documentElement.classList.toggle('dark', this.theme === 'dark');
-              localStorage.setItem('lendaxis-theme', this.theme);
-          }
-      }"
-      x-init="init()"
-      :class="theme === 'dark' ? 'dark' : ''">
+      x-data="{ showPassword: false }">
 
 <head>
     <meta charset="UTF-8">
@@ -31,7 +17,7 @@
         }
 
         /* =====================================================
-           LENDAXIS — SHARP NAVY AUTHENTICATION DESIGN
+           LENDAXIS — PROFESSIONAL NAVY AUTHENTICATION DESIGN
         ===================================================== */
 
         :root {
@@ -45,17 +31,6 @@
             --login-input-bg: #ffffff;
         }
 
-        :root.dark {
-            --login-primary: #5478d4;
-            --login-primary-dark: #3e62bd;
-            --login-bg: #0b1220;
-            --login-card: #111c30;
-            --login-text: #e8eef7;
-            --login-muted: #94a3b8;
-            --login-border: #334155;
-            --login-input-bg: #0f1a2d;
-        }
-
         html {
             min-height: 100%;
             background: var(--login-bg);
@@ -66,7 +41,8 @@
             margin: 0;
             background: var(--login-bg);
             color: var(--login-text);
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system,
+                         BlinkMacSystemFont, "Segoe UI", sans-serif;
             -webkit-font-smoothing: antialiased;
         }
 
@@ -88,12 +64,36 @@
         /* Login card */
 
         .login-card {
+            position: relative;
+            overflow: hidden;
             background: var(--login-card);
             border: 1px solid var(--login-border);
-            border-radius: 8px;
-            box-shadow: 0 8px 28px rgba(15, 23, 42, .055);
-            padding: 34px;
+            border-radius: 9px;
+            padding: 36px 34px;
             text-align: center;
+
+            /* Subtle professional shadow */
+            box-shadow:
+                0 2px 5px rgba(15, 23, 42, .025),
+                0 10px 25px rgba(15, 23, 42, .055),
+                0 24px 45px rgba(15, 23, 42, .025);
+        }
+
+        /* Navy-blue top accent */
+
+        .login-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(
+                90deg,
+                #172f70 0%,
+                #1e3a8a 45%,
+                #4166b5 100%
+            );
         }
 
         .login-heading {
@@ -110,10 +110,6 @@
             color: var(--login-muted);
             font-size: 13px;
             line-height: 1.5;
-        }
-
-        .login-muted {
-            color: var(--login-muted);
         }
 
         /* Form */
@@ -156,7 +152,7 @@
             min-height: 43px;
             padding: 11px 13px 11px 42px;
             border: 1px solid var(--login-border);
-            border-radius: 8px;
+            border-radius: 7px;
             background: var(--login-input-bg);
             color: var(--login-text);
             font-size: 12px;
@@ -240,19 +236,23 @@
             margin-top: 23px;
             padding: 11px 18px;
             border: 1px solid var(--login-primary);
-            border-radius: 8px;
+            border-radius: 7px;
             background: var(--login-primary);
             color: #ffffff;
             font-size: 12px;
             font-weight: 800;
             letter-spacing: .015em;
             cursor: pointer;
-            transition: background-color .15s ease, border-color .15s ease;
+            transition:
+                background-color .15s ease,
+                border-color .15s ease,
+                box-shadow .15s ease;
         }
 
         .login-button:hover {
             background: var(--login-primary-dark);
             border-color: var(--login-primary-dark);
+            box-shadow: 0 4px 10px rgba(30, 58, 138, .16);
         }
 
         .login-button:focus-visible {
@@ -264,35 +264,6 @@
             transform: translateY(1px);
         }
 
-        /* Theme toggle */
-
-        .login-theme-toggle {
-            position: absolute;
-            top: 22px;
-            right: 22px;
-            width: 39px;
-            height: 39px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid var(--login-border);
-            border-radius: 8px;
-            background: var(--login-card);
-            color: var(--login-muted);
-            cursor: pointer;
-            transition: background-color .15s ease, border-color .15s ease;
-        }
-
-        .login-theme-toggle:hover {
-            background: var(--login-bg);
-            color: var(--login-primary);
-        }
-
-        .login-theme-toggle:focus-visible {
-            outline: 2px solid var(--login-primary);
-            outline-offset: 2px;
-        }
-
         /* Error message */
 
         .login-error {
@@ -302,7 +273,7 @@
             margin-bottom: 20px;
             padding: 12px 13px;
             border: 1px solid #fecaca;
-            border-radius: 8px;
+            border-radius: 7px;
             background: #fef2f2;
             color: #b91c1c;
             font-size: 12px;
@@ -310,16 +281,10 @@
             text-align: left;
         }
 
-        .dark .login-error {
-            border-color: #7f1d1d;
-            background: #450a0a;
-            color: #fca5a5;
-        }
-
         /* Footer */
 
         .login-footer {
-            margin-top: 22px;
+            margin-top: 23px;
             color: var(--login-muted);
             font-size: 11px;
             text-align: center;
@@ -329,21 +294,18 @@
 
         @media (max-width: 480px) {
             .login-page {
-                padding: 65px 15px 30px;
+                padding: 30px 15px;
             }
 
             .login-card {
-                padding: 25px 20px;
-                box-shadow: none;
+                padding: 30px 20px;
+                box-shadow:
+                    0 3px 8px rgba(15, 23, 42, .035),
+                    0 10px 22px rgba(15, 23, 42, .05);
             }
 
             .login-heading {
                 font-size: 23px;
-            }
-
-            .login-theme-toggle {
-                top: 14px;
-                right: 14px;
             }
         }
     </style>
@@ -351,45 +313,7 @@
 
 <body class="antialiased">
 
-    <main class="login-page relative">
-
-        {{-- Theme switch --}}
-        <button
-            type="button"
-            @click="toggleTheme()"
-            class="login-theme-toggle"
-            aria-label="Toggle colour theme"
-            title="Toggle theme">
-
-            <svg
-                x-show="theme === 'light'"
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.8">
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/>
-            </svg>
-
-            <svg
-                x-cloak
-                x-show="theme === 'dark'"
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.8">
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/>
-            </svg>
-        </button>
+    <main class="login-page">
 
         <div class="login-wrapper">
 

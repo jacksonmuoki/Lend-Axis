@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Customer Approvals')
@@ -9,13 +8,6 @@
 
 @php
     $filter = $filter ?? request('filter', 'pending');
-
-    $approvalStatus = [
-        'pending' => 'Pending',
-        'approved' => 'Approved',
-        'rejected' => 'Rejected',
-        'all' => 'All customers',
-    ];
 @endphp
 
 <style>
@@ -30,7 +22,6 @@
         --approval-muted: #64748b;
         --approval-border: #dbe2ea;
         --approval-surface: #ffffff;
-        --approval-subtle: #f8fafc;
         --approval-radius: 8px;
         color: var(--approval-text);
     }
@@ -62,7 +53,7 @@
         line-height: 1.5;
     }
 
-    /* Filters */
+    /* Search */
 
     .approvals-page .approval-toolbar {
         display: flex;
@@ -96,8 +87,8 @@
         display: block;
         width: 100%;
         min-width: 0;
-        height: 38px;
         min-height: 38px;
+        height: 38px;
         padding: 0 11px;
         border: 1px solid #cbd5e1;
         border-radius: var(--approval-radius);
@@ -107,7 +98,7 @@
         font-weight: 500;
         outline: none;
         box-shadow: none !important;
-        transition: border-color .15s ease, background-color .15s ease;
+        transition: border-color .15s ease;
     }
 
     .approvals-page .approval-search {
@@ -125,137 +116,9 @@
 
     .approvals-page .approval-field:focus,
     .approvals-page .approval-field:focus-visible {
-        border: 1px solid var(--approval-navy) !important;
+        border-color: var(--approval-navy) !important;
         outline: none !important;
         box-shadow: none !important;
-    }
-
-    .approvals-page .approval-filter {
-        flex: 0 0 145px;
-        width: 145px;
-    }
-
-    /* Custom status dropdown */
-
-    .approvals-page .approval-select {
-        position: relative;
-        width: 100%;
-    }
-
-    .approvals-page .approval-select-trigger {
-        display: flex;
-        width: 100%;
-        height: 38px;
-        min-height: 38px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 0 11px;
-        border: 1px solid #cbd5e1;
-        border-radius: var(--approval-radius);
-        background: #ffffff;
-        color: #334155;
-        font-size: 12px;
-        font-weight: 600;
-        line-height: normal;
-        text-align: left;
-        cursor: pointer;
-        outline: none;
-        box-shadow: none !important;
-        transition: border-color .15s ease, background-color .15s ease;
-    }
-
-    .approvals-page .approval-select-trigger:hover {
-        border-color: #94a3b8;
-    }
-
-    .approvals-page .approval-select-trigger:focus,
-    .approvals-page .approval-select-trigger:focus-visible,
-    .approvals-page .approval-select.open .approval-select-trigger {
-        border: 1px solid var(--approval-navy) !important;
-        outline: none !important;
-        box-shadow: none !important;
-    }
-
-    .approvals-page .approval-select-label {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .approvals-page .approval-select-arrow {
-        flex-shrink: 0;
-        color: #64748b;
-        transition: transform .15s ease;
-    }
-
-    .approvals-page .approval-select.open .approval-select-arrow {
-        transform: rotate(180deg);
-        color: var(--approval-navy);
-    }
-
-    .approvals-page .approval-select-menu {
-        position: absolute;
-        z-index: 100;
-        top: calc(100% + 5px);
-        left: 0;
-        width: 100%;
-        max-height: 235px;
-        overflow-y: auto;
-        padding: 5px;
-        border: 1px solid var(--approval-navy);
-        border-radius: 7px;
-        background: #ffffff;
-        box-shadow: none !important;
-    }
-
-    .approvals-page .approval-select-menu[hidden] {
-        display: none !important;
-    }
-
-    .approvals-page .approval-select-option {
-        display: flex;
-        width: 100%;
-        min-height: 35px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 7px 9px;
-        border: 1px solid transparent;
-        border-radius: 5px;
-        background: #ffffff;
-        color: #475569;
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 1.4;
-        text-align: left;
-        cursor: pointer;
-        outline: none;
-        box-shadow: none !important;
-        transition: background-color .12s ease, color .12s ease;
-    }
-
-    .approvals-page .approval-select-option:hover,
-    .approvals-page .approval-select-option:focus-visible,
-    .approvals-page .approval-select-option.selected {
-        background: #eff4ff;
-        color: var(--approval-navy);
-        outline: none;
-    }
-
-    .approvals-page .approval-select-option.selected {
-        font-weight: 800;
-    }
-
-    .approvals-page .approval-option-check {
-        display: none;
-        flex-shrink: 0;
-        color: var(--approval-navy);
-    }
-
-    .approvals-page .approval-select-option.selected .approval-option-check {
-        display: block;
     }
 
     /* Buttons */
@@ -430,7 +293,7 @@
         color: #b91c1c;
     }
 
-    /* Status labels */
+    /* Status */
 
     .approvals-page .approval-status {
         display: inline-flex;
@@ -443,12 +306,6 @@
         font-size: 10px;
         font-weight: 800;
         white-space: nowrap;
-    }
-
-    .approvals-page .status-pending {
-        color: #92400e;
-        background: #fffbeb;
-        border-color: #fde68a;
     }
 
     .approvals-page .status-approved {
@@ -465,7 +322,6 @@
 
     /* =========================================================
        THREE-DOT ACTION MENU
-       Fixed positioning prevents clipping by table overflow.
     ========================================================= */
 
     .approvals-page .approval-action-cell {
@@ -571,8 +427,7 @@
         color: #15803d;
     }
 
-    .approvals-page .approval-menu-item.approve-item:hover,
-    .approvals-page .approval-menu-item.approve-item:focus-visible {
+    .approvals-page .approval-menu-item.approve-item:hover {
         background: #f0fdf4;
         color: #166534;
     }
@@ -581,8 +436,7 @@
         color: #b91c1c;
     }
 
-    .approvals-page .approval-menu-item.reject-item:hover,
-    .approvals-page .approval-menu-item.reject-item:focus-visible {
+    .approvals-page .approval-menu-item.reject-item:hover {
         background: #fef2f2;
         color: #991b1b;
     }
@@ -605,28 +459,273 @@
         background: #e2e8f0;
     }
 
-    .approvals-page .reject-form {
-        width: 230px;
-        max-width: 100%;
-        margin-top: 9px;
-        margin-left: auto;
-        text-align: left;
+    /* =========================================================
+       APPROVAL / REJECTION POPUP
+    ========================================================= */
+
+    .approvals-page .approval-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(2px);
     }
 
-    .approvals-page .reject-form textarea {
-        height: auto;
-        min-height: 76px;
-        padding: 9px 11px;
-        resize: vertical;
-    }
-
-    .approvals-page .reject-form .approval-button {
-        width: 100%;
-        margin-top: 7px;
-    }
-
-    .approvals-page .reject-form[hidden] {
+    .approvals-page .approval-modal[hidden] {
         display: none !important;
+    }
+
+    .approvals-page .approval-modal-dialog {
+        position: relative;
+        width: 100%;
+        max-width: 450px;
+        max-height: calc(100vh - 36px);
+        overflow-y: auto;
+        border: 1px solid #dbe2ea;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #172033;
+        box-shadow: 0 18px 55px rgba(15, 23, 42, .25);
+        animation: approvalModalIn .16s ease-out;
+    }
+
+    @keyframes approvalModalIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(.985);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .approvals-page .approval-modal-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 20px 20px 16px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .approvals-page .approval-modal-icon {
+        display: flex;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+    }
+
+    .approvals-page .approval-modal-icon svg {
+        width: 21px;
+        height: 21px;
+    }
+
+    .approvals-page .approval-modal-icon.approve-icon {
+        color: #15803d;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+    }
+
+    .approvals-page .approval-modal-icon.reject-icon {
+        color: #b91c1c;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+    }
+
+    .approvals-page .approval-modal-title {
+        margin: 0;
+        color: #172033;
+        font-size: 15px;
+        font-weight: 800;
+        line-height: 1.4;
+    }
+
+    .approvals-page .approval-modal-description {
+        margin-top: 4px;
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.55;
+    }
+
+    .approvals-page .approval-modal-close {
+        display: inline-flex;
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        align-items: center;
+        justify-content: center;
+        margin-left: auto;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+    }
+
+    .approvals-page .approval-modal-close:hover {
+        border-color: #e2e8f0;
+        background: #f8fafc;
+        color: #172033;
+    }
+
+    .approvals-page .approval-modal-close svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    .approvals-page .approval-modal-body {
+        padding: 18px 20px 20px;
+    }
+
+    .approvals-page .approval-modal-customer {
+        margin-bottom: 15px;
+        padding: 11px 12px;
+        border: 1px solid #dbe2ea;
+        border-radius: 7px;
+        background: #f8fafc;
+    }
+
+    .approvals-page .approval-modal-customer-label {
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .approvals-page .approval-modal-customer-name {
+        margin-top: 3px;
+        color: #172033;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .approvals-page .approval-modal-customer-number {
+        margin-top: 2px;
+        color: #64748b;
+        font-size: 11px;
+    }
+
+    .approvals-page .approval-modal-label {
+        display: block;
+        margin-bottom: 6px;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .approvals-page .approval-modal-textarea {
+        display: block;
+        width: 100%;
+        min-height: 110px;
+        padding: 10px 11px;
+        resize: vertical;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #334155;
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.5;
+        outline: none;
+        box-shadow: none !important;
+        transition: border-color .15s ease;
+    }
+
+    .approvals-page .approval-modal-textarea::placeholder {
+        color: #94a3b8;
+    }
+
+    .approvals-page .approval-modal-textarea:focus {
+        border-color: var(--approval-navy);
+        outline: none;
+        box-shadow: none !important;
+    }
+
+    .approvals-page .approval-modal-hint {
+        margin-top: 6px;
+        color: #64748b;
+        font-size: 10px;
+        line-height: 1.5;
+    }
+
+    .approvals-page .approval-modal-warning {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 13px;
+        padding: 10px 11px;
+        border: 1px solid #fde68a;
+        border-radius: 7px;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .approvals-page .approval-modal-warning svg {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 15px;
+        margin-top: 1px;
+    }
+
+    /* Modal buttons: Cancel left, Confirm right */
+
+    .approvals-page .approval-modal-actions {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 10px;
+        width: 100%;
+        margin-top: 18px;
+    }
+
+    .approvals-page .approval-modal-actions .approval-button {
+        flex: 0 1 auto;
+        min-width: 120px;
+    }
+
+    .approvals-page .approval-modal-cancel {
+        color: #475569;
+        background: #ffffff;
+        border-color: #cbd5e1;
+    }
+
+    .approvals-page .approval-modal-cancel:hover {
+        background: #f8fafc;
+        border-color: #94a3b8;
+    }
+
+    .approvals-page .approval-modal-confirm-approve {
+        color: #ffffff;
+        background: #15803d;
+        border-color: #15803d;
+    }
+
+    .approvals-page .approval-modal-confirm-approve:hover {
+        background: #166534;
+        border-color: #166534;
+    }
+
+    .approvals-page .approval-modal-confirm-reject {
+        color: #ffffff;
+        background: #b91c1c;
+        border-color: #b91c1c;
+    }
+
+    .approvals-page .approval-modal-confirm-reject:hover {
+        background: #991b1b;
+        border-color: #991b1b;
     }
 
     /* Empty state */
@@ -659,14 +758,15 @@
         box-shadow: none !important;
     }
 
-    /* Dark mode */
+    /* =========================================================
+       DARK MODE
+    ========================================================= */
 
     .dark .approvals-page {
         --approval-text: #e2e8f0;
         --approval-muted: #94a3b8;
         --approval-border: #334155;
         --approval-surface: #172033;
-        --approval-subtle: #202c40;
         color: var(--approval-text);
     }
 
@@ -675,8 +775,7 @@
         border-color: var(--approval-border);
     }
 
-    .dark .approvals-page .approval-field,
-    .dark .approvals-page .approval-select-trigger {
+    .dark .approvals-page .approval-field {
         background: #111c2e;
         border-color: #475569;
         color: #e2e8f0;
@@ -686,33 +785,8 @@
         color: #64748b;
     }
 
-    .dark .approvals-page .approval-field:focus,
-    .dark .approvals-page .approval-field:focus-visible,
-    .dark .approvals-page .approval-select-trigger:focus,
-    .dark .approvals-page .approval-select-trigger:focus-visible,
-    .dark .approvals-page .approval-select.open .approval-select-trigger {
+    .dark .approvals-page .approval-field:focus {
         border-color: #8eaff0 !important;
-    }
-
-    .dark .approvals-page .approval-select-menu {
-        background: #172033;
-        border-color: #8eaff0;
-    }
-
-    .dark .approvals-page .approval-select-option {
-        background: #172033;
-        color: #cbd5e1;
-    }
-
-    .dark .approvals-page .approval-select-option:hover,
-    .dark .approvals-page .approval-select-option:focus-visible,
-    .dark .approvals-page .approval-select-option.selected {
-        background: #263a5b;
-        color: #bfdbfe;
-    }
-
-    .dark .approvals-page .approval-option-check {
-        color: #bfdbfe;
     }
 
     .dark .approvals-page .approval-table-wrap {
@@ -767,12 +841,6 @@
         border-color: #991b1b;
     }
 
-    .dark .approvals-page .status-pending {
-        color: #fcd34d;
-        background: #422006;
-        border-color: #78350f;
-    }
-
     .dark .approvals-page .status-approved {
         color: #86efac;
         background: #052e16;
@@ -808,8 +876,7 @@
         color: #cbd5e1;
     }
 
-    .dark .approvals-page .approval-menu-item:hover,
-    .dark .approvals-page .approval-menu-item:focus-visible {
+    .dark .approvals-page .approval-menu-item:hover {
         background: #263a5b;
         color: #bfdbfe;
     }
@@ -818,8 +885,7 @@
         color: #86efac;
     }
 
-    .dark .approvals-page .approval-menu-item.approve-item:hover,
-    .dark .approvals-page .approval-menu-item.approve-item:focus-visible {
+    .dark .approvals-page .approval-menu-item.approve-item:hover {
         background: #052e16;
         color: #bbf7d0;
     }
@@ -828,14 +894,89 @@
         color: #fca5a5;
     }
 
-    .dark .approvals-page .approval-menu-item.reject-item:hover,
-    .dark .approvals-page .approval-menu-item.reject-item:focus-visible {
+    .dark .approvals-page .approval-menu-item.reject-item:hover {
         background: #450a0a;
         color: #fecaca;
     }
 
     .dark .approvals-page .approval-menu-divider {
         background: #334155;
+    }
+
+    /* Modal dark mode */
+
+    .dark .approvals-page .approval-modal-dialog {
+        background: #172033;
+        border-color: #334155;
+        color: #e2e8f0;
+    }
+
+    .dark .approvals-page .approval-modal-header {
+        border-color: #334155;
+    }
+
+    .dark .approvals-page .approval-modal-title {
+        color: #e2e8f0;
+    }
+
+    .dark .approvals-page .approval-modal-description,
+    .dark .approvals-page .approval-modal-hint {
+        color: #94a3b8;
+    }
+
+    .dark .approvals-page .approval-modal-close {
+        color: #94a3b8;
+    }
+
+    .dark .approvals-page .approval-modal-close:hover {
+        background: #263449;
+        border-color: #475569;
+        color: #e2e8f0;
+    }
+
+    .dark .approvals-page .approval-modal-customer {
+        background: #111c2e;
+        border-color: #334155;
+    }
+
+    .dark .approvals-page .approval-modal-customer-label,
+    .dark .approvals-page .approval-modal-customer-number {
+        color: #94a3b8;
+    }
+
+    .dark .approvals-page .approval-modal-customer-name {
+        color: #e2e8f0;
+    }
+
+    .dark .approvals-page .approval-modal-label {
+        color: #cbd5e1;
+    }
+
+    .dark .approvals-page .approval-modal-textarea {
+        background: #111c2e;
+        border-color: #475569;
+        color: #e2e8f0;
+    }
+
+    .dark .approvals-page .approval-modal-textarea:focus {
+        border-color: #8eaff0;
+    }
+
+    .dark .approvals-page .approval-modal-warning {
+        background: #422006;
+        border-color: #78350f;
+        color: #fcd34d;
+    }
+
+    .dark .approvals-page .approval-modal-cancel {
+        background: #202f49;
+        border-color: #475569;
+        color: #cbd5e1;
+    }
+
+    .dark .approvals-page .approval-modal-cancel:hover {
+        background: #263a5b;
+        border-color: #64748b;
     }
 
     /* Responsive */
@@ -856,17 +997,37 @@
             flex: 1 1 100%;
         }
 
-        .approvals-page .approval-filter {
-            flex: 1 1 145px;
-            width: auto;
-        }
-
         .approvals-page .approval-table {
             min-width: 1850px;
         }
 
-        .approvals-page .approval-select-menu {
-            max-height: 200px;
+        .approvals-page .approval-modal {
+            padding: 12px;
+        }
+
+        .approvals-page .approval-modal-dialog {
+            max-height: calc(100vh - 24px);
+        }
+
+        .approvals-page .approval-modal-header {
+            padding: 16px 15px 13px;
+        }
+
+        .approvals-page .approval-modal-body {
+            padding: 15px;
+        }
+
+        .approvals-page .approval-modal-actions {
+            flex-direction: row;
+            justify-content: space-between;
+            flex-wrap: nowrap;
+            gap: 8px;
+        }
+
+        .approvals-page .approval-modal-actions .approval-button {
+            width: auto;
+            min-width: 0;
+            flex: 1 1 0;
         }
     }
 </style>
@@ -875,7 +1036,7 @@
 
     <div class="approval-card p-4 sm:p-5">
 
-        {{-- Heading and filters --}}
+        {{-- Heading and search --}}
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
 
             <div class="min-w-0">
@@ -1054,28 +1215,23 @@
                                                         $approvalDisabled = $cannotApproveOwnCustomer || $missingActiveGuarantor;
                                                     @endphp
 
-                                                    <form
-                                                        method="POST"
-                                                        action="{{ route('customer-approvals.approve', $customer) }}"
-                                                        onsubmit="return confirm('Approve this customer registration?')"
+                                                    <button
+                                                        type="button"
+                                                        class="approval-menu-item approve-item"
+                                                        data-approval-action="approve"
+                                                        data-action-url="{{ route('customer-approvals.approve', $customer) }}"
+                                                        data-customer-name="{{ trim($customer->first_name . ' ' . $otherNames) }}"
+                                                        data-customer-number="{{ $customer->customer_number ?: '—' }}"
+                                                        @disabled($approvalDisabled)
+                                                        title="{{ $cannotApproveOwnCustomer
+                                                            ? 'You cannot approve a customer you registered.'
+                                                            : ($missingActiveGuarantor
+                                                                ? 'At least one active guarantor is required.'
+                                                                : 'Approve customer') }}"
                                                     >
-                                                        @csrf
-                                                        @method('PATCH')
-
-                                                        <button
-                                                            type="submit"
-                                                            class="approval-menu-item approve-item"
-                                                            @disabled($approvalDisabled)
-                                                            title="{{ $cannotApproveOwnCustomer
-                                                                ? 'You cannot approve a customer you registered.'
-                                                                : ($missingActiveGuarantor
-                                                                    ? 'At least one active guarantor is required.'
-                                                                    : 'Approve customer') }}"
-                                                        >
-                                                            <i data-lucide="check-circle"></i>
-                                                            <span>Approve Customer</span>
-                                                        </button>
-                                                    </form>
+                                                        <i data-lucide="check-circle"></i>
+                                                        <span>Approve Customer</span>
+                                                    </button>
 
                                                 @endcan
 
@@ -1090,7 +1246,10 @@
                                                     <button
                                                         type="button"
                                                         class="approval-menu-item reject-item"
-                                                        data-reject-toggle="reject-{{ $customer->id }}"
+                                                        data-approval-action="reject"
+                                                        data-action-url="{{ route('customer-approvals.reject', $customer) }}"
+                                                        data-customer-name="{{ trim($customer->first_name . ' ' . $otherNames) }}"
+                                                        data-customer-number="{{ $customer->customer_number ?: '—' }}"
                                                     >
                                                         <i data-lucide="x-circle"></i>
                                                         <span>Reject Customer</span>
@@ -1101,43 +1260,6 @@
                                             </div>
 
                                         </details>
-
-                                        @can('reject customers')
-                                            <form
-                                                id="reject-{{ $customer->id }}"
-                                                method="POST"
-                                                action="{{ route('customer-approvals.reject', $customer) }}"
-                                                class="reject-form"
-                                                hidden
-                                                onsubmit="return confirm('Reject this customer registration? Please confirm that the rejection reason is correct.')"
-                                            >
-                                                @csrf
-                                                @method('PATCH')
-
-                                                <label
-                                                    for="rejection-reason-{{ $customer->id }}"
-                                                    class="mb-1 block text-xs font-bold"
-                                                >
-                                                    Rejection Reason
-                                                </label>
-
-                                                <textarea
-                                                    id="rejection-reason-{{ $customer->id }}"
-                                                    name="rejection_reason"
-                                                    required
-                                                    minlength="5"
-                                                    maxlength="2000"
-                                                    rows="3"
-                                                    placeholder="Explain why this customer is rejected..."
-                                                    class="approval-field"
-                                                ></textarea>
-
-                                                <button type="submit" class="approval-button btn-reject">
-                                                    <i data-lucide="check" class="h-3.5 w-3.5"></i>
-                                                    Confirm Rejection
-                                                </button>
-                                            </form>
-                                        @endcan
 
                                     @else
 
@@ -1204,6 +1326,163 @@
 
     </div>
 
+    {{-- =====================================================
+         SHARED CUSTOMER APPROVAL / REJECTION MODAL
+         The forms are outside the table and opened by JS.
+    ====================================================== --}}
+
+    <div
+        class="approval-modal"
+        id="customerApprovalModal"
+        hidden
+        aria-hidden="true"
+    >
+        <div
+            class="approval-modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approvalModalTitle"
+            aria-describedby="approvalModalDescription"
+        >
+
+            <div class="approval-modal-header">
+
+                <div class="approval-modal-icon" id="approvalModalIcon">
+                    <i data-lucide="check-circle"></i>
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h3 class="approval-modal-title" id="approvalModalTitle">
+                        Confirm Customer Action
+                    </h3>
+
+                    <p class="approval-modal-description" id="approvalModalDescription">
+                        Review this action before continuing.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="approval-modal-close"
+                    data-close-approval-modal
+                    aria-label="Close popup"
+                >
+                    <i data-lucide="x"></i>
+                </button>
+
+            </div>
+
+            <div class="approval-modal-body">
+
+                <div class="approval-modal-customer">
+                    <div class="approval-modal-customer-label">
+                        Customer
+                    </div>
+
+                    <div class="approval-modal-customer-name" id="approvalModalCustomerName">
+                        —
+                    </div>
+
+                    <div class="approval-modal-customer-number" id="approvalModalCustomerNumber">
+                        —
+                    </div>
+                </div>
+
+                {{-- Approve confirmation form --}}
+                <form
+                    id="customerApproveForm"
+                    method="POST"
+                    action=""
+                    hidden
+                >
+                    @csrf
+                    @method('PATCH')
+
+                    <p class="approval-modal-description" style="margin-top:0;color:#475569;">
+                        Are you sure you want to approve this customer registration?
+                        Once approved, the customer will proceed through the normal
+                        approval process.
+                    </p>
+
+                    <div class="approval-modal-warning">
+                        <i data-lucide="alert-triangle"></i>
+                        <span>
+                            Please confirm that the customer's registration details
+                            have been reviewed and meet the approval requirements.
+                        </span>
+                    </div>
+
+                    <div class="approval-modal-actions">
+                        <button
+                            type="button"
+                            class="approval-button approval-modal-cancel"
+                            data-close-approval-modal
+                        >
+                            Cancel
+                        </button>
+
+                        <button
+                            type="submit"
+                            class="approval-button approval-modal-confirm-approve"
+                        >
+                            <i data-lucide="check-circle" class="h-4 w-4"></i>
+                            Confirm Approval
+                        </button>
+                    </div>
+                </form>
+
+                {{-- Reject form --}}
+                <form
+                    id="customerRejectForm"
+                    method="POST"
+                    action=""
+                    hidden
+                >
+                    @csrf
+                    @method('PATCH')
+
+                    <label
+                        for="approvalRejectionReason"
+                        class="approval-modal-label"
+                    >
+                        Rejection Reason <span style="color:#dc2626;">*</span>
+                    </label>
+
+                    <textarea
+                        id="approvalRejectionReason"
+                        name="rejection_reason"
+                        class="approval-modal-textarea"
+                        required
+                        minlength="5"
+                        maxlength="2000"
+                        rows="4"
+                        placeholder="Clearly explain why this customer registration is being rejected..."
+                    ></textarea>
+
+                    <div class="approval-modal-actions">
+                        <button
+                            type="button"
+                            class="approval-button approval-modal-cancel"
+                            data-close-approval-modal
+                        >
+                            Cancel
+                        </button>
+
+                        <button
+                            type="submit"
+                            class="approval-button approval-modal-confirm-reject"
+                        >
+                            <i data-lucide="x-circle" class="h-4 w-4"></i>
+                            Confirm Rejection
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+
+        </div>
+    </div>
+
 </div>
 
 <script>
@@ -1216,163 +1495,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* =========================================================
-       EXISTING CUSTOM STATUS DROPDOWNS
-    ========================================================= */
-
-    const dropdowns = Array.from(
-        page.querySelectorAll('[data-approval-select]')
-    );
-
-    dropdowns.forEach(function (dropdown) {
-
-        const trigger = dropdown.querySelector('.approval-select-trigger');
-        const menu = dropdown.querySelector('.approval-select-menu');
-        const hiddenInput = dropdown.querySelector('input[type="hidden"]');
-        const label = dropdown.querySelector('.approval-select-label');
-        const options = Array.from(
-            dropdown.querySelectorAll('.approval-select-option')
-        );
-
-        if (!trigger || !menu || !hiddenInput || !label) {
-            return;
-        }
-
-        function closeDropdown(returnFocus = false) {
-            menu.hidden = true;
-            dropdown.classList.remove('open');
-            trigger.setAttribute('aria-expanded', 'false');
-
-            if (returnFocus) {
-                trigger.focus();
-            }
-        }
-
-        function closeOtherDropdowns() {
-            dropdowns.forEach(function (other) {
-                if (other === dropdown) {
-                    return;
-                }
-
-                const otherMenu = other.querySelector('.approval-select-menu');
-                const otherTrigger = other.querySelector('.approval-select-trigger');
-
-                if (otherMenu && otherTrigger) {
-                    otherMenu.hidden = true;
-                    other.classList.remove('open');
-                    otherTrigger.setAttribute('aria-expanded', 'false');
-                }
-            });
-        }
-
-        function openDropdown() {
-            closeOtherDropdowns();
-
-            menu.hidden = false;
-            dropdown.classList.add('open');
-            trigger.setAttribute('aria-expanded', 'true');
-
-            const selectedOption = options.find(option =>
-                option.classList.contains('selected')
-            );
-
-            (selectedOption || options[0])?.focus();
-        }
-
-        trigger.addEventListener('click', function () {
-            if (dropdown.classList.contains('open')) {
-                closeDropdown();
-            } else {
-                openDropdown();
-            }
-        });
-
-        options.forEach(function (option) {
-
-            option.addEventListener('click', function () {
-
-                const value = this.dataset.value ?? '';
-                const optionLabel = this.querySelector('span')?.textContent.trim() ?? '';
-
-                hiddenInput.value = value;
-                label.textContent = optionLabel;
-
-                options.forEach(function (item) {
-                    const selected = item === option;
-
-                    item.classList.toggle('selected', selected);
-                    item.setAttribute('aria-selected', selected ? 'true' : 'false');
-                });
-
-                closeDropdown(true);
-            });
-
-            option.addEventListener('keydown', function (event) {
-
-                const index = options.indexOf(this);
-
-                if (event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    options[(index + 1) % options.length]?.focus();
-                }
-
-                if (event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    options[(index - 1 + options.length) % options.length]?.focus();
-                }
-
-                if (event.key === 'Home') {
-                    event.preventDefault();
-                    options[0]?.focus();
-                }
-
-                if (event.key === 'End') {
-                    event.preventDefault();
-                    options[options.length - 1]?.focus();
-                }
-
-                if (event.key === 'Escape') {
-                    event.preventDefault();
-                    closeDropdown(true);
-                }
-
-                if (event.key === 'Tab') {
-                    closeDropdown();
-                }
-            });
-        });
-
-        trigger.addEventListener('keydown', function (event) {
-
-            if (event.key === 'Escape') {
-                closeDropdown();
-            }
-
-            if (
-                event.key === 'ArrowDown' ||
-                event.key === 'Enter' ||
-                event.key === ' '
-            ) {
-                event.preventDefault();
-
-                if (!dropdown.classList.contains('open')) {
-                    openDropdown();
-                } else {
-                    options[0]?.focus();
-                }
-            }
-        });
-
-        document.addEventListener('click', function (event) {
-            if (!dropdown.contains(event.target)) {
-                closeDropdown();
-            }
-        });
-
-    });
-
-    /* =========================================================
-       THREE-DOT CUSTOMER ACTION MENUS
-       Calculate viewport position to prevent table clipping.
+       CUSTOMER ACTION MENU POSITIONING
+       Fixed positioning prevents clipping by table overflow.
     ========================================================= */
 
     const actionMenus = Array.from(
@@ -1402,9 +1526,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const triggerRect = trigger.getBoundingClientRect();
 
-        /*
-         * Reset vertical position before measuring the menu.
-         */
         content.style.left = '0px';
         content.style.top = '0px';
 
@@ -1415,35 +1536,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const edgeGap = 8;
         const triggerGap = 6;
 
-        /*
-         * Align the right edge of the menu with the right edge
-         * of the three-dot trigger.
-         */
         let left = triggerRect.right - menuRect.width;
 
-        /*
-         * Keep the menu inside the horizontal viewport.
-         */
         left = Math.max(
             edgeGap,
             Math.min(left, viewportWidth - menuRect.width - edgeGap)
         );
 
-        /*
-         * Prefer opening below the trigger.
-         */
         let top = triggerRect.bottom + triggerGap;
 
-        /*
-         * If there is insufficient space below, open above.
-         */
         if (top + menuRect.height > viewportHeight - edgeGap) {
             top = triggerRect.top - menuRect.height - triggerGap;
         }
 
-        /*
-         * Final vertical boundary protection.
-         */
         top = Math.max(
             edgeGap,
             Math.min(top, viewportHeight - menuRect.height - edgeGap)
@@ -1480,10 +1585,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 closeActionMenus(menu);
 
-                /*
-                 * Wait until the browser has displayed the menu,
-                 * then calculate its actual dimensions and position.
-                 */
                 requestAnimationFrame(function () {
                     positionActionMenu(menu);
                 });
@@ -1499,44 +1600,181 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        menu.addEventListener('click', function (event) {
+    });
 
-            const rejectButton = event.target.closest('[data-reject-toggle]');
+    /* =========================================================
+       APPROVAL / REJECTION MODAL
+    ========================================================= */
 
-            if (!rejectButton) {
-                return;
+    const modal = document.getElementById('customerApprovalModal');
+
+    const modalTitle = document.getElementById('approvalModalTitle');
+    const modalDescription = document.getElementById('approvalModalDescription');
+    const modalIcon = document.getElementById('approvalModalIcon');
+
+    const customerName = document.getElementById('approvalModalCustomerName');
+    const customerNumber = document.getElementById('approvalModalCustomerNumber');
+
+    const approveForm = document.getElementById('customerApproveForm');
+    const rejectForm = document.getElementById('customerRejectForm');
+    const rejectionReason = document.getElementById('approvalRejectionReason');
+
+    let previouslyFocusedElement = null;
+
+    function openApprovalModal(type, button) {
+
+        if (!modal || !button) {
+            return;
+        }
+
+        const actionUrl = button.dataset.actionUrl;
+        const name = button.dataset.customerName || 'Unnamed Customer';
+        const number = button.dataset.customerNumber || '—';
+
+        if (!actionUrl) {
+            return;
+        }
+
+        closeActionMenus();
+
+        previouslyFocusedElement = button;
+
+        customerName.textContent = name;
+        customerNumber.textContent = `Customer No: ${number}`;
+
+        if (type === 'approve') {
+
+            approveForm.action = actionUrl;
+            rejectForm.hidden = true;
+            approveForm.hidden = false;
+
+            modalTitle.textContent = 'Approve Customer';
+            modalDescription.textContent =
+                'Confirm that you want to approve this customer registration.';
+
+            modalIcon.className = 'approval-modal-icon approve-icon';
+            modalIcon.innerHTML = '<i data-lucide="check-circle"></i>';
+
+        } else {
+
+            rejectForm.action = actionUrl;
+            approveForm.hidden = true;
+            rejectForm.hidden = false;
+
+            rejectionReason.value = '';
+
+            modalTitle.textContent = 'Reject Customer';
+        
+
+            modalIcon.className = 'approval-modal-icon reject-icon';
+            modalIcon.innerHTML = '<i data-lucide="x-circle"></i>';
+
+        }
+
+        modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
+
+        document.body.style.overflow = 'hidden';
+
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
+
+        requestAnimationFrame(function () {
+
+            if (type === 'reject') {
+                rejectionReason.focus();
+            } else {
+                const confirmButton = approveForm.querySelector('button[type="submit"]');
+                confirmButton?.focus();
             }
 
-            const formId = rejectButton.dataset.rejectToggle;
-            const rejectForm = document.getElementById(formId);
-
-            if (!rejectForm) {
-                return;
-            }
-
-            event.preventDefault();
-
-            const willOpen = rejectForm.hidden;
-
-            /*
-             * Close the action menu after selecting Reject.
-             */
-            menu.open = false;
-
-            /*
-             * Open or close the corresponding rejection form.
-             */
-            rejectForm.hidden = !willOpen;
-
-            if (willOpen) {
-
-                const textarea = rejectForm.querySelector('textarea');
-
-                requestAnimationFrame(function () {
-                    textarea?.focus();
-                });
-            }
         });
+    }
+
+    function closeApprovalModal() {
+
+        if (!modal || modal.hidden) {
+            return;
+        }
+
+        modal.hidden = true;
+        modal.setAttribute('aria-hidden', 'true');
+
+        document.body.style.overflow = '';
+
+        approveForm.hidden = true;
+        rejectForm.hidden = true;
+
+        approveForm.action = '';
+        rejectForm.action = '';
+
+        rejectionReason.value = '';
+
+        if (previouslyFocusedElement) {
+            previouslyFocusedElement.focus();
+            previouslyFocusedElement = null;
+        }
+    }
+
+    /*
+     * Open the correct popup from the three-dot action menu.
+     */
+    page.addEventListener('click', function (event) {
+
+        const actionButton = event.target.closest('[data-approval-action]');
+
+        if (!actionButton) {
+            return;
+        }
+
+        event.preventDefault();
+
+        const type = actionButton.dataset.approvalAction;
+
+        if (type !== 'approve' && type !== 'reject') {
+            return;
+        }
+
+        openApprovalModal(type, actionButton);
+    });
+
+    /*
+     * Close popup buttons.
+     */
+    modal?.querySelectorAll('[data-close-approval-modal]').forEach(function (button) {
+
+        button.addEventListener('click', function () {
+            closeApprovalModal();
+        });
+
+    });
+
+    /*
+     * Close when clicking the dark backdrop, but not the dialog.
+     */
+    modal?.addEventListener('click', function (event) {
+
+        if (event.target === modal) {
+            closeApprovalModal();
+        }
+
+    });
+
+    /*
+     * Escape closes the popup and action menus.
+     */
+    document.addEventListener('keydown', function (event) {
+
+        if (event.key === 'Escape') {
+
+            if (modal && !modal.hidden) {
+                closeApprovalModal();
+                return;
+            }
+
+            closeActionMenus();
+        }
 
     });
 
@@ -1552,19 +1790,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /*
-     * Close menus with Escape.
-     */
-    document.addEventListener('keydown', function (event) {
-
-        if (event.key === 'Escape') {
-            closeActionMenus();
-        }
-
-    });
-
-    /*
-     * Close the open menu when the page or table scrolls.
-     * This prevents a menu from remaining detached from its button.
+     * Close action menus when the page or table scrolls.
      */
     window.addEventListener('scroll', function () {
         closeActionMenus();
@@ -1577,29 +1803,32 @@ document.addEventListener('DOMContentLoaded', function () {
         closeActionMenus();
     });
 
-    /* =========================================================
-       EXISTING CUSTOM DROPDOWN ESCAPE HANDLING
-    ========================================================= */
+    /*
+     * Prevent accidental empty rejection submissions.
+     * HTML required/minlength validation remains enabled.
+     */
+    rejectForm?.addEventListener('submit', function (event) {
 
-    document.addEventListener('keydown', function (event) {
+        const reason = rejectionReason.value.trim();
 
-        if (event.key === 'Escape') {
+        if (reason.length < 5) {
+            event.preventDefault();
 
-            dropdowns.forEach(function (dropdown) {
+            rejectionReason.setCustomValidity(
+                'Please provide a rejection reason of at least 5 characters.'
+            );
 
-                const menu = dropdown.querySelector('.approval-select-menu');
-                const trigger = dropdown.querySelector('.approval-select-trigger');
+            rejectionReason.reportValidity();
+            rejectionReason.focus();
 
-                if (menu && trigger && dropdown.classList.contains('open')) {
-                    menu.hidden = true;
-                    dropdown.classList.remove('open');
-                    trigger.setAttribute('aria-expanded', 'false');
-                }
-
-            });
-
+            return;
         }
 
+        rejectionReason.setCustomValidity('');
+    });
+
+    rejectionReason?.addEventListener('input', function () {
+        rejectionReason.setCustomValidity('');
     });
 
 });

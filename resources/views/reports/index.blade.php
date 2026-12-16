@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Reports')
@@ -113,6 +114,23 @@
         min-width: 0;
     }
 
+    .report-filter-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        margin-top: 3px;
+    }
+
+    .report-filter-actions .report-btn {
+        min-width: 100px;
+    }
+
+    .report-field.custom-date-hidden {
+        display: none;
+    }
+
     .report-btn {
         display: inline-flex;
         justify-content: center;
@@ -220,15 +238,20 @@
         line-height: 1.5;
     }
 
+    /* Choose a report links */
     .report-quick {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
+        width: 100%;
     }
 
     .report-quick a {
-        display: block;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
         min-width: 0;
+        min-height: 70px;
         border: 1px solid var(--rp-border);
         border-radius: 7px;
         padding: 12px;
@@ -236,6 +259,7 @@
         color: var(--rp-text);
         background: var(--rp-surface);
         transition: border-color .15s ease, background .15s ease;
+        overflow-wrap: anywhere;
     }
 
     .report-quick a:hover {
@@ -249,6 +273,7 @@
         font-weight: 800;
         color: var(--rp-primary);
         margin-bottom: 5px;
+        line-height: 1.4;
     }
 
     .report-quick small {
@@ -398,6 +423,20 @@
 
         .report-quick {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .report-quick a {
+            min-height: 68px;
+            padding: 10px;
+        }
+
+        .report-quick strong {
+            font-size: 11px;
+        }
+
+        .report-quick small {
+            font-size: 10px;
         }
     }
 
@@ -415,8 +454,24 @@
             font-size: 10px;
         }
 
+        /* Keep report links in two columns on narrow phones */
         .report-quick {
-            grid-template-columns: minmax(0, 1fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        .report-quick a {
+            min-height: 65px;
+            padding: 9px;
+        }
+
+        .report-quick strong {
+            font-size: 10px;
+        }
+
+        .report-quick small {
+            font-size: 9px;
+            line-height: 1.4;
         }
 
         .report-actions {
@@ -494,6 +549,7 @@
 </style>
 
 <div class="report-page">
+
     {{-- Report filters --}}
     <form method="GET"
           action="{{ route('reports.browser') }}"
@@ -548,7 +604,9 @@
                        placeholder="Loan, customer, receipt, phone...">
             </div>
 
-            <div class="report-field">
+            {{-- Custom date fields --}}
+            <div class="report-field {{ ($filters['period'] ?? 'month') !== 'custom' ? 'custom-date-hidden' : '' }}"
+                 id="from-filter">
                 <label for="from">From</label>
                 <input type="date"
                        id="from"
@@ -556,7 +614,8 @@
                        value="{{ $filters['from'] ?? '' }}">
             </div>
 
-            <div class="report-field">
+            <div class="report-field {{ ($filters['period'] ?? 'month') !== 'custom' ? 'custom-date-hidden' : '' }}"
+                 id="to-filter">
                 <label for="to">To</label>
                 <input type="date"
                        id="to"
@@ -618,14 +677,16 @@
                 </select>
             </div>
 
-            <div class="report-actions">
+            {{-- Actions occupy their own full-width row --}}
+            <div class="report-actions report-filter-actions">
+                <a class="report-btn"
+                   href="{{ route('reports.browser') }}">
+                    Reset
+                </a>
+
                 <button class="report-btn primary" type="submit">
                     Run Report
                 </button>
-
-                <a class="report-btn" href="{{ route('reports.browser') }}">
-                    Reset
-                </a>
             </div>
 
         </div>
@@ -834,7 +895,6 @@
      */
     const selectedRegion = region?.value;
     const selectedArea = area?.value;
-    const selectedBranch = branch?.value;
 
     if (selectedRegion) {
         [...area.options].forEach((option, index) => {
@@ -853,32 +913,50 @@
     }
 
     /*
-     * Date and period handling
-     * Typed dates switch the period to Custom.
-     * Choosing another period clears the date inputs.
+     * Custom date visibility and period handling.
      */
     const period = document.getElementById('period');
 
-    const dates = [
-        document.getElementById('from'),
-        document.getElementById('to')
-    ];
+    const fromDate = document.getElementById('from');
+    const toDate = document.getElementById('to');
 
-    dates.forEach(date => {
+    const fromFilter = document.getElementById('from-filter');
+    const toFilter = document.getElementById('to-filter');
+
+    const updateCustomDateVisibility = () => {
+        const isCustom = period?.value === 'custom';
+
+        fromFilter?.classList.toggle(
+            'custom-date-hidden',
+            !isCustom
+        );
+
+        toFilter?.classList.toggle(
+            'custom-date-hidden',
+            !isCustom
+        );
+    };
+
+    period?.addEventListener('change', () => {
+        if (period.value !== 'custom') {
+            if (fromDate) fromDate.value = '';
+            if (toDate) toDate.value = '';
+        }
+
+        updateCustomDateVisibility();
+    });
+
+    [fromDate, toDate].forEach(date => {
         date?.addEventListener('change', () => {
             if (period) {
                 period.value = 'custom';
             }
+
+            updateCustomDateVisibility();
         });
     });
 
-    period?.addEventListener('change', () => {
-        if (period.value !== 'custom') {
-            dates.forEach(date => {
-                if (date) date.value = '';
-            });
-        }
-    });
+    updateCustomDateVisibility();
 
 })();
 </script>
