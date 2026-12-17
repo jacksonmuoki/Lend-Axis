@@ -17,7 +17,14 @@
         --lb-input-bg: #ffffff;
         --lb-input-text: #243653;
         --lb-focus: #1e3a8a;
+        --lb-menu-shadow: 0 8px 18px rgba(30, 58, 138, .08);
         color: var(--lb-text);
+        width: 100%;
+    }
+
+    .loan-booking-page,
+    .loan-booking-page * {
+        box-sizing: border-box;
     }
 
     .loan-booking-page .lb-card {
@@ -62,6 +69,141 @@
         color: var(--lb-input-text);
     }
 
+    /* Custom dropdown */
+    .loan-booking-page .lb-select-wrap {
+        position: relative;
+        width: 100%;
+    }
+
+    .loan-booking-page .lb-native-select {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .loan-booking-page .lb-custom-trigger {
+        display: flex;
+        width: 100%;
+        min-height: 42px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 12px;
+        border: 1px solid var(--lb-border);
+        border-bottom: 2px solid var(--lb-border);
+        border-radius: 7px;
+        background: var(--lb-input-bg);
+        color: var(--lb-input-text);
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+        transition: border-color .15s ease;
+    }
+
+    .loan-booking-page .lb-custom-trigger:hover {
+        border-color: #9aadd0;
+    }
+
+    .loan-booking-page .lb-select-wrap.is-open .lb-custom-trigger,
+    .loan-booking-page .lb-custom-trigger:focus-visible {
+        border-color: var(--lb-border);
+        border-bottom: 2px solid var(--lb-primary);
+    }
+
+    .loan-booking-page .lb-select-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .loan-booking-page .lb-select-chevron {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+        color: var(--lb-muted);
+        transition: transform .15s ease;
+    }
+
+    .loan-booking-page .lb-select-wrap.is-open .lb-select-chevron {
+        transform: rotate(180deg);
+    }
+
+    .loan-booking-page .lb-select-menu {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 0;
+        right: 0;
+        z-index: 100;
+        display: none;
+        max-height: 240px;
+        overflow-y: auto;
+        border: 1px solid var(--lb-border);
+        border-radius: 7px;
+        background: var(--lb-card);
+        padding: 4px;
+        box-shadow: var(--lb-menu-shadow);
+    }
+
+    .loan-booking-page .lb-select-wrap.is-open .lb-select-menu {
+        display: block;
+    }
+
+    .loan-booking-page .lb-select-option {
+        display: flex;
+        width: 100%;
+        min-height: 36px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        padding: 8px 10px;
+        color: var(--lb-text);
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .loan-booking-page .lb-select-option:hover,
+    .loan-booking-page .lb-select-option.is-active {
+        background: var(--lb-surface);
+        color: var(--lb-primary);
+    }
+
+    .loan-booking-page .lb-select-option.is-selected {
+        background: var(--lb-header);
+        color: var(--lb-primary);
+        font-weight: 800;
+    }
+
+    .loan-booking-page .lb-select-check {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+        opacity: 0;
+        color: var(--lb-primary);
+    }
+
+    .loan-booking-page .lb-select-option.is-selected .lb-select-check {
+        opacity: 1;
+    }
+
+    .loan-booking-page .lb-select-wrap.is-disabled .lb-custom-trigger {
+        cursor: not-allowed;
+        opacity: .6;
+    }
+
     .loan-booking-page .lb-label {
         display: block;
         margin-bottom: 6px;
@@ -97,6 +239,7 @@
         font-size: 12px;
         font-weight: 800;
         transition: background .15s ease, border-color .15s ease;
+        cursor: pointer;
     }
 
     .loan-booking-page .lb-primary:hover {
@@ -123,6 +266,7 @@
         font-size: 12px;
         font-weight: 800;
         transition: background .15s ease, border-color .15s ease;
+        cursor: pointer;
     }
 
     .loan-booking-page .lb-secondary:hover {
@@ -290,6 +434,7 @@
         --lb-input-bg: #111c31;
         --lb-input-text: #e2eaf6;
         --lb-focus: #93b4ff;
+        --lb-menu-shadow: 0 8px 18px rgba(0, 0, 0, .2);
         color: var(--lb-text);
     }
 
@@ -298,7 +443,8 @@
         background: var(--lb-card);
     }
 
-    .dark .loan-booking-page .lb-section-title {
+    .dark .loan-booking-page .lb-section-title,
+    .dark .loan-booking-page .lb-label {
         color: var(--lb-primary);
     }
 
@@ -319,6 +465,37 @@
     .dark .loan-booking-page select.lb-input option {
         background: var(--lb-input-bg);
         color: var(--lb-input-text);
+    }
+
+    .dark .loan-booking-page .lb-custom-trigger {
+        border-color: var(--lb-border);
+        background: var(--lb-input-bg);
+        color: var(--lb-input-text);
+    }
+
+    .dark .loan-booking-page .lb-select-wrap.is-open .lb-custom-trigger,
+    .dark .loan-booking-page .lb-custom-trigger:focus-visible {
+        border-bottom-color: var(--lb-primary);
+    }
+
+    .dark .loan-booking-page .lb-select-menu {
+        border-color: var(--lb-border);
+        background: var(--lb-card);
+    }
+
+    .dark .loan-booking-page .lb-select-option {
+        color: var(--lb-text);
+    }
+
+    .dark .loan-booking-page .lb-select-option:hover,
+    .dark .loan-booking-page .lb-select-option.is-active {
+        background: #24344f;
+        color: #b2c9ff;
+    }
+
+    .dark .loan-booking-page .lb-select-option.is-selected {
+        background: #1b3157;
+        color: #b2c9ff;
     }
 
     .dark .loan-booking-page .lb-info-tile {
@@ -407,6 +584,10 @@
         .loan-booking-page .lb-primary,
         .loan-booking-page .lb-secondary {
             width: 100%;
+        }
+
+        .loan-booking-page .lb-select-menu {
+            max-height: 200px;
         }
     }
 </style>
@@ -598,19 +779,35 @@
                             Loan Product <span class="text-red-500">*</span>
                         </label>
 
-                        <select
-                            name="loan_product_id"
-                            id="loan_product_id"
-                            class="lb-input"
-                            required
-                        >
-                            <option value="">Select loan product</option>
-                            @foreach($products as $product)
-                                <option value="{{ $product->id }}">
-                                    {{ $product->name }} ({{ $product->code }})
-                                </option>
-                            @endforeach
-                        </select>
+                        <div class="lb-select-wrap" data-custom-select>
+                            <select
+                                name="loan_product_id"
+                                id="loan_product_id"
+                                class="lb-input lb-native-select"
+                                required
+                            >
+                                <option value="">Select loan product</option>
+                                @foreach($products as $product)
+                                    <option value="{{ $product->id }}">
+                                        {{ $product->name }} ({{ $product->code }})
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <button
+                                type="button"
+                                class="lb-custom-trigger"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                            >
+                                <span class="lb-select-value">Select loan product</span>
+                                <svg class="lb-select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </button>
+
+                            <div class="lb-select-menu" role="listbox" aria-label="Loan Product"></div>
+                        </div>
                     </div>
 
                     <div>
@@ -681,7 +878,7 @@
                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                     <div class="lb-info-tile">
                         <p class="lb-info-label">Fee Calculation</p>
-                        <p id="fee_description" class="mt-2 text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                        <p id="fee_description" class="mt-2 text-sm font-extrabold">
                             Select a product
                         </p>
                     </div>
@@ -750,6 +947,199 @@ document.addEventListener('DOMContentLoaded', function () {
     const termInput = document.getElementById('repayment_term');
 
     let currentCustomer = null;
+
+    /*
+     * Custom select:
+     * - Keeps the native select as the submitted form control.
+     * - Provides custom menu styling and selected-state feedback.
+     * - Supports keyboard navigation and outside-click closing.
+     */
+    function initCustomSelect(wrapper) {
+        const select = wrapper.querySelector('select');
+        const trigger = wrapper.querySelector('.lb-custom-trigger');
+        const valueDisplay = wrapper.querySelector('.lb-select-value');
+        const menu = wrapper.querySelector('.lb-select-menu');
+
+        let activeIndex = -1;
+
+        function options() {
+            return Array.from(select.options);
+        }
+
+        function selectedOption() {
+            return select.options[select.selectedIndex];
+        }
+
+        function updateTrigger() {
+            const selected = selectedOption();
+            valueDisplay.textContent = selected ? selected.textContent.trim() : '';
+            trigger.disabled = select.disabled;
+            wrapper.classList.toggle('is-disabled', select.disabled);
+        }
+
+        function renderOptions() {
+            menu.innerHTML = '';
+
+            options().forEach(function (option, index) {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'lb-select-option';
+                item.setAttribute('role', 'option');
+                item.setAttribute('aria-selected', String(option.selected));
+                item.disabled = option.disabled;
+
+                if (option.selected) {
+                    item.classList.add('is-selected');
+                }
+
+                if (index === activeIndex) {
+                    item.classList.add('is-active');
+                }
+
+                const label = document.createElement('span');
+                label.textContent = option.textContent.trim();
+
+                const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                check.setAttribute('viewBox', '0 0 24 24');
+                check.setAttribute('fill', 'none');
+                check.setAttribute('aria-hidden', 'true');
+                check.classList.add('lb-select-check');
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', 'm5 12 4 4L19 6');
+                path.setAttribute('stroke', 'currentColor');
+                path.setAttribute('stroke-width', '2.5');
+                path.setAttribute('stroke-linecap', 'round');
+                path.setAttribute('stroke-linejoin', 'round');
+                check.appendChild(path);
+
+                item.appendChild(label);
+                item.appendChild(check);
+
+                item.addEventListener('click', function () {
+                    if (option.disabled) return;
+
+                    select.value = option.value;
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    closeMenu();
+                    trigger.focus();
+                });
+
+                menu.appendChild(item);
+            });
+        }
+
+        function openMenu() {
+            if (select.disabled) return;
+
+            document.querySelectorAll('[data-custom-select].is-open').forEach(function (other) {
+                if (other !== wrapper) {
+                    other.classList.remove('is-open');
+                    other.querySelector('.lb-custom-trigger').setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            activeIndex = select.selectedIndex;
+            renderOptions();
+            wrapper.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+
+            const active = menu.querySelector('.lb-select-option.is-selected');
+            if (active) {
+                active.scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        function closeMenu() {
+            wrapper.classList.remove('is-open');
+            trigger.setAttribute('aria-expanded', 'false');
+            activeIndex = -1;
+            renderOptions();
+        }
+
+        function moveActive(direction) {
+            const available = options()
+                .map((option, index) => ({ option, index }))
+                .filter(item => !item.option.disabled);
+
+            if (!available.length) return;
+
+            let current = available.findIndex(item => item.index === activeIndex);
+
+            if (current === -1) {
+                current = available.findIndex(item => item.index === select.selectedIndex);
+            }
+
+            current = (current + direction + available.length) % available.length;
+            activeIndex = available[current].index;
+
+            renderOptions();
+
+            const active = menu.querySelector('.lb-select-option.is-active');
+            if (active) active.scrollIntoView({ block: 'nearest' });
+        }
+
+        trigger.addEventListener('click', function () {
+            wrapper.classList.contains('is-open') ? closeMenu() : openMenu();
+        });
+
+        trigger.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+
+                if (!wrapper.classList.contains('is-open')) {
+                    openMenu();
+                } else {
+                    moveActive(1);
+                }
+            }
+
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+
+                if (!wrapper.classList.contains('is-open')) {
+                    openMenu();
+                } else {
+                    moveActive(-1);
+                }
+            }
+
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+
+                if (!wrapper.classList.contains('is-open')) {
+                    openMenu();
+                } else {
+                    const option = select.options[activeIndex];
+                    if (option && !option.disabled) {
+                        select.value = option.value;
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                        closeMenu();
+                    }
+                }
+            }
+
+            if (event.key === 'Escape') {
+                closeMenu();
+            }
+        });
+
+        select.addEventListener('change', function () {
+            updateTrigger();
+            renderOptions();
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!wrapper.contains(event.target)) {
+                closeMenu();
+            }
+        });
+
+        updateTrigger();
+        renderOptions();
+    }
+
+    document.querySelectorAll('[data-custom-select]').forEach(initCustomSelect);
 
     function money(value) {
         return new Intl.NumberFormat('en-KE', {

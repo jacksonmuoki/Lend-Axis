@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Record Savings Deposit')
@@ -14,6 +15,13 @@
         --sd-header: #e4eaf6;
         --sd-surface: #f3f6fc;
         --sd-card: #ffffff;
+        --sd-input-bg: #ffffff;
+        --sd-input-text: #243653;
+        --sd-menu-hover: #eef3fc;
+        --sd-selected: #e8efff;
+        --sd-check: #1e3a8a;
+        color: var(--sd-text);
+        width: 100%;
     }
 
     .dark .savings-deposit-page {
@@ -25,6 +33,11 @@
         --sd-header: #172b50;
         --sd-surface: #1b2940;
         --sd-card: #17243a;
+        --sd-input-bg: #111d31;
+        --sd-input-text: #e2eaf6;
+        --sd-menu-hover: #26344b;
+        --sd-selected: #293c5b;
+        --sd-check: #a9c5ff;
     }
 
     .savings-deposit-page,
@@ -32,11 +45,6 @@
     .savings-deposit-page *::before,
     .savings-deposit-page *::after {
         box-sizing: border-box;
-    }
-
-    .savings-deposit-page {
-        width: 100%;
-        color: var(--sd-text);
     }
 
     /* CARDS */
@@ -56,9 +64,7 @@
         color: var(--sd-muted);
     }
 
-    /* =========================================
-       ACCOUNT SUMMARY
-    ========================================= */
+    /* ACCOUNT SUMMARY */
 
     .savings-deposit-page .sd-balance-card {
         padding: 21px;
@@ -70,7 +76,7 @@
 
     .savings-deposit-page .sd-summary-layout {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         column-gap: 25px;
         width: 100%;
@@ -142,9 +148,7 @@
         background: #fcd34d;
     }
 
-    /* =========================================
-       CUSTOMER DETAILS
-    ========================================= */
+    /* CUSTOMER DETAILS */
 
     .savings-deposit-page .sd-summary-details {
         display: grid;
@@ -176,9 +180,7 @@
         overflow-wrap: anywhere;
     }
 
-    /* =========================================
-       FORM HEADING
-    ========================================= */
+    /* FORM HEADING */
 
     .savings-deposit-page .sd-deposit-heading {
         color: var(--sd-text);
@@ -186,9 +188,7 @@
         font-weight: 800;
     }
 
-    /* =========================================
-       FORM LABELS AND INPUTS
-    ========================================= */
+    /* LABELS */
 
     .savings-deposit-page .sd-label {
         display: block;
@@ -198,19 +198,23 @@
         font-weight: 700;
     }
 
+    /* INPUTS */
+
     .savings-deposit-page .sd-input {
         display: block;
         width: 100%;
         min-height: 42px;
         padding: 10px 12px;
         border: 1px solid var(--sd-border);
-        border-radius: 6px;
-        background: var(--sd-card);
-        color: var(--sd-text);
+        border-radius: 8px;
+        background: var(--sd-input-bg);
+        color: var(--sd-input-text);
+        font-family: inherit;
         font-size: 13px;
+        line-height: 1.5;
         outline: none;
         box-shadow: none;
-        transition: border-color .15s ease, background .15s ease;
+        transition: border-color .15s ease;
     }
 
     .savings-deposit-page .sd-input::placeholder {
@@ -219,9 +223,10 @@
     }
 
     .savings-deposit-page .sd-input:focus {
-        border: 1px solid var(--sd-primary);
-        outline: none;
-        box-shadow: none;
+        border-color: var(--sd-primary) !important;
+        border-bottom: 2px solid var(--sd-primary) !important;
+        outline: none !important;
+        box-shadow: none !important;
     }
 
     .savings-deposit-page textarea.sd-input {
@@ -229,18 +234,183 @@
         resize: vertical;
     }
 
-    .savings-deposit-page select.sd-input {
+    .savings-deposit-page .sd-input:disabled {
+        cursor: not-allowed;
+        opacity: .65;
+    }
+
+    /* CUSTOM LENDAXIS DROPDOWN */
+
+    .savings-deposit-page .sd-select-wrap {
+        position: relative;
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .savings-deposit-page .sd-native-select {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        min-height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    .savings-deposit-page .sd-select-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 42px;
+        padding: 10px 12px;
+        border: 1px solid var(--sd-border);
+        border-bottom: 1px solid var(--sd-border);
+        border-radius: 8px;
+        background: var(--sd-input-bg);
+        color: var(--sd-input-text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.5;
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+        box-shadow: none;
+        transition: border-color .15s ease;
+    }
+
+    .savings-deposit-page .sd-select-trigger:hover {
+        border-color: var(--sd-primary);
+    }
+
+    .savings-deposit-page .sd-select-trigger:focus-visible,
+    .savings-deposit-page .sd-select-trigger.is-open {
+        border-color: var(--sd-primary);
+        border-bottom: 2px solid var(--sd-primary);
+        outline: none;
+        box-shadow: none;
+    }
+
+    .savings-deposit-page .sd-select-trigger:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+    }
+
+    .savings-deposit-page .sd-select-value {
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .savings-deposit-page .sd-select-placeholder {
+        color: var(--sd-muted);
+    }
+
+    .savings-deposit-page .sd-select-chevron {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 16px;
+        height: 16px;
+        color: var(--sd-muted);
+        transition: transform .15s ease;
+    }
+
+    .savings-deposit-page .sd-select-trigger.is-open .sd-select-chevron {
+        transform: rotate(180deg);
+    }
+
+    .savings-deposit-page .sd-select-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 9999;
+        display: none;
+        width: 100%;
+        max-height: 260px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 5px;
+        border: 1px solid var(--sd-border);
+        border-radius: 8px;
+        background: var(--sd-card);
+        color: var(--sd-text);
+    }
+
+    .savings-deposit-page .sd-select-menu.is-open {
+        display: block;
+    }
+
+    .savings-deposit-page .sd-select-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 36px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--sd-text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        text-align: left;
         cursor: pointer;
     }
 
-    .dark .savings-deposit-page .sd-input option {
-        background: #17243a;
-        color: #e2eaf6;
+    .savings-deposit-page .sd-select-option:hover,
+    .savings-deposit-page .sd-select-option:focus-visible {
+        background: var(--sd-menu-hover);
+        outline: none;
     }
 
-    /* =========================================
-       BUTTONS
-    ========================================= */
+    .savings-deposit-page .sd-select-option.is-selected {
+        background: var(--sd-selected);
+        color: var(--sd-primary);
+    }
+
+    .savings-deposit-page .sd-select-option:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+    .savings-deposit-page .sd-select-option-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .savings-deposit-page .sd-select-check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 16px;
+        height: 16px;
+        color: var(--sd-check);
+        opacity: 0;
+    }
+
+    .savings-deposit-page .sd-select-option.is-selected .sd-select-check {
+        opacity: 1;
+    }
+
+    /* BUTTONS */
 
     .savings-deposit-page .sd-primary-button,
     .savings-deposit-page .sd-secondary-button {
@@ -250,7 +420,7 @@
         gap: 8px;
         min-height: 42px;
         padding: 10px 20px;
-        border-radius: 6px;
+        border-radius: 8px;
         font-size: 12px;
         font-weight: 800;
         text-decoration: none;
@@ -293,13 +463,11 @@
         color: #ffffff;
     }
 
-    /* =========================================
-       ALERTS
-    ========================================= */
+    /* ALERTS */
 
     .savings-deposit-page .sd-error {
         border: 1px solid #fecaca;
-        border-radius: 7px;
+        border-radius: 8px;
         background: #fef2f2;
         color: #991b1b;
     }
@@ -312,7 +480,7 @@
 
     .savings-deposit-page .sd-warning {
         border: 1px solid #fcd34d;
-        border-radius: 7px;
+        border-radius: 8px;
         background: #fffbeb;
         color: #92400e;
     }
@@ -323,9 +491,7 @@
         color: #fcd34d;
     }
 
-    /* =========================================
-       FORM ACTIONS
-    ========================================= */
+    /* ACTIONS */
 
     .savings-deposit-page .sd-actions {
         display: flex;
@@ -342,9 +508,7 @@
         margin-left: auto;
     }
 
-    /* =========================================
-       RESPONSIVE
-    ========================================= */
+    /* RESPONSIVE */
 
     @media (max-width: 768px) {
         .savings-deposit-page .sd-balance-card {
@@ -380,7 +544,7 @@
         }
 
         .savings-deposit-page .sd-summary-layout {
-            grid-template-columns: minmax(0, 1fr) auto auto;
+            grid-template-columns: minmax(0, 1fr) auto;
             column-gap: 8px;
         }
 
@@ -475,6 +639,14 @@
             font-size: 10px;
         }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+        .savings-deposit-page .sd-input,
+        .savings-deposit-page .sd-select-trigger,
+        .savings-deposit-page .sd-select-chevron {
+            transition: none;
+        }
+    }
 </style>
 
 <div class="savings-deposit-page">
@@ -502,7 +674,6 @@
 
             <div class="sd-summary-layout">
 
-                {{-- FAR LEFT: CURRENT AVAILABLE BALANCE --}}
                 <div class="sd-balance-information">
                     <div class="flex items-center gap-2 text-xs font-semibold text-blue-100">
                         <i data-lucide="wallet" class="h-4 w-4 shrink-0"></i>
@@ -514,7 +685,6 @@
                     </h2>
                 </div>
 
-                {{-- RIGHT: ACCOUNT STATUS --}}
                 <div class="sd-summary-detail">
                     <p class="sd-summary-label">
                         Account Status
@@ -530,7 +700,7 @@
 
             </div>
 
-            {{-- CUSTOMER DETAILS --}}
+            {{-- CUSTOMER AND ACCOUNT DETAILS --}}
             <div class="sd-summary-details">
 
                 <div class="sd-customer-detail">
@@ -544,15 +714,12 @@
                     </p>
                 </div>
 
-                
-
-                {{-- FAR RIGHT: SAVINGS ACCOUNT NUMBER --}}
-                <div class="sd-summary-detail">
-                    <p class="sd-summary-label">
+                <div class="sd-customer-detail">
+                    <p class="sd-customer-label">
                         Savings Account Number
                     </p>
 
-                    <p class="sd-summary-value">
+                    <p class="sd-customer-value">
                         {{ $savings->account_number }}
                     </p>
                 </div>
@@ -564,7 +731,7 @@
         {{-- DEPOSIT FORM --}}
         <form method="POST"
               action="{{ route('savings.deposit.store', $savings) }}"
-              class="sd-card overflow-hidden">
+              class="sd-card">
 
             @csrf
 
@@ -690,14 +857,12 @@
             <div class="sd-actions border-t px-5 py-4 sm:px-6"
                  style="border-color: var(--sd-border); background: var(--sd-surface);">
 
-                {{-- CANCEL: FAR LEFT --}}
                 <a href="{{ route('savings.show', $savings) }}"
                    class="sd-secondary-button">
                     <i data-lucide="arrow-left" class="h-4 w-4"></i>
                     Cancel
                 </a>
 
-                {{-- CONFIRM: FAR RIGHT --}}
                 <button type="submit"
                         onclick="return confirm('Confirm that you have received this deposit and want to record it?')"
                         class="sd-primary-button">
@@ -730,5 +895,222 @@
     </div>
 
 </div>
+
+<script>
+    (() => {
+        const initSavingsDropdowns = () => {
+            document.querySelectorAll('.savings-deposit-page select.sd-input').forEach(select => {
+                if (select.dataset.customized === 'true') return;
+
+                select.dataset.customized = 'true';
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'sd-select-wrap';
+
+                const trigger = document.createElement('button');
+                trigger.type = 'button';
+                trigger.className = 'sd-select-trigger';
+                trigger.setAttribute('aria-haspopup', 'listbox');
+                trigger.setAttribute('aria-expanded', 'false');
+
+                const valueDisplay = document.createElement('span');
+                valueDisplay.className = 'sd-select-value';
+
+                const chevron = document.createElement('span');
+                chevron.className = 'sd-select-chevron';
+                chevron.setAttribute('aria-hidden', 'true');
+                chevron.innerHTML = `
+                    <svg viewBox="0 0 20 20"
+                         width="16"
+                         height="16"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round">
+                        <path d="m5 7.5 5 5 5-5"></path>
+                    </svg>
+                `;
+
+                trigger.append(valueDisplay, chevron);
+
+                const menu = document.createElement('div');
+                menu.className = 'sd-select-menu';
+                menu.setAttribute('role', 'listbox');
+
+                Array.from(select.options).forEach(option => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'sd-select-option';
+                    item.setAttribute('role', 'option');
+                    item.dataset.value = option.value;
+                    item.disabled = option.disabled;
+
+                    const label = document.createElement('span');
+                    label.className = 'sd-select-option-label';
+                    label.textContent = option.textContent.trim();
+
+                    const check = document.createElement('span');
+                    check.className = 'sd-select-check';
+                    check.setAttribute('aria-hidden', 'true');
+                    check.innerHTML = `
+                        <svg viewBox="0 0 20 20"
+                             width="16"
+                             height="16"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="m4 10 4 4 8-8"></path>
+                        </svg>
+                    `;
+
+                    item.append(label, check);
+
+                    item.addEventListener('click', () => {
+                        if (option.disabled) return;
+
+                        select.value = option.value;
+
+                        select.dispatchEvent(new Event('change', {
+                            bubbles: true
+                        }));
+
+                        updateDropdown();
+                        closeDropdown();
+                        trigger.focus();
+                    });
+
+                    menu.appendChild(item);
+                });
+
+                select.parentNode.insertBefore(wrapper, select);
+                wrapper.append(trigger, menu, select);
+
+                select.classList.add('sd-native-select');
+                select.setAttribute('tabindex', '-1');
+                select.setAttribute('aria-hidden', 'true');
+
+                const updateDropdown = () => {
+                    const selectedOption = select.options[select.selectedIndex];
+
+                    valueDisplay.textContent = selectedOption
+                        ? selectedOption.textContent.trim()
+                        : 'Select payment method';
+
+                    valueDisplay.classList.toggle(
+                        'sd-select-placeholder',
+                        !select.value
+                    );
+
+                    menu.querySelectorAll('.sd-select-option').forEach(item => {
+                        const selected = item.dataset.value === select.value;
+
+                        item.classList.toggle('is-selected', selected);
+                        item.setAttribute('aria-selected', selected ? 'true' : 'false');
+                    });
+
+                    trigger.disabled = select.disabled;
+                };
+
+                const openDropdown = () => {
+                    document.querySelectorAll('.savings-deposit-page .sd-select-menu.is-open')
+                        .forEach(openMenu => {
+                            if (openMenu !== menu) {
+                                openMenu.classList.remove('is-open');
+
+                                const otherTrigger = openMenu.previousElementSibling;
+
+                                if (otherTrigger) {
+                                    otherTrigger.classList.remove('is-open');
+                                    otherTrigger.setAttribute('aria-expanded', 'false');
+                                }
+                            }
+                        });
+
+                    menu.classList.add('is-open');
+                    trigger.classList.add('is-open');
+                    trigger.setAttribute('aria-expanded', 'true');
+                };
+
+                const closeDropdown = () => {
+                    menu.classList.remove('is-open');
+                    trigger.classList.remove('is-open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                };
+
+                trigger.addEventListener('click', () => {
+                    menu.classList.contains('is-open')
+                        ? closeDropdown()
+                        : openDropdown();
+                });
+
+                trigger.addEventListener('keydown', event => {
+                    if (event.key === 'Escape') {
+                        closeDropdown();
+                    }
+
+                    if (event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        openDropdown();
+
+                        menu.querySelector('.sd-select-option:not(:disabled)')?.focus();
+                    }
+                });
+
+                menu.addEventListener('keydown', event => {
+                    const items = Array.from(
+                        menu.querySelectorAll('.sd-select-option:not(:disabled)')
+                    );
+
+                    const index = items.indexOf(document.activeElement);
+
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        closeDropdown();
+                        trigger.focus();
+                    }
+
+                    if (event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        items[Math.min(index + 1, items.length - 1)]?.focus();
+                    }
+
+                    if (event.key === 'ArrowUp') {
+                        event.preventDefault();
+                        items[Math.max(index - 1, 0)]?.focus();
+                    }
+
+                    if (event.key === 'Home') {
+                        event.preventDefault();
+                        items[0]?.focus();
+                    }
+
+                    if (event.key === 'End') {
+                        event.preventDefault();
+                        items[items.length - 1]?.focus();
+                    }
+                });
+
+                select.addEventListener('change', updateDropdown);
+
+                document.addEventListener('click', event => {
+                    if (!wrapper.contains(event.target)) {
+                        closeDropdown();
+                    }
+                });
+
+                updateDropdown();
+            });
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initSavingsDropdowns);
+        } else {
+            initSavingsDropdowns();
+        }
+    })();
+</script>
 
 @endsection

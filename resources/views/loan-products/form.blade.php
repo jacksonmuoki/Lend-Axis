@@ -26,6 +26,8 @@
         --lp-input-bg: #ffffff;
         --lp-input-text: #243653;
         --lp-focus: #1e3a8a;
+        --lp-menu-hover: #eef3fc;
+        --lp-selected: #e8efff;
         color: var(--lp-text);
     }
 
@@ -41,6 +43,8 @@
         --lp-input-bg: #111d31;
         --lp-input-text: #e2eaf6;
         --lp-focus: #93b4ff;
+        --lp-menu-hover: #26344b;
+        --lp-selected: #293c5b;
     }
 
     .lp-form-page .lp-card {
@@ -110,7 +114,7 @@
         font-family: inherit;
         font-size: 13px;
         line-height: 1.5;
-        transition: border-color .15s ease, background .15s ease;
+        transition: border-color .15s ease;
     }
 
     .lp-form-page textarea.lp-input {
@@ -128,15 +132,13 @@
         opacity: 1;
     }
 
-    /* LendAxis navy/blue focus styling */
     .lp-form-page .lp-input:focus {
         border-color: var(--lp-focus) !important;
         outline: none !important;
         box-shadow: none !important;
     }
 
-    .lp-form-page textarea.lp-input:focus,
-    .lp-form-page select.lp-input:focus {
+    .lp-form-page textarea.lp-input:focus {
         border-color: var(--lp-focus) !important;
         outline: none !important;
         box-shadow: none !important;
@@ -147,7 +149,6 @@
         opacity: .65;
     }
 
-    /* Dropdown options */
     .lp-form-page select.lp-input option {
         background: var(--lp-input-bg);
         color: var(--lp-input-text);
@@ -158,6 +159,186 @@
         color: var(--lp-muted);
         font-size: 11px;
         line-height: 1.5;
+    }
+
+    /* =========================================================
+       LENDAXIS CUSTOM DROPDOWNS
+    ========================================================= */
+
+    .lp-form-page .lp-select-wrap {
+        position: relative;
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Native select remains enabled and submitted with the form. */
+    .lp-form-page .lp-native-select {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        min-height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    .lp-form-page .lp-select-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 42px;
+        padding: 10px 12px;
+        border: 1px solid var(--lp-line);
+        border-bottom: 1px solid var(--lp-line);
+        border-radius: 8px;
+        outline: none;
+        background: var(--lp-input-bg);
+        color: var(--lp-input-text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.5;
+        text-align: left;
+        cursor: pointer;
+        transition: border-color .15s ease;
+    }
+
+    .lp-form-page .lp-select-trigger:hover {
+        border-color: var(--lp-primary);
+    }
+
+    .lp-form-page .lp-select-trigger:focus-visible,
+    .lp-form-page .lp-select-trigger.is-open {
+        border-color: var(--lp-focus) !important;
+        border-bottom: 2px solid var(--lp-focus) !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .lp-form-page .lp-select-trigger:disabled {
+        cursor: not-allowed;
+        opacity: .65;
+    }
+
+    .lp-form-page .lp-select-value {
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .lp-form-page .lp-select-placeholder {
+        color: var(--lp-muted);
+    }
+
+    .lp-form-page .lp-select-chevron {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        color: var(--lp-muted);
+        transition: transform .15s ease;
+    }
+
+    .lp-form-page .lp-select-trigger.is-open .lp-select-chevron {
+        transform: rotate(180deg);
+    }
+
+    .lp-form-page .lp-select-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 9999;
+        display: none;
+        box-sizing: border-box;
+        width: 100%;
+        max-height: 260px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 5px;
+        border: 1px solid var(--lp-line);
+        border-radius: 8px;
+        background: var(--lp-input-bg);
+        color: var(--lp-input-text);
+    }
+
+    .lp-form-page .lp-select-menu.is-open {
+        display: block;
+    }
+
+    .lp-form-page .lp-select-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 36px;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--lp-input-text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .lp-form-page .lp-select-option:hover,
+    .lp-form-page .lp-select-option:focus-visible {
+        background: var(--lp-menu-hover);
+        outline: none;
+    }
+
+    .lp-form-page .lp-select-option.is-selected {
+        background: var(--lp-selected);
+        color: var(--lp-primary);
+    }
+
+    .lp-form-page .lp-select-option:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+    .lp-form-page .lp-select-option-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .lp-form-page .lp-select-check {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        color: var(--lp-primary);
+        opacity: 0;
+    }
+
+    .lp-form-page .lp-select-option.is-selected .lp-select-check {
+        opacity: 1;
+    }
+
+    .lp-form-page .lp-select-wrap.lp-invalid .lp-select-trigger {
+        border-color: #dc2626 !important;
     }
 
     .lp-form-page .lp-back-link {
@@ -298,6 +479,13 @@
             width: 100%;
         }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lp-form-page .lp-select-trigger,
+        .lp-form-page .lp-select-chevron {
+            transition: none;
+        }
+    }
 </style>
 
 <div class="lp-form-page mx-auto max-w-5xl space-y-5">
@@ -319,7 +507,7 @@
     @endif
 
     {{-- PRODUCT FORM --}}
-    <form method="POST" action="{{ $action }}" class="space-y-4">
+    <form method="POST" action="{{ $action }}" class="space-y-4" id="loan-product-form">
         @csrf
 
         @if($editing)
@@ -783,5 +971,232 @@
 
     </form>
 </div>
+
+<script>
+(() => {
+    const initLoanProductDropdowns = () => {
+        const page = document.querySelector('.lp-form-page');
+
+        if (!page) return;
+
+        page.querySelectorAll('select.lp-input').forEach(select => {
+            if (select.dataset.customized === 'true') return;
+
+            select.dataset.customized = 'true';
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'lp-select-wrap';
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'lp-select-trigger';
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('aria-expanded', 'false');
+
+            const valueDisplay = document.createElement('span');
+            valueDisplay.className = 'lp-select-value';
+
+            const chevron = document.createElement('span');
+            chevron.className = 'lp-select-chevron';
+            chevron.setAttribute('aria-hidden', 'true');
+
+            chevron.innerHTML = `
+                <svg viewBox="0 0 20 20"
+                     width="16"
+                     height="16"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <path d="m5 7.5 5 5 5-5"></path>
+                </svg>
+            `;
+
+            trigger.append(valueDisplay, chevron);
+
+            const menu = document.createElement('div');
+            menu.className = 'lp-select-menu';
+            menu.setAttribute('role', 'listbox');
+
+            Array.from(select.options).forEach(option => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'lp-select-option';
+                item.setAttribute('role', 'option');
+                item.dataset.value = option.value;
+                item.disabled = option.disabled;
+
+                const label = document.createElement('span');
+                label.className = 'lp-select-option-label';
+                label.textContent = option.textContent.trim();
+
+                const check = document.createElement('span');
+                check.className = 'lp-select-check';
+                check.setAttribute('aria-hidden', 'true');
+
+                check.innerHTML = `
+                    <svg viewBox="0 0 20 20"
+                         width="16"
+                         height="16"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="2"
+                         stroke-linecap="round"
+                         stroke-linejoin="round">
+                        <path d="m4 10 4 4 8-8"></path>
+                    </svg>
+                `;
+
+                item.append(label, check);
+
+                item.addEventListener('click', () => {
+                    if (option.disabled) return;
+
+                    select.value = option.value;
+
+                    select.dispatchEvent(new Event('change', {
+                        bubbles: true
+                    }));
+
+                    updateDropdown();
+                    closeDropdown();
+                    trigger.focus();
+                });
+
+                menu.appendChild(item);
+            });
+
+            select.parentNode.insertBefore(wrapper, select);
+            wrapper.append(trigger, menu, select);
+
+            select.classList.add('lp-native-select');
+            select.setAttribute('tabindex', '-1');
+            select.setAttribute('aria-hidden', 'true');
+
+            const updateDropdown = () => {
+                const selectedOption = select.options[select.selectedIndex];
+
+                valueDisplay.textContent = selectedOption
+                    ? selectedOption.textContent.trim()
+                    : 'Select an option';
+
+                valueDisplay.classList.toggle(
+                    'lp-select-placeholder',
+                    !select.value
+                );
+
+                menu.querySelectorAll('.lp-select-option').forEach(item => {
+                    const selected = item.dataset.value === select.value;
+
+                    item.classList.toggle('is-selected', selected);
+                    item.setAttribute(
+                        'aria-selected',
+                        selected ? 'true' : 'false'
+                    );
+                });
+
+                trigger.disabled = select.disabled;
+            };
+
+            const openDropdown = () => {
+                page.querySelectorAll('.lp-select-menu.is-open').forEach(openMenu => {
+                    if (openMenu !== menu) {
+                        openMenu.classList.remove('is-open');
+
+                        const otherTrigger = openMenu.previousElementSibling;
+
+                        if (otherTrigger) {
+                            otherTrigger.classList.remove('is-open');
+                            otherTrigger.setAttribute('aria-expanded', 'false');
+                        }
+                    }
+                });
+
+                menu.classList.add('is-open');
+                trigger.classList.add('is-open');
+                trigger.setAttribute('aria-expanded', 'true');
+            };
+
+            const closeDropdown = () => {
+                menu.classList.remove('is-open');
+                trigger.classList.remove('is-open');
+                trigger.setAttribute('aria-expanded', 'false');
+            };
+
+            trigger.addEventListener('click', () => {
+                if (menu.classList.contains('is-open')) {
+                    closeDropdown();
+                } else {
+                    openDropdown();
+                }
+            });
+
+            trigger.addEventListener('keydown', event => {
+                if (event.key === 'Escape') {
+                    closeDropdown();
+                }
+
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    openDropdown();
+
+                    menu.querySelector('.lp-select-option:not(:disabled)')?.focus();
+                }
+            });
+
+            menu.addEventListener('keydown', event => {
+                const items = Array.from(
+                    menu.querySelectorAll('.lp-select-option:not(:disabled)')
+                );
+
+                const currentIndex = items.indexOf(document.activeElement);
+
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeDropdown();
+                    trigger.focus();
+                }
+
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    items[Math.min(currentIndex + 1, items.length - 1)]?.focus();
+                }
+
+                if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    items[Math.max(currentIndex - 1, 0)]?.focus();
+                }
+
+                if (event.key === 'Home') {
+                    event.preventDefault();
+                    items[0]?.focus();
+                }
+
+                if (event.key === 'End') {
+                    event.preventDefault();
+                    items[items.length - 1]?.focus();
+                }
+            });
+
+            select.addEventListener('change', updateDropdown);
+
+            document.addEventListener('click', event => {
+                if (!wrapper.contains(event.target)) {
+                    closeDropdown();
+                }
+            });
+
+            updateDropdown();
+        });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initLoanProductDropdowns);
+    } else {
+        initLoanProductDropdowns();
+    }
+})();
+</script>
 
 @endsection

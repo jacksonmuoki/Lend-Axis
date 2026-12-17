@@ -11,24 +11,38 @@
 @endphp
 
 <style>
+    /* =========================================================
+       LEND-AXIS GUARANTOR FORM
+       Navy custom dropdowns, compact inputs, light/dark mode
+    ========================================================= */
+
     .guarantor-form-page {
         --gf-navy: #1e3a8a;
         --gf-navy-hover: #172f70;
         --gf-red: #dc2626;
         --gf-red-hover: #b91c1c;
+        --gf-text: #243653;
+        --gf-muted: #526987;
+        --gf-border: #d6dfed;
+        --gf-surface: #ffffff;
+        --gf-soft: #f5f7fb;
+        --gf-hover: #edf3fc;
     }
 
     .guarantor-form-page,
-    .guarantor-form-page * {
+    .guarantor-form-page *,
+    .guarantor-form-page *::before,
+    .guarantor-form-page *::after {
         box-sizing: border-box;
     }
 
     .guarantor-form-page .app-card {
         border-radius: 8px;
+        box-shadow: none;
     }
 
     .guarantor-form-page .app-input {
-        border-radius: 8px;
+        border-radius: 7px;
         transition: border-color .15s ease, background-color .15s ease;
     }
 
@@ -59,7 +73,169 @@
         color: var(--text, inherit);
     }
 
-    /* FORM ACTIONS */
+    /* =========================================================
+       CUSTOM DROPDOWNS
+    ========================================================= */
+
+    .guarantor-form-page .gf-select {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .guarantor-form-page .gf-select-native {
+        display: none !important;
+    }
+
+    .guarantor-form-page .gf-select-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-width: 0;
+        height: 42px;
+        padding: 0 12px;
+        border: 1px solid var(--line, #d6dfed);
+        border-radius: 7px;
+        background: var(--card, #fff);
+        color: var(--text, #243653);
+        font-size: 12px;
+        font-weight: 550;
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+        box-shadow: none;
+        transition: border-color .15s ease, background .15s ease;
+    }
+
+    .guarantor-form-page .gf-select-trigger:hover {
+        border-color: #9aacc9;
+    }
+
+    .guarantor-form-page .gf-select-trigger:focus,
+    .guarantor-form-page .gf-select.open .gf-select-trigger {
+        border-color: var(--gf-navy);
+        outline: none;
+        box-shadow: none;
+    }
+
+    .guarantor-form-page .gf-select-value {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .guarantor-form-page .gf-select-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 15px;
+        height: 15px;
+        color: var(--gf-muted);
+        transition: transform .15s ease;
+    }
+
+    .guarantor-form-page .gf-select.open .gf-select-arrow {
+        transform: rotate(180deg);
+    }
+
+    .guarantor-form-page .gf-select-menu {
+        display: none;
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 10050;
+        max-height: 260px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 4px;
+        border: 1px solid var(--line, #d6dfed);
+        border-radius: 7px;
+        background: var(--card, #fff);
+        box-shadow: none;
+    }
+
+    .guarantor-form-page .gf-select.open .gf-select-menu {
+        display: block;
+    }
+
+    .guarantor-form-page .gf-select-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 34px;
+        padding: 7px 9px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--text, #243653);
+        font-size: 11px;
+        font-weight: 550;
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+        box-shadow: none;
+    }
+
+    .guarantor-form-page .gf-select-option:hover,
+    .guarantor-form-page .gf-select-option:focus {
+        background: var(--gf-soft);
+        color: var(--gf-navy);
+    }
+
+    .guarantor-form-page .gf-select-option.selected {
+        background: #eef2ff;
+        color: var(--gf-navy);
+        font-weight: 750;
+    }
+
+    .guarantor-form-page .gf-select-option[hidden] {
+        display: none !important;
+    }
+
+    .guarantor-form-page .gf-select-option-label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .guarantor-form-page .gf-select-check {
+        display: none;
+        flex-shrink: 0;
+        color: var(--gf-navy);
+        font-size: 12px;
+        font-weight: 850;
+    }
+
+    .guarantor-form-page .gf-select-option.selected .gf-select-check {
+        display: inline-flex;
+    }
+
+    /* =========================================================
+       CHECKBOX PANEL
+    ========================================================= */
+
+    .guarantor-form-page #registered_guarantor {
+        accent-color: var(--gf-navy);
+        cursor: pointer;
+    }
+
+    .guarantor-form-page #registered_guarantor:focus {
+        outline: 1px solid var(--gf-navy);
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+
+    /* =========================================================
+       FORM ACTIONS
+    ========================================================= */
 
     .guarantor-form-page .gf-form-actions {
         display: flex;
@@ -82,6 +258,8 @@
         text-align: center;
         text-decoration: none;
         cursor: pointer;
+        box-shadow: none;
+        outline: none;
         transition:
             background-color .15s ease,
             border-color .15s ease,
@@ -130,7 +308,49 @@
         outline-offset: 2px;
     }
 
-    /* DARK MODE */
+    /* =========================================================
+       DARK MODE
+    ========================================================= */
+
+    .dark .guarantor-form-page .gf-select-trigger {
+        background: #1e293b;
+        color: #e2e8f0;
+        border-color: #475569;
+    }
+
+    .dark .guarantor-form-page .gf-select-trigger:hover {
+        border-color: #647b9a;
+    }
+
+    .dark .guarantor-form-page .gf-select-trigger:focus,
+    .dark .guarantor-form-page .gf-select.open .gf-select-trigger {
+        border-color: #8eaff0;
+    }
+
+    .dark .guarantor-form-page .gf-select-menu {
+        background: #172337;
+        border-color: #475569;
+    }
+
+    .dark .guarantor-form-page .gf-select-option {
+        background: transparent;
+        color: #e2e8f0;
+    }
+
+    .dark .guarantor-form-page .gf-select-option:hover,
+    .dark .guarantor-form-page .gf-select-option:focus {
+        background: #24364e;
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-form-page .gf-select-option.selected {
+        background: #263b61;
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-form-page .gf-select-check {
+        color: #93c5fd;
+    }
 
     .dark .guarantor-form-page .gf-cancel-button {
         background: #1e293b;
@@ -155,7 +375,9 @@
         border-color: #8eaff0 !important;
     }
 
-    /* MOBILE ACTION LAYOUT */
+    /* =========================================================
+       MOBILE ACTION LAYOUT
+    ========================================================= */
 
     @media (max-width: 639px) {
         .guarantor-form-page .gf-form-actions {
@@ -181,6 +403,10 @@
 
         .guarantor-form-page .gf-submit-button {
             order: 2;
+        }
+
+        .guarantor-form-page .gf-select-menu {
+            max-height: 220px;
         }
     }
 
@@ -636,6 +862,270 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
+    const page = document.querySelector('.guarantor-form-page');
+
+    if (!page) return;
+
+    /*
+    |--------------------------------------------------------------------------
+    | CUSTOM DROPDOWN INITIALIZATION
+    |--------------------------------------------------------------------------
+    | Native selects are kept hidden inside the form.
+    | Custom dropdowns copy their options and preserve original values.
+    */
+
+    const selectWrappers = new Map();
+
+    function closeAllDropdowns(except = null) {
+        page.querySelectorAll('.gf-select.open').forEach(wrapper => {
+            if (wrapper !== except) {
+                wrapper.classList.remove('open');
+
+                const trigger = wrapper.querySelector('.gf-select-trigger');
+
+                if (trigger) {
+                    trigger.setAttribute('aria-expanded', 'false');
+                }
+            }
+        });
+    }
+
+    function refreshDropdown(select) {
+        const wrapper = selectWrappers.get(select);
+
+        if (!wrapper) return;
+
+        const trigger = wrapper.querySelector('.gf-select-trigger');
+        const valueLabel = wrapper.querySelector('.gf-select-value');
+        const menu = wrapper.querySelector('.gf-select-menu');
+
+        const selectedOption = select.options[select.selectedIndex];
+
+        valueLabel.textContent = selectedOption
+            ? selectedOption.textContent.trim()
+            : '';
+
+        trigger.title = valueLabel.textContent;
+
+        [...menu.children].forEach(button => {
+            const option = select.options[Number(button.dataset.index)];
+
+            if (!option) return;
+
+            button.hidden = option.hidden || option.disabled;
+
+            button.classList.toggle(
+                'selected',
+                option.value === select.value
+            );
+
+            button.setAttribute(
+                'aria-selected',
+                option.value === select.value ? 'true' : 'false'
+            );
+        });
+    }
+
+    function initializeDropdown(select) {
+        if (selectWrappers.has(select)) return;
+
+        select.classList.add('gf-select-native');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'gf-select';
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'gf-select-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+
+        const valueLabel = document.createElement('span');
+        valueLabel.className = 'gf-select-value';
+
+        const arrow = document.createElement('span');
+        arrow.className = 'gf-select-arrow';
+
+        arrow.innerHTML = `
+            <svg width="14" height="14" viewBox="0 0 20 20"
+                 fill="none" aria-hidden="true">
+                <path d="M5 7.5L10 12.5L15 7.5"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"/>
+            </svg>
+        `;
+
+        trigger.append(valueLabel, arrow);
+
+        const menu = document.createElement('div');
+        menu.className = 'gf-select-menu';
+        menu.setAttribute('role', 'listbox');
+
+        [...select.options].forEach((option, index) => {
+
+            const button = document.createElement('button');
+
+            button.type = 'button';
+            button.className = 'gf-select-option';
+            button.dataset.index = String(index);
+            button.setAttribute('role', 'option');
+
+            const label = document.createElement('span');
+            label.className = 'gf-select-option-label';
+            label.textContent = option.textContent.trim();
+
+            const check = document.createElement('span');
+            check.className = 'gf-select-check';
+            check.textContent = '✓';
+            check.setAttribute('aria-hidden', 'true');
+
+            button.append(label, check);
+
+            button.addEventListener('click', function () {
+
+                if (option.disabled || option.hidden) return;
+
+                select.selectedIndex = index;
+
+                select.dispatchEvent(
+                    new Event('change', { bubbles: true })
+                );
+
+                refreshDropdown(select);
+
+                wrapper.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+
+                trigger.focus();
+
+            });
+
+            menu.appendChild(button);
+
+        });
+
+        trigger.addEventListener('click', function () {
+
+            const isOpen = wrapper.classList.contains('open');
+
+            closeAllDropdowns(wrapper);
+
+            wrapper.classList.toggle('open', !isOpen);
+
+            trigger.setAttribute(
+                'aria-expanded',
+                isOpen ? 'false' : 'true'
+            );
+
+        });
+
+        trigger.addEventListener('keydown', function (event) {
+
+            if (event.key === 'Escape') {
+                wrapper.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+
+                wrapper.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+
+                const firstVisible = [...menu.children].find(
+                    button => !button.hidden
+                );
+
+                firstVisible?.focus();
+            }
+
+        });
+
+        menu.addEventListener('keydown', function (event) {
+
+            const visibleOptions = [...menu.children].filter(
+                button => !button.hidden
+            );
+
+            const currentIndex = visibleOptions.indexOf(
+                document.activeElement
+            );
+
+            if (event.key === 'Escape') {
+                wrapper.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+                trigger.focus();
+                return;
+            }
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+
+                visibleOptions[
+                    Math.min(currentIndex + 1, visibleOptions.length - 1)
+                ]?.focus();
+            }
+
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+
+                visibleOptions[
+                    Math.max(currentIndex - 1, 0)
+                ]?.focus();
+            }
+
+        });
+
+        wrapper.append(trigger, menu);
+
+        select.insertAdjacentElement('afterend', wrapper);
+
+        selectWrappers.set(select, wrapper);
+
+        select.addEventListener('change', function () {
+            refreshDropdown(select);
+        });
+
+        refreshDropdown(select);
+    }
+
+    page.querySelectorAll('select').forEach(initializeDropdown);
+
+    /*
+    |--------------------------------------------------------------------------
+    | CLOSE DROPDOWNS ON OUTSIDE CLICK
+    |--------------------------------------------------------------------------
+    */
+
+    document.addEventListener('click', function (event) {
+
+        if (!page.contains(event.target)) {
+            closeAllDropdowns();
+            return;
+        }
+
+        if (!event.target.closest('.gf-select')) {
+            closeAllDropdowns();
+        }
+
+    });
+
+    document.addEventListener('keydown', function (event) {
+
+        if (event.key === 'Escape') {
+            closeAllDropdowns();
+        }
+
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | REGISTERED GUARANTOR CHECKBOX
+    |--------------------------------------------------------------------------
+    */
+
     const checkbox = document.getElementById('registered_guarantor');
     const field = document.getElementById('registered-customer-field');
     const select = document.getElementById('registered_guarantor_id');
@@ -648,8 +1138,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
         select.disabled = !checkbox.checked;
 
+        const wrapper = selectWrappers.get(select);
+
+        if (wrapper) {
+            wrapper.classList.toggle('gf-select-disabled', !checkbox.checked);
+
+            const trigger = wrapper.querySelector('.gf-select-trigger');
+
+            if (trigger) {
+                trigger.disabled = !checkbox.checked;
+            }
+        }
+
         if (!checkbox.checked) {
             select.value = '';
+
+            refreshDropdown(select);
         }
 
     }
@@ -661,3 +1165,5 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+
+@endsection
