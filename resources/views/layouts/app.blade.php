@@ -299,6 +299,9 @@
                 sidebarOpen: false,
                 profileOpen: false,
 
+                // The route name of the sidebar item currently loading.
+                loadingRoute: null,
+
                 openGroups: @json($activeGroups),
 
                 init() {
@@ -315,6 +318,17 @@
                     this.$watch('sidebarOpen', value => {
                         document.body.style.overflow = value ? 'hidden' : '';
                     });
+
+                    // Reset loading if the page is restored from browser history.
+                    window.addEventListener('pageshow', () => {
+                        this.loadingRoute = null;
+                    });
+                },
+
+                startNavigation(routeName) {
+                    this.loadingRoute = routeName;
+                    this.profileOpen = false;
+                    this.closeSidebar();
                 },
 
                 toggleTheme() {
@@ -412,6 +426,45 @@
             color: #ffffff;
             font-weight: 600;
             box-shadow: inset 3px 0 0 var(--sidebar-accent);
+        }
+
+        .sidebar-link.loading {
+            background: rgba(255, 255, 255, .12);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 3px 0 0 var(--sidebar-accent);
+            pointer-events: none;
+        }
+
+        .sidebar-link.loading .sidebar-link-spinner {
+            color: var(--sidebar-accent);
+        }
+
+        .sidebar-link-spinner {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-link-spinner svg {
+            width: 17px;
+            height: 17px;
+            animation: lendaxis-sidebar-spin .7s linear infinite;
+        }
+
+        @keyframes lendaxis-sidebar-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .sidebar-link-spinner svg {
+                animation-duration: 1.5s;
+            }
         }
 
         .sidebar-link.coming-soon {
@@ -581,6 +634,7 @@
              style="border-bottom: 1px solid var(--sidebar-line)">
 
             <a href="{{ Route::has('dashboard') ? route('dashboard') : '#' }}"
+               @click="startNavigation('dashboard')"
                class="flex items-center gap-3">
 
                 <div class="flex h-9 w-9 items-center justify-center rounded-lg text-lg font-bold text-white"
@@ -657,12 +711,50 @@
 
                                 <a
                                     href="{{ route($item['route']) }}"
-                                    @click="closeSidebar()"
+                                    @click="startNavigation('{{ $item['route'] }}')"
                                     class="sidebar-link {{ $isActive ? 'active' : '' }}"
+                                    :class="{ 'loading': loadingRoute === '{{ $item['route'] }}' }"
+                                    :aria-busy="loadingRoute === '{{ $item['route'] }}'"
                                     @if($isActive) aria-current="page" @endif>
 
-                                    <i data-lucide="{{ $item['icon'] }}"
-                                       class="h-[17px] w-[17px] shrink-0"></i>
+                                    {{-- NORMAL ICON --}}
+                                    <i
+                                        data-lucide="{{ $item['icon'] }}"
+                                        class="h-[17px] w-[17px] shrink-0"
+                                        x-show="loadingRoute !== '{{ $item['route'] }}'">
+                                    </i>
+
+                                    {{-- LOADING SPINNER --}}
+                                    <span
+                                        x-cloak
+                                        x-show="loadingRoute === '{{ $item['route'] }}'"
+                                        class="sidebar-link-spinner"
+                                        aria-hidden="true">
+
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            xmlns="http://www.w3.org/2000/svg">
+
+                                            <circle
+                                                cx="12"
+                                                cy="12"
+                                                r="9"
+                                                stroke="currentColor"
+                                                stroke-opacity=".25"
+                                                stroke-width="3">
+                                            </circle>
+
+                                            <path
+                                                d="M21 12a9 9 0 0 0-9-9"
+                                                stroke="currentColor"
+                                                stroke-width="3"
+                                                stroke-linecap="round">
+                                            </path>
+
+                                        </svg>
+
+                                    </span>
 
                                     <span class="min-w-0 flex-1 truncate">
                                         {{ $item['label'] }}
@@ -862,7 +954,11 @@
 
                             @if(Route::has('profile.edit'))
 
-                                <a href="{{ route('profile.edit') }}" class="menu-item">
+                                <a
+                                    href="{{ route('profile.edit') }}"
+                                    @click="startNavigation('profile.edit')"
+                                    class="menu-item">
+
                                     <i data-lucide="user-round" class="h-4 w-4" style="color: var(--muted)"></i>
                                     My profile
                                 </a>

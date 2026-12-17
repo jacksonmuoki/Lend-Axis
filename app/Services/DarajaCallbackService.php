@@ -557,13 +557,10 @@ class DarajaCallbackService
                 $transaction->id
             )->lockForUpdate()->firstOrFail();
 
-            // A previously finalised loan must never be duplicated.
             if ($locked->loan_finalized_at) {
                 return;
             }
 
-            // Do not allow a late callback to overwrite an already
-            // finalised transaction.
             if ($locked->loan_id) {
                 $locked->update([
                     'loan_finalized_at' => now(),
@@ -594,16 +591,14 @@ class DarajaCallbackService
             return;
         }
 
-        // Finalise separately so the successful Safaricom callback
-        // remains recorded even if loan creation encounters an error.
         $this->finaliseB2CLoan($transaction->id, $result);
     }
 
     /**
      * Finalise the loan using the existing disbursement service.
      *
-     * The Daraja transaction row is locked during finalisation to
-     * prevent duplicate callbacks from creating duplicate loans.
+     * The first repayment date is calculated automatically
+     * by LoanDisbursementService.
      */
     private function finaliseB2CLoan(
         int $transactionId,
@@ -625,9 +620,7 @@ class DarajaCallbackService
                     );
                 }
 
-                if (
-                    (string) $transaction->result_code !== '0'
-                ) {
+                if ((string) $transaction->result_code !== '0') {
                     throw new RuntimeException(
                         'The B2C transaction does not have a successful Safaricom result code.'
                     );
@@ -645,14 +638,7 @@ class DarajaCallbackService
                     );
                 }
 
-                if (!$transaction->first_payment_date) {
-                    throw new RuntimeException(
-                        'The first repayment date is missing from the B2C transaction.'
-                    );
-                }
-
-                // If a loan already exists for this application,
-                // link it instead of creating another one.
+                // Link an existing loan rather than creating a duplicate.
                 $existingLoan = Loan::where(
                     'loan_application_id',
                     $transaction->loan_application_id
@@ -686,13 +672,14 @@ class DarajaCallbackService
                         ?: ($transaction->originator_conversation_id
                             ?: $transaction->local_reference));
 
+                /*
+                 * No first_payment_date is passed.
+                 * The disbursement service calculates it automatically.
+                 */
                 $loan = $this->disbursementService->disburse(
                     (int) $transaction->loan_application_id,
                     $initiatingUser,
                     [
-                        'first_payment_date' => Carbon::parse(
-                            $transaction->first_payment_date
-                        )->format('Y-m-d'),
                         'payment_method' => 'mpesa',
                         'reference' => $reference,
                         'notes' =>
@@ -708,8 +695,6 @@ class DarajaCallbackService
                 ]);
             });
         } catch (Throwable $e) {
-            // The loan finalisation transaction rolls back, but the
-            // successful Safaricom callback remains recorded.
             DarajaTransaction::whereKey($transactionId)->update([
                 'status' => 'review',
                 'result_description' =>
@@ -780,9 +765,7 @@ class DarajaCallbackService
         $parameters = $result['ResultParameters']['ResultParameter'] ?? [];
 
         foreach ($parameters as $parameter) {
-            if (
-                ($parameter['Key'] ?? null) === $key
-            ) {
+            if (($parameter['Key'] ?? null) === $key) {
                 return $parameter['Value'] ?? null;
             }
         }
@@ -834,8 +817,6 @@ class DarajaCallbackService
                 $transaction->id
             )->lockForUpdate()->firstOrFail();
 
-            // A successful final result or finalised loan takes
-            // precedence over a late timeout notification.
             if (
                 $locked->status === 'successful' ||
                 $locked->loan_finalized_at ||

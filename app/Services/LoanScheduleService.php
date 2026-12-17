@@ -7,9 +7,6 @@ use InvalidArgumentException;
 
 class LoanScheduleService
 {
-    /**
-     * Number of periods in one year for each interest-rate basis.
-     */
     private const PERIODS_PER_YEAR = [
         'daily' => 365,
         'weekly' => 52,
@@ -19,15 +16,6 @@ class LoanScheduleService
 
     /**
      * Generate a complete loan repayment schedule.
-     *
-     * Required data:
-     * principal_amount
-     * interest_rate
-     * interest_method: flat | reducing_balance
-     * interest_rate_basis: daily | weekly | monthly | annual
-     * repayment_frequency: daily | weekly | monthly
-     * repayment_term
-     * first_payment_date
      */
     public function generate(array $data): array
     {
@@ -47,7 +35,7 @@ class LoanScheduleService
             throw new InvalidArgumentException('The principal amount must be greater than zero.');
         }
 
-        if (! is_finite($interestRate) || $interestRate < 0) {
+        if (!is_finite($interestRate) || $interestRate < 0) {
             throw new InvalidArgumentException('The interest rate must be a valid non-negative number.');
         }
 
@@ -55,15 +43,15 @@ class LoanScheduleService
             throw new InvalidArgumentException('The repayment term must be at least one instalment.');
         }
 
-        if (! in_array($method, ['flat', 'reducing_balance'], true)) {
+        if (!in_array($method, ['flat', 'reducing_balance'], true)) {
             throw new InvalidArgumentException('Interest method must be flat or reducing_balance.');
         }
 
-        if (! array_key_exists($rateBasis, self::PERIODS_PER_YEAR)) {
+        if (!array_key_exists($rateBasis, self::PERIODS_PER_YEAR)) {
             throw new InvalidArgumentException('Invalid interest rate basis.');
         }
 
-        if (! in_array($frequency, ['daily', 'weekly', 'monthly'], true)) {
+        if (!in_array($frequency, ['daily', 'weekly', 'monthly'], true)) {
             throw new InvalidArgumentException('Invalid repayment frequency.');
         }
 
@@ -79,15 +67,13 @@ class LoanScheduleService
             throw new InvalidArgumentException('The first payment date is invalid.');
         }
 
-        // Convert the configured interest rate into an annual nominal rate.
         $annualRate = (
             $interestRate / 100
         ) * self::PERIODS_PER_YEAR[$rateBasis];
 
-        // Convert annual rate into the rate for one repayment period.
         $periodicRate = $annualRate / self::PERIODS_PER_YEAR[$frequency];
 
-        if (! is_finite($periodicRate)) {
+        if (!is_finite($periodicRate)) {
             throw new InvalidArgumentException('Unable to calculate the periodic interest rate.');
         }
 
@@ -124,7 +110,6 @@ class LoanScheduleService
             2
         );
 
-        // Protect against rounding differences.
         if (abs($totalPrincipal - $principal) > 0.01) {
             throw new InvalidArgumentException(
                 'The generated schedule does not reconcile with the principal amount.'
@@ -159,9 +144,6 @@ class LoanScheduleService
         ];
     }
 
-    /**
-     * Generate a flat-interest repayment schedule.
-     */
     private function generateFlatSchedule(
         float $principal,
         float $periodicRate,
@@ -219,11 +201,6 @@ class LoanScheduleService
         return $schedule;
     }
 
-    /**
-     * Generate a reducing-balance repayment schedule.
-     *
-     * Uses the standard amortisation formula.
-     */
     private function generateReducingSchedule(
         float $principal,
         float $periodicRate,
@@ -236,7 +213,7 @@ class LoanScheduleService
         } else {
             $factor = pow(1 + $periodicRate, $term);
 
-            if (! is_finite($factor) || $factor <= 1) {
+            if (!is_finite($factor) || $factor <= 1) {
                 throw new InvalidArgumentException(
                     'Unable to calculate the reducing-balance instalment.'
                 );
@@ -258,7 +235,6 @@ class LoanScheduleService
                 2
             );
 
-            // The final instalment clears the remaining principal.
             if ($number === $term) {
                 $principalDue = $remainingPrincipal;
             } else {
@@ -302,9 +278,6 @@ class LoanScheduleService
         return $schedule;
     }
 
-    /**
-     * Build a repayment schedule row.
-     */
     private function buildScheduleRow(
         int $number,
         CarbonImmutable $dueDate,
@@ -333,11 +306,6 @@ class LoanScheduleService
         ];
     }
 
-    /**
-     * Calculate instalment due dates.
-     *
-     * The supplied date is instalment number one.
-     */
     private function calculateDueDate(
         CarbonImmutable $firstPaymentDate,
         string $frequency,
@@ -345,9 +313,7 @@ class LoanScheduleService
     ): CarbonImmutable {
         return match ($frequency) {
             'daily' => $firstPaymentDate->addDays($period),
-
             'weekly' => $firstPaymentDate->addWeeks($period),
-
             'monthly' => $firstPaymentDate->addMonthsNoOverflow($period),
 
             default => throw new InvalidArgumentException(

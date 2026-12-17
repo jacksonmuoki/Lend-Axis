@@ -25,6 +25,7 @@ use App\Http\Controllers\MpesaTransactionController;
 use App\Http\Controllers\DarajaTransactionController;
 use App\Http\Middleware\EnsureReportAccess;
 use App\Http\Controllers\ManualLoanRepaymentController;
+use App\Http\Controllers\CompanyProfileController;
 
 
 /*
@@ -537,6 +538,17 @@ Route::middleware('auth')->group(function () {
 
         });
 
+
+        Route::middleware(['auth', 'role:super_admin'])
+    ->prefix('company-profile')
+    ->name('company-profile.')
+    ->group(function () {
+        Route::get('/', [CompanyProfileController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/', [CompanyProfileController::class, 'update'])
+            ->name('update');
+    });
 
     /*
     |--------------------------------------------------------------------------

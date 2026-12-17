@@ -1,6 +1,7 @@
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
-      x-data="{ showPassword: false }">
+      x-data="{ showPassword: false, isLoading: false }">
 
 <head>
     <meta charset="UTF-8">
@@ -17,12 +18,13 @@
         }
 
         /* =====================================================
-           LENDAXIS — PROFESSIONAL NAVY AUTHENTICATION DESIGN
+           LENDAXIS — PROFESSIONAL NAVY AUTHENTICATION
         ===================================================== */
 
         :root {
             --login-primary: #1e3a8a;
             --login-primary-dark: #172f70;
+            --login-primary-light: #4166b5;
             --login-bg: #f4f6fa;
             --login-card: #ffffff;
             --login-text: #172033;
@@ -46,7 +48,9 @@
             -webkit-font-smoothing: antialiased;
         }
 
-        /* Main layout */
+        /* =====================================================
+           MAIN LAYOUT
+        ===================================================== */
 
         .login-page {
             min-height: 100vh;
@@ -61,7 +65,9 @@
             max-width: 420px;
         }
 
-        /* Login card */
+        /* =====================================================
+           LOGIN CARD
+        ===================================================== */
 
         .login-card {
             position: relative;
@@ -71,15 +77,11 @@
             border-radius: 9px;
             padding: 36px 34px;
             text-align: center;
-
-            /* Subtle professional shadow */
             box-shadow:
                 0 2px 5px rgba(15, 23, 42, .025),
                 0 10px 25px rgba(15, 23, 42, .055),
                 0 24px 45px rgba(15, 23, 42, .025);
         }
-
-        /* Navy-blue top accent */
 
         .login-card::before {
             content: "";
@@ -112,7 +114,9 @@
             line-height: 1.5;
         }
 
-        /* Form */
+        /* =====================================================
+           FORM
+        ===================================================== */
 
         .login-form {
             margin-top: 28px;
@@ -177,7 +181,7 @@
             padding-right: 43px;
         }
 
-        /* Password visibility button */
+        /* Password visibility */
 
         .password-toggle {
             position: absolute;
@@ -224,7 +228,9 @@
             cursor: pointer;
         }
 
-        /* Submit button */
+        /* =====================================================
+           SIGN IN BUTTON
+        ===================================================== */
 
         .login-button {
             width: 100%;
@@ -246,13 +252,12 @@
             transition:
                 background-color .15s ease,
                 border-color .15s ease,
-                box-shadow .15s ease;
+                opacity .15s ease;
         }
 
         .login-button:hover {
             background: var(--login-primary-dark);
             border-color: var(--login-primary-dark);
-            box-shadow: 0 4px 10px rgba(30, 58, 138, .16);
         }
 
         .login-button:focus-visible {
@@ -264,7 +269,23 @@
             transform: translateY(1px);
         }
 
-        /* Error message */
+        .login-button:disabled {
+            cursor: wait;
+            opacity: .8;
+        }
+
+        .button-spinner {
+            width: 15px;
+            height: 15px;
+            border: 2px solid rgba(255, 255, 255, .35);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: login-spin .7s linear infinite;
+        }
+
+        /* =====================================================
+           ERROR MESSAGE
+        ===================================================== */
 
         .login-error {
             display: flex;
@@ -281,13 +302,203 @@
             text-align: left;
         }
 
-        /* Footer */
+        /* =====================================================
+           FOOTER
+        ===================================================== */
 
         .login-footer {
             margin-top: 23px;
             color: var(--login-muted);
             font-size: 11px;
             text-align: center;
+        }
+
+        /* =====================================================
+           PROFESSIONAL LOGIN LOADING OVERLAY
+        ===================================================== */
+
+        .login-loading-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, .48);
+            backdrop-filter: blur(7px);
+            -webkit-backdrop-filter: blur(7px);
+            animation: loading-fade-in .22s ease-out;
+        }
+
+        .loading-panel {
+            width: 100%;
+            max-width: 330px;
+            padding: 35px 28px 30px;
+            text-align: center;
+            background: #ffffff;
+            border: 1px solid rgba(220, 227, 237, .9);
+            border-radius: 12px;
+            box-shadow: 0 25px 70px rgba(15, 23, 42, .22);
+            animation: loading-panel-in .3s ease-out;
+        }
+
+        /* Logo mark */
+
+        .loading-logo {
+            position: relative;
+            width: 64px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 22px;
+            border-radius: 16px;
+            background: linear-gradient(
+                145deg,
+                #1e3a8a,
+                #172f70
+            );
+            color: #ffffff;
+            font-size: 23px;
+            font-weight: 900;
+            letter-spacing: -1px;
+            box-shadow: 0 8px 20px rgba(30, 58, 138, .2);
+        }
+        .fa-solid fa-lock{
+            color: #ffffff;
+        }
+
+        .loading-logo::after {
+            content: "";
+            position: absolute;
+            inset: -5px;
+            border: 2px solid rgba(30, 58, 138, .14);
+            border-radius: 20px;
+            animation: loading-logo-pulse 1.8s ease-out infinite;
+        }
+
+        .loading-heading {
+            margin: 0;
+            color: #172033;
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -.3px;
+        }
+
+        .loading-description {
+            margin: 8px 0 23px;
+            color: #64748b;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        /* Circular progress */
+
+        .loading-spinner {
+            width: 35px;
+            height: 35px;
+            margin: 0 auto 20px;
+            border: 3px solid #e5eaf3;
+            border-top-color: #1e3a8a;
+            border-right-color: #4166b5;
+            border-radius: 50%;
+            animation: login-spin .8s linear infinite;
+        }
+
+        /* Progress line */
+
+        .loading-progress-track {
+            width: 100%;
+            height: 4px;
+            overflow: hidden;
+            border-radius: 10px;
+            background: #e8edf5;
+        }
+
+        .loading-progress-bar {
+            width: 35%;
+            height: 100%;
+            border-radius: 10px;
+            background: linear-gradient(
+                90deg,
+                #172f70,
+                #4166b5
+            );
+            animation: loading-progress 1.5s ease-in-out infinite;
+        }
+
+        .loading-secure {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 17px;
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: .3px;
+        }
+
+        .loading-secure svg {
+            color: #64748b;
+        }
+
+        /* Animations */
+
+        @keyframes login-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes loading-fade-in {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes loading-panel-in {
+            from {
+                opacity: 0;
+                transform: translateY(12px) scale(.98);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes loading-logo-pulse {
+            0% {
+                transform: scale(.95);
+                opacity: .8;
+            }
+
+            70% {
+                transform: scale(1.13);
+                opacity: 0;
+            }
+
+            100% {
+                transform: scale(1.13);
+                opacity: 0;
+            }
+        }
+
+        @keyframes loading-progress {
+            0% {
+                transform: translateX(-120%);
+            }
+
+            100% {
+                transform: translateX(300%);
+            }
         }
 
         /* Responsive */
@@ -307,17 +518,104 @@
             .login-heading {
                 font-size: 23px;
             }
+
+            .loading-panel {
+                max-width: 310px;
+                padding: 30px 24px 26px;
+            }
+        }
+
+        /* Respect reduced motion preferences */
+
+        @media (prefers-reduced-motion: reduce) {
+            .button-spinner,
+            .loading-spinner,
+            .loading-logo::after,
+            .loading-progress-bar {
+                animation-duration: 2.5s;
+            }
+
+            .loading-panel {
+                animation: none;
+            }
         }
     </style>
 </head>
 
 <body class="antialiased">
 
+    {{-- =====================================================
+         LOGIN LOADING SCREEN
+    ====================================================== --}}
+
+    <div
+        x-cloak
+        x-show="isLoading"
+        class="login-loading-overlay"
+        role="status"
+        aria-live="polite"
+        aria-label="Signing you in securely"
+        @keydown.escape.prevent
+        @click.self.prevent>
+
+        <div class="loading-panel">
+
+            {{-- LendAxis logo mark --}}
+            <div class="loading-logo">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+
+            <h2 class="loading-heading">
+                Signing you in securely
+            </h2>
+
+            <p class="loading-description">
+                Please wait while we verify your credentials
+                and prepare your account.
+            </p>
+
+            {{-- Spinner --}}
+            <div class="loading-spinner"></div>
+
+            {{-- Animated progress --}}
+            <div class="loading-progress-track">
+                <div class="loading-progress-bar"></div>
+            </div>
+
+            {{-- Security indicator --}}
+            <div class="loading-secure">
+
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8">
+
+                    <rect x="4" y="10" width="16" height="11" rx="2"/>
+
+                    <path
+                        stroke-linecap="round"
+                        d="M8 10V7a4 4 0 1 1 8 0v3"/>
+                </svg>
+
+                SECURE AUTHENTICATION
+            </div>
+
+        </div>
+
+    </div>
+
+    {{-- =====================================================
+         LOGIN PAGE
+    ====================================================== --}}
+
     <main class="login-page">
 
         <div class="login-wrapper">
 
-            {{-- Login card --}}
             <section class="login-card">
 
                 <div>
@@ -331,10 +629,15 @@
                 </div>
 
                 {{-- Login error --}}
+
                 @if ($errors->any())
+
                     @php
                         $loginError = $errors->first('email');
-                        $isLocked = str_contains($loginError, 'Too many login attempts');
+                        $isLocked = str_contains(
+                            $loginError,
+                            'Too many login attempts'
+                        );
                     @endphp
 
                     <div role="alert" class="login-error mt-6">
@@ -345,6 +648,7 @@
                             viewBox="0 0 24 24"
                             stroke="currentColor"
                             stroke-width="2">
+
                             <path
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
@@ -352,16 +656,27 @@
                         </svg>
 
                         <span>
-                            {{ $isLocked ? $loginError : 'Details not correct. Please check your details and try again.' }}
+                            {{ $isLocked
+                                ? $loginError
+                                : 'Details not correct. Please check your details and try again.' }}
                         </span>
+
                     </div>
+
                 @endif
 
                 {{-- Login form --}}
-                <form method="POST" action="{{ route('login') }}" class="login-form">
+
+                <form
+                    method="POST"
+                    action="{{ route('login') }}"
+                    class="login-form"
+                    @submit="if ($el.checkValidity()) { isLoading = true; }">
+
                     @csrf
 
                     {{-- Email --}}
+
                     <div class="login-field-group">
 
                         <label for="email" class="login-label">
@@ -371,6 +686,7 @@
                         <div class="login-input-wrapper">
 
                             <span class="login-input-icon">
+
                                 <svg
                                     xmlns="http://www.w3.org/2000/svg"
                                     class="h-4.5 w-4.5"
@@ -378,11 +694,13 @@
                                     viewBox="0 0 24 24"
                                     stroke="currentColor"
                                     stroke-width="1.7">
+
                                     <path
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="M3 7l9 6 9-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>
                                 </svg>
+
                             </span>
 
                             <input
@@ -394,13 +712,14 @@
                                 autofocus
                                 autocomplete="username"
                                 placeholder="you@company.com"
-                                class="login-input"
-                            >
+                                class="login-input">
 
                         </div>
+
                     </div>
 
                     {{-- Password --}}
+
                     <div class="login-field-group">
 
                         <label for="password" class="login-label">
@@ -410,6 +729,7 @@
                         <div class="login-input-wrapper">
 
                             <span class="login-input-icon">
+
                                 <svg
                                     xmlns="http://www.w3.org/2000/svg"
                                     class="h-4.5 w-4.5"
@@ -417,11 +737,20 @@
                                     viewBox="0 0 24 24"
                                     stroke="currentColor"
                                     stroke-width="1.7">
-                                    <rect x="4" y="10" width="16" height="11" rx="2"/>
+
+                                    <rect
+                                        x="4"
+                                        y="10"
+                                        width="16"
+                                        height="11"
+                                        rx="2"/>
+
                                     <path
                                         stroke-linecap="round"
                                         d="M8 10V7a4 4 0 1 1 8 0v3"/>
+
                                 </svg>
+
                             </span>
 
                             <input
@@ -431,14 +760,17 @@
                                 required
                                 autocomplete="current-password"
                                 placeholder="Enter your password"
-                                class="login-input login-input-password"
-                            >
+                                class="login-input login-input-password">
+
+                            {{-- Password visibility toggle --}}
 
                             <button
                                 type="button"
                                 @click="showPassword = !showPassword"
                                 class="password-toggle"
                                 :aria-label="showPassword ? 'Hide password' : 'Show password'">
+
+                                {{-- Show password --}}
 
                                 <svg
                                     x-show="!showPassword"
@@ -448,12 +780,17 @@
                                     viewBox="0 0 24 24"
                                     stroke="currentColor"
                                     stroke-width="1.7">
+
                                     <path
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/>
+
                                     <circle cx="12" cy="12" r="3"/>
+
                                 </svg>
+
+                                {{-- Hide password --}}
 
                                 <svg
                                     x-cloak
@@ -464,53 +801,86 @@
                                     viewBox="0 0 24 24"
                                     stroke="currentColor"
                                     stroke-width="1.7">
+
                                     <path
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+
                                     <path
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="M9.9 5.2A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a14 14 0 0 1-3 3.8M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.5 7 9.5 7c1.1 0 2.1-.2 3-.5"/>
+
                                 </svg>
 
                             </button>
 
                         </div>
+
                     </div>
 
                     {{-- Remember me --}}
+
                     <div class="flex items-center justify-between pt-1">
 
                         <label class="login-remember">
+
                             <input
                                 type="checkbox"
                                 name="remember"
                                 value="1"
-                                class="login-checkbox"
-                            >
+                                class="login-checkbox">
+
                             Remember me
+
                         </label>
 
                     </div>
 
-                    {{-- Submit --}}
-                    <button type="submit" class="login-button">
+                    {{-- Submit button --}}
 
-                        <span>Sign in</span>
+                    <button
+                        type="submit"
+                        class="login-button"
+                        :disabled="isLoading"
+                        :aria-busy="isLoading">
+
+                        {{-- Normal state --}}
+
+                        <span x-show="!isLoading">
+                            Sign in
+                        </span>
 
                         <svg
+                            x-show="!isLoading"
                             xmlns="http://www.w3.org/2000/svg"
                             class="h-4 w-4"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
                             stroke-width="2">
+
                             <path
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
                                 d="M5 12h14m-6-6 6 6-6 6"/>
+
                         </svg>
+
+                        {{-- Loading button state --}}
+
+                        <span
+                            x-cloak
+                            x-show="isLoading"
+                            class="button-spinner">
+                        </span>
+
+                        <span
+                            x-cloak
+                            x-show="isLoading">
+                            Please wait...
+                        </span>
 
                     </button>
 
@@ -519,6 +889,7 @@
             </section>
 
             {{-- Footer --}}
+
             <footer class="login-footer">
                 &copy; {{ date('Y') }} lendAxis. All rights reserved.
             </footer>

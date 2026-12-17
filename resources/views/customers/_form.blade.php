@@ -30,12 +30,6 @@
 
     $canAssign = auth()->user()->hasAnyRole(['super_admin', 'operations_manager']);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Wizard steps and server-side error mapping
-    |--------------------------------------------------------------------------
-    */
-
     $stepTitles = [
         'Personal details',
         'Contact & address',
@@ -80,17 +74,17 @@
 
     $startStep = $errorSteps[0] ?? 1;
 
-    /*
-    |--------------------------------------------------------------------------
-    | Initial state for conditional sections
-    |--------------------------------------------------------------------------
-    */
-
-    $hasBusinessData = collect($businessRows)->contains(fn ($row) => filled($row['business_name'] ?? null));
+    $hasBusinessData = collect($businessRows)->contains(
+        fn ($row) => filled($row['business_name'] ?? null)
+    );
 
     $hasBusiness = old('has_business') !== null
         ? old('has_business') == '1'
-        : ($hasBusinessData || in_array($field('employment_status'), ['self_employed', 'business_owner'], true));
+        : ($hasBusinessData || in_array(
+            $field('employment_status'),
+            ['self_employed', 'business_owner'],
+            true
+        ));
 
     $wizardConfig = [
         'editing' => $editing,
@@ -105,12 +99,6 @@
         'showKinMore' => filled($field('next_of_kin_id_number')) || filled($field('next_of_kin_address')),
         'businesses' => $businessRows,
     ];
-
-    /*
-    |--------------------------------------------------------------------------
-    | Business field definitions (rendered once per business)
-    |--------------------------------------------------------------------------
-    */
 
     $bizGroups = [
         [
@@ -178,12 +166,61 @@
             ],
         ],
     ];
+
+    $genderOptions = [
+        ['value' => '', 'label' => 'Select gender'],
+        ['value' => 'male', 'label' => 'Male'],
+        ['value' => 'female', 'label' => 'Female'],
+        ['value' => 'other', 'label' => 'Other'],
+    ];
+
+    $maritalOptions = [
+        ['value' => '', 'label' => 'Select status'],
+        ['value' => 'single', 'label' => 'Single'],
+        ['value' => 'married', 'label' => 'Married'],
+        ['value' => 'divorced', 'label' => 'Divorced'],
+        ['value' => 'widowed', 'label' => 'Widowed'],
+        ['value' => 'separated', 'label' => 'Separated'],
+    ];
+
+    $idOptions = [
+        ['value' => 'national_id', 'label' => 'National ID'],
+        ['value' => 'alien_id', 'label' => 'Alien ID'],
+        ['value' => 'passport', 'label' => 'Passport'],
+    ];
+
+    $employmentOptions = [
+        ['value' => '', 'label' => 'Select status'],
+        ['value' => 'employed', 'label' => 'Employed'],
+        ['value' => 'self_employed', 'label' => 'Self employed'],
+        ['value' => 'business_owner', 'label' => 'Business owner'],
+        ['value' => 'casual', 'label' => 'Casual worker'],
+        ['value' => 'farmer', 'label' => 'Farmer'],
+        ['value' => 'unemployed', 'label' => 'Unemployed'],
+        ['value' => 'retired', 'label' => 'Retired'],
+    ];
+
+    $branchOptions = [['value' => '', 'label' => 'Select branch']];
+
+    foreach ($branches as $branch) {
+        $branchOptions[] = [
+            'value' => (string) $branch->id,
+            'label' => $branch->name . ($branch->area ? ' — ' . $branch->area->name : ''),
+        ];
+    }
+
+    $officerOptions = [['value' => '', 'label' => 'Unassigned']];
+
+    foreach ($loanOfficers as $officer) {
+        $officerOptions[] = [
+            'value' => (string) $officer->id,
+            'label' => $officer->name,
+        ];
+    }
 @endphp
 
 <style>
-    /* =====================================================
-       LENDAXIS CUSTOMER WIZARD
-    ====================================================== */
+    [x-cloak] { display: none !important; }
 
     .wiz-label {
         display: block;
@@ -193,9 +230,7 @@
         font-weight: 700;
     }
 
-    .wiz-req {
-        color: #dc2626;
-    }
+    .wiz-req { color: #dc2626; }
 
     .wiz-hint {
         margin-top: 6px;
@@ -223,14 +258,7 @@
         transition: color .15s ease;
     }
 
-    .wiz-link:hover {
-        color: #172f70;
-        text-decoration: underline;
-    }
-
-    /* =====================================================
-       PROGRESS STEPPER
-    ====================================================== */
+    .wiz-link:hover { color: #172f70; text-decoration: underline; }
 
     .wiz-dot {
         display: inline-flex;
@@ -248,28 +276,16 @@
         transition: all .15s ease;
     }
 
-    .wiz-dot.is-done {
+    .wiz-dot.is-done,
+    .wiz-dot.is-active {
         border-color: #1e3a8a;
         background: #1e3a8a;
         color: #fff;
         box-shadow: none;
     }
 
-    .wiz-dot.is-active {
-        border-color: #1e3a8a;
-        background: #1e3a8a;
-        color: #fff;
-        box-shadow: 0 0 0 3px rgba(30, 58, 138, .12);
-    }
-
-    .wiz-line {
-        height: 1px;
-        background: #dbe2ea;
-    }
-
-    .wiz-line.is-done {
-        background: #1e3a8a;
-    }
+    .wiz-line { height: 1px; background: #dbe2ea; }
+    .wiz-line.is-done { background: #1e3a8a; }
 
     .wiz-step-title {
         color: #64748b;
@@ -290,11 +306,8 @@
         background: #dc2626;
     }
 
-    /* =====================================================
-       FORM CONTROLS
-    ====================================================== */
-
     .app-input {
+        display: block;
         width: 100%;
         min-height: 38px;
         padding: 8px 11px;
@@ -309,14 +322,8 @@
         transition: border-color .15s ease, background-color .15s ease;
     }
 
-    .app-input::placeholder {
-        color: #94a3b8;
-        opacity: 1;
-    }
-
-    .app-input:hover {
-        border-color: #94a3b8;
-    }
+    .app-input::placeholder { color: #94a3b8; opacity: 1; }
+    .app-input:hover { border-color: #94a3b8; }
 
     .app-input:focus,
     .app-input:focus-visible {
@@ -331,78 +338,141 @@
         color: #94a3b8;
     }
 
-    textarea.app-input {
-        min-height: 76px;
-        resize: vertical;
+    textarea.app-input { min-height: 76px; resize: vertical; }
+
+    /* CUSTOM DROPDOWNS */
+
+    .wiz-select {
+        position: relative;
+        width: 100%;
+        min-width: 0;
     }
 
-    /* =====================================================
-       SELECT CONTROLS
-       Styled trigger appearance and native option fallback
-    ====================================================== */
-
-    select.app-input {
-        appearance: none;
-        -webkit-appearance: none;
-        -moz-appearance: none;
-        padding-right: 34px;
-        cursor: pointer;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 11px center;
-        background-size: 15px;
-    }
-
-    select.app-input option {
-        padding: 9px 10px;
+    .wiz-select-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 40px;
+        padding: 9px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
         background: #fff;
         color: #172033;
         font-size: 12px;
+        font-weight: 600;
+        line-height: 1.4;
+        text-align: left;
+        cursor: pointer;
+        transition: border-color .15s ease, background .15s ease;
     }
 
-    select.app-input option:checked {
+    .wiz-select-trigger:hover {
+        border-color: #1e3a8a;
+        background: #f8faff;
+    }
+
+    .wiz-select-trigger:focus-visible {
+        border-color: #1e3a8a;
+        outline: none;
+    }
+
+    .wiz-select-trigger.is-open {
+        border-color: #1e3a8a;
+        background: #fff;
+    }
+
+    .wiz-select-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .wiz-select-placeholder { color: #94a3b8; }
+
+    .wiz-select-chevron {
+        flex: 0 0 15px;
+        width: 15px;
+        height: 15px;
+        color: #1e3a8a;
+        transition: transform .15s ease;
+    }
+
+    .wiz-select-trigger.is-open .wiz-select-chevron { transform: rotate(180deg); }
+
+    .wiz-select-menu {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 0;
+        right: 0;
+        z-index: 80;
+        max-height: 260px;
+        overflow-y: auto;
+        padding: 4px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #fff;
+        box-shadow: none;
+    }
+
+    .wiz-select-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 34px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .wiz-select-option:hover,
+    .wiz-select-option.is-highlighted {
+        background: #eff4ff;
+        color: #1e3a8a;
+    }
+
+    .wiz-select-option.is-selected {
         background: #e8efff;
         color: #1e3a8a;
         font-weight: 700;
     }
 
-    /* =====================================================
-       WIZARD CARDS AND SECTIONS
-    ====================================================== */
+    .wiz-select-check {
+        flex: 0 0 14px;
+        width: 14px;
+        height: 14px;
+        color: #1e3a8a;
+    }
 
     .app-card {
         border: 1px solid #dbe2ea;
         border-radius: 9px;
         background: #fff;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+        box-shadow: none;
     }
 
-    [data-step] {
-        min-width: 0;
-    }
-
-    [data-step] > div {
-        min-width: 0;
-    }
-
-    /* Business switch and business cards */
-    [data-step="4"] .rounded-lg {
-        border-radius: 8px;
-    }
+    [data-step] { min-width: 0; }
+    [data-step] > div { min-width: 0; }
+    [data-step="4"] .rounded-lg { border-radius: 8px; }
 
     [data-step="4"] button {
-        transition: background-color .15s ease, color .15s ease,
-                    border-color .15s ease, transform .1s ease;
+        transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
     }
 
     [data-step="4"] button:focus-visible {
         outline: 2px solid #1e3a8a;
         outline-offset: 2px;
     }
-
-    /* =====================================================
-       NAVIGATION BUTTONS
-    ====================================================== */
 
     .customer-wizard-navigation {
         display: flex;
@@ -436,8 +506,7 @@
         text-decoration: none;
         white-space: nowrap;
         box-shadow: none;
-        transition: background .15s ease, color .15s ease,
-                    border-color .15s ease, transform .1s ease;
+        transition: background .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
     }
 
     .customer-wizard-navigation .app-btn:hover {
@@ -445,9 +514,7 @@
         background: #f8fafc;
     }
 
-    .customer-wizard-navigation .app-btn:active {
-        transform: translateY(1px);
-    }
+    .customer-wizard-navigation .app-btn:active { transform: translateY(1px); }
 
     .customer-wizard-navigation .app-btn:focus-visible {
         outline: 2px solid #1e3a8a;
@@ -471,7 +538,6 @@
         opacity: .65;
     }
 
-    /* Cancel button red interaction */
     .customer-wizard-navigation .customer-wizard-cancel:hover {
         border-color: #dc2626;
         background: #fef2f2;
@@ -489,33 +555,87 @@
         outline-color: #dc2626;
     }
 
-    /* =====================================================
-       DARK MODE
-    ====================================================== */
-
-    :root.dark .wiz-label,
-    .dark .wiz-label {
-        color: #e2e8f0;
+    .wiz-spinner {
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        flex: 0 0 15px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: wiz-spin .65s linear infinite;
     }
 
-    :root.dark .wiz-subtitle,
-    .dark .wiz-subtitle {
+    .wiz-spinner-large {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        border-width: 3px;
+        border-color: #1e3a8a;
+        border-right-color: transparent;
+    }
+
+    @keyframes wiz-spin { to { transform: rotate(360deg); } }
+
+    .customer-submit-content {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .customer-saving-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .48);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+    }
+
+    .customer-saving-card {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        width: 100%;
+        max-width: 340px;
+        padding: 22px 24px;
+        border: 1px solid #dbe2ea;
+        border-radius: 10px;
+        background: #fff;
+        color: #172033;
+        box-shadow: none;
+    }
+
+    .customer-saving-title {
+        font-size: 14px;
+        font-weight: 800;
+        color: #172033;
+    }
+
+    .customer-saving-text {
+        margin-top: 3px;
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    /* DARK MODE */
+
+    :root.dark .wiz-label, .dark .wiz-label { color: #e2e8f0; }
+
+    :root.dark .wiz-subtitle, .dark .wiz-subtitle {
         border-color: #334155;
         color: #e2e8f0;
     }
 
-    :root.dark .wiz-hint,
-    .dark .wiz-hint {
-        color: #94a3b8;
-    }
+    :root.dark .wiz-hint, .dark .wiz-hint { color: #94a3b8; }
+    :root.dark .wiz-link, .dark .wiz-link { color: #a9c5ff; }
 
-    :root.dark .wiz-link,
-    .dark .wiz-link {
-        color: #a9c5ff;
-    }
-
-    :root.dark .wiz-dot,
-    .dark .wiz-dot {
+    :root.dark .wiz-dot, .dark .wiz-dot {
         border-color: #475569;
         background: #172033;
         color: #cbd5e1;
@@ -531,37 +651,21 @@
         box-shadow: none;
     }
 
-    :root.dark .wiz-line,
-    .dark .wiz-line {
-        background: #334155;
-    }
-
-    :root.dark .wiz-line.is-done,
-    .dark .wiz-line.is-done {
-        background: #8eaff0;
-    }
+    :root.dark .wiz-line, .dark .wiz-line { background: #334155; }
+    :root.dark .wiz-line.is-done, .dark .wiz-line.is-done { background: #8eaff0; }
 
     :root.dark .wiz-step-title.is-active,
-    .dark .wiz-step-title.is-active {
-        color: #e2e8f0;
-    }
+    .dark .wiz-step-title.is-active { color: #e2e8f0; }
 
-    :root.dark .app-input,
-    .dark .app-input {
+    :root.dark .app-input, .dark .app-input {
         border-color: #475569;
         background-color: #111c2e;
         color: #e2e8f0;
     }
 
-    :root.dark .app-input::placeholder,
-    .dark .app-input::placeholder {
-        color: #64748b;
-    }
+    :root.dark .app-input::placeholder, .dark .app-input::placeholder { color: #64748b; }
 
-    :root.dark .app-input:hover,
-    .dark .app-input:hover {
-        border-color: #64748b;
-    }
+    :root.dark .app-input:hover, .dark .app-input:hover { border-color: #64748b; }
 
     :root.dark .app-input:focus,
     :root.dark .app-input:focus-visible,
@@ -572,20 +676,48 @@
         box-shadow: none !important;
     }
 
-    :root.dark select.app-input option,
-    .dark select.app-input option {
-        background: #172033;
+    :root.dark .wiz-select-trigger, .dark .wiz-select-trigger {
+        border-color: #475569;
+        background: #111c2e;
         color: #e2e8f0;
     }
 
-    :root.dark select.app-input option:checked,
-    .dark select.app-input option:checked {
+    :root.dark .wiz-select-trigger:hover,
+    :root.dark .wiz-select-trigger.is-open,
+    .dark .wiz-select-trigger:hover,
+    .dark .wiz-select-trigger.is-open {
+        border-color: #8eaff0;
+        background: #172033;
+    }
+
+    :root.dark .wiz-select-chevron, .dark .wiz-select-chevron { color: #8eaff0; }
+    :root.dark .wiz-select-placeholder, .dark .wiz-select-placeholder { color: #64748b; }
+
+    :root.dark .wiz-select-menu, .dark .wiz-select-menu {
+        border-color: #475569;
+        background: #172033;
+    }
+
+    :root.dark .wiz-select-option, .dark .wiz-select-option { color: #cbd5e1; }
+
+    :root.dark .wiz-select-option:hover,
+    :root.dark .wiz-select-option.is-highlighted,
+    .dark .wiz-select-option:hover,
+    .dark .wiz-select-option.is-highlighted {
         background: #263a5b;
         color: #a9c5ff;
     }
 
-    :root.dark .app-card,
-    .dark .app-card {
+    :root.dark .wiz-select-option.is-selected,
+    .dark .wiz-select-option.is-selected {
+        background: #263a5b;
+        color: #a9c5ff;
+        font-weight: 700;
+    }
+
+    :root.dark .wiz-select-check, .dark .wiz-select-check { color: #a9c5ff; }
+
+    :root.dark .app-card, .dark .app-card {
         border-color: #334155;
         background: #172033;
     }
@@ -631,10 +763,19 @@
         color: #fff;
     }
 
-    /* =====================================================
-       RESPONSIVE NAVIGATION
-       Desktop layout remains unchanged.
-    ====================================================== */
+    :root.dark .customer-saving-card, .dark .customer-saving-card {
+        border-color: #334155;
+        background: #172033;
+        color: #e2e8f0;
+    }
+
+    :root.dark .customer-saving-title, .dark .customer-saving-title { color: #e2e8f0; }
+    :root.dark .customer-saving-text, .dark .customer-saving-text { color: #94a3b8; }
+
+    :root.dark .wiz-spinner-large, .dark .wiz-spinner-large {
+        border-color: #8eaff0;
+        border-right-color: transparent;
+    }
 
     @media (max-width: 640px) {
         .customer-wizard-navigation {
@@ -659,28 +800,23 @@
             font-size: 11px;
         }
 
-        .customer-wizard-navigation > .customer-wizard-cancel {
-            flex: 0 0 auto;
-        }
-
-        .customer-wizard-actions > button {
-            flex: 0 1 auto;
-        }
+        .customer-wizard-navigation > .customer-wizard-cancel { flex: 0 0 auto; }
+        .customer-wizard-actions > button { flex: 0 1 auto; }
     }
 
     @media (max-width: 380px) {
-        .customer-wizard-navigation {
-            gap: 5px;
-        }
-
-        .customer-wizard-actions {
-            gap: 5px;
-        }
+        .customer-wizard-navigation { gap: 5px; }
+        .customer-wizard-actions { gap: 5px; }
 
         .customer-wizard-navigation .app-btn {
             padding: 7px 8px;
             font-size: 10px;
         }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .wiz-spinner { animation-duration: 1.5s; }
+        .app-input, .customer-wizard-navigation .app-btn { transition: none; }
     }
 </style>
 
@@ -713,51 +849,38 @@
         </div>
     @endif
 
-    {{-- =====================================================
-         PROGRESS
-    ====================================================== --}}
+    {{-- PROGRESS --}}
     <nav x-ref="stepper" class="app-card scroll-mt-20 p-4 sm:p-5" aria-label="Registration progress">
-
-        {{-- Desktop stepper --}}
         <ol class="hidden items-start md:flex">
             <template x-for="(title, i) in steps" :key="i">
                 <li class="flex flex-1 items-start last:flex-none">
-
                     <button type="button"
                             @click="jumpTo(i + 1)"
                             :disabled="i + 1 > maxStep"
                             :class="i + 1 > maxStep ? 'cursor-not-allowed opacity-70' : ''"
                             :aria-current="step === i + 1 ? 'step' : null"
                             class="flex items-center gap-2.5 text-left">
-
-                        <span class="wiz-dot"
-                              :class="{ 'is-active': step === i + 1, 'is-done': isDone(i + 1) }">
-                            <svg x-show="isDone(i + 1)" x-cloak class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <span class="wiz-dot" :class="{ 'is-active': step === i + 1, 'is-done': isDone(i + 1) }">
+                            <svg x-show="isDone(i + 1)" x-cloak class="h-3.5 w-3.5"
+                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M20 6 9 17l-5-5"/>
                             </svg>
                             <span x-show="!isDone(i + 1)" x-text="i + 1"></span>
                         </span>
 
-                        <span class="wiz-step-title"
-                              :class="{ 'is-active': step === i + 1 }"
-                              x-text="title"></span>
+                        <span class="wiz-step-title" :class="{ 'is-active': step === i + 1 }" x-text="title"></span>
 
                         <span x-show="errorSteps.includes(i + 1) && step !== i + 1"
-                              x-cloak
-                              class="wiz-error-dot"
-                              title="This step has errors"></span>
+                              x-cloak class="wiz-error-dot" title="This step has errors"></span>
                     </button>
 
-                    <div x-show="i < total - 1"
-                         class="wiz-line mx-3 mt-3.5 flex-1"
+                    <div x-show="i < total - 1" class="wiz-line mx-3 mt-3.5 flex-1"
                          :class="{ 'is-done': i + 1 < maxStep }"></div>
-
                 </li>
             </template>
         </ol>
 
-        {{-- Mobile progress --}}
         <div class="md:hidden">
             <div class="flex items-baseline justify-between gap-3">
                 <p class="text-sm font-semibold app-text" x-text="steps[step - 1]"></p>
@@ -770,15 +893,10 @@
                      :style="`width: ${(step / total) * 100}%; background: var(--blue)`"></div>
             </div>
         </div>
-
     </nav>
 
-
-    {{-- =====================================================
-         STEP 1 - PERSONAL DETAILS
-    ====================================================== --}}
+    {{-- STEP 1 --}}
     <section data-step="1" x-show="step === 1" x-cloak class="app-card space-y-6 p-5 sm:p-6">
-
         <div>
             <h2 class="text-base font-semibold app-text">Personal details</h2>
             <p class="mt-1 text-sm app-muted">Basic details and identification of the customer.</p>
@@ -792,12 +910,10 @@
                     <label class="wiz-label">First name <span class="wiz-req">*</span></label>
                     <input name="first_name" required value="{{ $field('first_name') }}" class="app-input" placeholder="First name">
                 </div>
-
                 <div>
                     <label class="wiz-label">Middle name</label>
                     <input name="middle_name" value="{{ $field('middle_name') }}" class="app-input" placeholder="Middle name">
                 </div>
-
                 <div>
                     <label class="wiz-label">Last name <span class="wiz-req">*</span></label>
                     <input name="last_name" required value="{{ $field('last_name') }}" class="app-input" placeholder="Last name">
@@ -805,12 +921,29 @@
 
                 <div>
                     <label class="wiz-label">Gender</label>
-                    <select name="gender" class="app-input">
-                        <option value="">Select gender</option>
-                        @foreach(['male' => 'Male', 'female' => 'Female', 'other' => 'Other'] as $value => $label)
-                            <option value="{{ $value }}" @selected($field('gender') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <div x-data="wizardSelect($data, 'gender', @js($genderOptions))" class="wiz-select">
+                        <input type="hidden" name="gender" :value="value">
+                        <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                            <span class="wiz-select-value" :class="{ 'wiz-select-placeholder': !selectedLabel }" x-text="selectedLabel || 'Select gender'"></span>
+                            <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                <path d="m6 9 6 6 6-6"/>
+                            </svg>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                            <template x-for="(option, i) in options" :key="option.value">
+                                <button type="button" class="wiz-select-option"
+                                        :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                        @mouseenter="highlight = i" @click="choose(option)">
+                                    <span x-text="option.label"></span>
+                                    <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <path d="m5 12 4 4L19 6"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
                 </div>
 
                 <div>
@@ -822,12 +955,29 @@
 
                 <div>
                     <label class="wiz-label">Marital status</label>
-                    <select name="marital_status" class="app-input">
-                        <option value="">Select status</option>
-                        @foreach(['single' => 'Single', 'married' => 'Married', 'divorced' => 'Divorced', 'widowed' => 'Widowed', 'separated' => 'Separated'] as $value => $label)
-                            <option value="{{ $value }}" @selected($field('marital_status') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <div x-data="wizardSelect($data, 'marital_status', @js($maritalOptions))" class="wiz-select">
+                        <input type="hidden" name="marital_status" :value="value">
+                        <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                            <span class="wiz-select-value" :class="{ 'wiz-select-placeholder': !selectedLabel }" x-text="selectedLabel || 'Select status'"></span>
+                            <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                <path d="m6 9 6 6 6-6"/>
+                            </svg>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                            <template x-for="(option, i) in options" :key="option.value">
+                                <button type="button" class="wiz-select-option"
+                                        :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                        @mouseenter="highlight = i" @click="choose(option)">
+                                    <span x-text="option.label"></span>
+                                    <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <path d="m5 12 4 4L19 6"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -838,11 +988,29 @@
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label class="wiz-label">Identification type</label>
-                    <select name="national_id_type" x-model="idType" class="app-input">
-                        @foreach(['national_id' => 'National ID', 'alien_id' => 'Alien ID', 'passport' => 'Passport'] as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <div x-data="wizardSelect($data, 'idType', @js($idOptions))" class="wiz-select">
+                        <input type="hidden" name="national_id_type" :value="value">
+                        <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                            <span class="wiz-select-value" x-text="selectedLabel"></span>
+                            <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                <path d="m6 9 6 6 6-6"/>
+                            </svg>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                            <template x-for="(option, i) in options" :key="option.value">
+                                <button type="button" class="wiz-select-option"
+                                        :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                        @mouseenter="highlight = i" @click="choose(option)">
+                                    <span x-text="option.label"></span>
+                                    <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <path d="m5 12 4 4L19 6"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
                 </div>
 
                 <div x-show="idType !== 'passport'">
@@ -861,15 +1029,10 @@
                 </div>
             </div>
         </div>
-
     </section>
 
-
-    {{-- =====================================================
-         STEP 2 - CONTACT AND ADDRESS
-    ====================================================== --}}
+    {{-- STEP 2 --}}
     <section data-step="2" x-show="step === 2" x-cloak class="app-card space-y-6 p-5 sm:p-6">
-
         <div>
             <h2 class="text-base font-semibold app-text">Contact and address</h2>
             <p class="mt-1 text-sm app-muted">How to reach the customer and where they live.</p>
@@ -877,18 +1040,15 @@
 
         <div class="space-y-4">
             <h3 class="wiz-subtitle">Contact details</h3>
-
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label class="wiz-label">Primary phone <span class="wiz-req">*</span></label>
                     <input name="phone" required value="{{ $field('phone') }}" class="app-input" placeholder="07XX XXX XXX">
                 </div>
-
                 <div>
                     <label class="wiz-label">Alternative phone</label>
                     <input name="alternative_phone" value="{{ $field('alternative_phone') }}" class="app-input" placeholder="Alternative phone">
                 </div>
-
                 <div>
                     <label class="wiz-label">Email address</label>
                     <input type="email" name="email" value="{{ $field('email') }}" class="app-input" placeholder="customer@example.com">
@@ -898,7 +1058,6 @@
 
         <div class="space-y-4">
             <h3 class="wiz-subtitle">Residential address</h3>
-
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 @foreach(['county' => 'County', 'sub_county' => 'Sub-county', 'ward' => 'Ward'] as $name => $label)
                     <div>
@@ -926,15 +1085,10 @@
                 @endforeach
             </div>
         </div>
-
     </section>
 
-
-    {{-- =====================================================
-         STEP 3 - EMPLOYMENT AND INCOME
-    ====================================================== --}}
+    {{-- STEP 3 --}}
     <section data-step="3" x-show="step === 3" x-cloak class="app-card space-y-6 p-5 sm:p-6">
-
         <div>
             <h2 class="text-base font-semibold app-text">Employment and income</h2>
             <p class="mt-1 text-sm app-muted">Work situation and the customer's monthly finances.</p>
@@ -946,12 +1100,29 @@
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label class="wiz-label">Employment status</label>
-                    <select name="employment_status" x-model="employment" class="app-input">
-                        <option value="">Select status</option>
-                        @foreach(['employed' => 'Employed', 'self_employed' => 'Self employed', 'business_owner' => 'Business owner', 'casual' => 'Casual worker', 'farmer' => 'Farmer', 'unemployed' => 'Unemployed', 'retired' => 'Retired'] as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <div x-data="wizardSelect($data, 'employment', @js($employmentOptions))" class="wiz-select">
+                        <input type="hidden" name="employment_status" :value="value">
+                        <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                            <span class="wiz-select-value" :class="{ 'wiz-select-placeholder': !selectedLabel }" x-text="selectedLabel || 'Select status'"></span>
+                            <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                <path d="m6 9 6 6 6-6"/>
+                            </svg>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                            <template x-for="(option, i) in options" :key="option.value">
+                                <button type="button" class="wiz-select-option"
+                                        :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                        @mouseenter="highlight = i" @click="choose(option)">
+                                    <span x-text="option.label"></span>
+                                    <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <path d="m5 12 4 4L19 6"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
                 </div>
 
                 <div x-show="hasWork" x-cloak>
@@ -970,54 +1141,38 @@
                 </div>
             </div>
 
-            <p x-show="employment === ''" class="wiz-hint">
-                Select an employment status to see the relevant fields.
-            </p>
+            <p x-show="employment === ''" class="wiz-hint">Select an employment status to see the relevant fields.</p>
         </div>
 
         <div class="space-y-4">
             <h3 class="wiz-subtitle">Monthly income and expenses</h3>
-
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label class="wiz-label">Monthly income (KES)</label>
                     <input type="number" min="0" step="0.01" name="monthly_income" value="{{ $field('monthly_income', 0) }}" class="app-input">
                 </div>
-
                 <div>
                     <label class="wiz-label">Monthly expenses (KES)</label>
                     <input type="number" min="0" step="0.01" name="monthly_expenses" value="{{ $field('monthly_expenses', 0) }}" class="app-input">
                 </div>
             </div>
         </div>
-
     </section>
 
-
-    {{-- =====================================================
-         STEP 4 - BUSINESS
-    ====================================================== --}}
+    {{-- STEP 4 --}}
     <section data-step="4" x-show="step === 4" x-cloak class="app-card space-y-6 p-5 sm:p-6">
-
         <div>
             <h2 class="text-base font-semibold app-text">Business</h2>
             <p class="mt-1 text-sm app-muted">Businesses owned or operated by this customer.</p>
         </div>
 
-        <div class="flex items-center justify-between gap-4 rounded-lg p-4"
-             style="border: 1px solid var(--line); background: var(--table-head)">
-
+        <div class="flex items-center justify-between gap-4 rounded-lg p-4" style="border: 1px solid var(--line); background: var(--table-head)">
             <div>
                 <p class="text-sm font-medium app-text">This customer operates a business</p>
-                <p class="mt-0.5 text-xs app-muted">
-                    Turn this on to record business details. Leave it off for salaried or non-business customers.
-                </p>
+                <p class="mt-0.5 text-xs app-muted">Turn this on to record business details. Leave it off for salaried or non-business customers.</p>
             </div>
 
-            <button type="button"
-                    role="switch"
-                    :aria-checked="hasBusiness"
-                    aria-label="Customer operates a business"
+            <button type="button" role="switch" :aria-checked="hasBusiness" aria-label="Customer operates a business"
                     @click="hasBusiness = !hasBusiness; businessTouched = true"
                     class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
                     :style="hasBusiness ? 'background: var(--blue)' : 'background: var(--track)'">
@@ -1026,113 +1181,90 @@
             </button>
         </div>
 
-        <p x-show="!hasBusiness" class="text-sm app-muted">
-            No business details will be recorded. You can continue to the next step.
-        </p>
+        <p x-show="!hasBusiness" class="text-sm app-muted">No business details will be recorded. You can continue to the next step.</p>
 
         <template x-if="hasBusiness">
             <div class="space-y-5">
-
                 <template x-for="(business, index) in businesses" :key="business.key">
-                    <div class="space-y-5 rounded-lg p-4 sm:p-5"
-                         style="border: 1px solid var(--line); background: var(--table-head)">
-
+                    <div class="space-y-5 rounded-lg p-4 sm:p-5" style="border: 1px solid var(--line); background: var(--table-head)">
                         <div class="flex items-center justify-between">
                             <h3 class="text-sm font-semibold app-text">Business <span x-text="index + 1"></span></h3>
-
-                            <button type="button"
-                                    x-show="businesses.length > 1"
-                                    @click="removeBusiness(index)"
-                                    class="text-sm font-medium"
-                                    style="color: var(--bad)">
-                                Remove
-                            </button>
+                            <button type="button" x-show="businesses.length > 1" @click="removeBusiness(index)"
+                                    class="text-sm font-medium" style="color: var(--bad)">Remove</button>
                         </div>
 
                         @foreach($bizGroups as $group)
-
                             @if(!empty($group['collapsible']))
                                 <button type="button" class="wiz-link" @click="business.show_more = !business.show_more">
                                     <span x-text="business.show_more ? 'Hide additional details' : 'Add registration, permit and description details'"></span>
                                 </button>
                             @endif
 
-                            <div class="space-y-3"
-                                 @if(!empty($group['collapsible'])) x-show="business.show_more" x-cloak @endif>
-
+                            <div class="space-y-3" @if(!empty($group['collapsible'])) x-show="business.show_more" x-cloak @endif>
                                 <h4 class="text-xs font-semibold app-muted">{{ $group['title'] }}</h4>
 
                                 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-
                                     @foreach($group['fields'] as $name => $f)
-
                                         @php($type = $f['type'] ?? 'text')
 
-                                        <div class="{{ $f['span'] ?? '' }}"
-                                             @if(!empty($f['show'])) x-show="{{ $f['show'] }}" x-cloak @endif>
-
+                                        <div class="{{ $f['span'] ?? '' }}" @if(!empty($f['show'])) x-show="{{ $f['show'] }}" x-cloak @endif>
                                             <label class="wiz-label">{{ $f['label'] }}</label>
 
                                             @if($type === 'select')
-
-                                                <select :name="`businesses[${index}][{{ $name }}]`"
-                                                        x-model="business.{{ $name }}"
-                                                        class="app-input">
-                                                    <option value="">{{ $f['placeholder'] ?? 'Select' }}</option>
-                                                    @foreach($f['options'] as $value => $label)
-                                                        <option value="{{ $value }}">{{ $label }}</option>
-                                                    @endforeach
-                                                </select>
-
+                                                <div x-data="wizardSelect(business, '{{ $name }}', @js(collect($f['options'])->map(fn($label, $value) => ['value' => $value, 'label' => $label])->values()->all()))"
+                                                     class="wiz-select">
+                                                    <input type="hidden" :name="`businesses[${index}][{{ $name }}]`" :value="value">
+                                                    <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                                            @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                                                        <span class="wiz-select-value" :class="{ 'wiz-select-placeholder': !selectedLabel }"
+                                                              x-text="selectedLabel || '{{ $f['placeholder'] ?? 'Select' }}'"></span>
+                                                        <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                                            <path d="m6 9 6 6 6-6"/>
+                                                        </svg>
+                                                    </button>
+                                                    <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                                                        <template x-for="(option, i) in options" :key="option.value">
+                                                            <button type="button" class="wiz-select-option"
+                                                                    :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                                                    @mouseenter="highlight = i" @click="choose(option)">
+                                                                <span x-text="option.label"></span>
+                                                                <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                                                    <path d="m5 12 4 4L19 6"/>
+                                                                </svg>
+                                                            </button>
+                                                        </template>
+                                                    </div>
+                                                </div>
                                             @elseif($type === 'textarea')
-
-                                                <textarea rows="2"
-                                                          :name="`businesses[${index}][{{ $name }}]`"
-                                                          x-model="business.{{ $name }}"
-                                                          class="app-input"></textarea>
-
+                                                <textarea rows="2" :name="`businesses[${index}][{{ $name }}]`"
+                                                          x-model="business.{{ $name }}" class="app-input"></textarea>
                                             @else
-
-                                                <input type="{{ $type }}"
-                                                       {!! $f['attrs'] ?? '' !!}
+                                                <input type="{{ $type }}" {!! $f['attrs'] ?? '' !!}
                                                        :name="`businesses[${index}][{{ $name }}]`"
-                                                       x-model="business.{{ $name }}"
-                                                       class="app-input"
+                                                       x-model="business.{{ $name }}" class="app-input"
                                                        @if(!empty($f['placeholder'])) placeholder="{{ $f['placeholder'] }}" @endif>
-
                                             @endif
-
                                         </div>
-
                                     @endforeach
-
                                 </div>
                             </div>
-
                         @endforeach
-
                     </div>
                 </template>
 
                 <button type="button" class="app-btn" @click="addBusiness()">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 5v14M5 12h14"/>
                     </svg>
                     Add another business
                 </button>
-
             </div>
         </template>
-
     </section>
 
-
-    {{-- =====================================================
-         STEP 5 - NEXT OF KIN
-    ====================================================== --}}
+    {{-- STEP 5 --}}
     <section data-step="5" x-show="step === 5" x-cloak class="app-card space-y-6 p-5 sm:p-6">
-
         <div>
             <h2 class="text-base font-semibold app-text">Next of kin</h2>
             <p class="mt-1 text-sm app-muted">Primary emergency contact for the customer.</p>
@@ -1143,12 +1275,10 @@
                 <label class="wiz-label">Full name</label>
                 <input name="next_of_kin_name" value="{{ $field('next_of_kin_name') }}" class="app-input" placeholder="Full name">
             </div>
-
             <div>
                 <label class="wiz-label">Relationship</label>
                 <input name="next_of_kin_relationship" value="{{ $field('next_of_kin_relationship') }}" class="app-input" placeholder="e.g. Spouse, sibling">
             </div>
-
             <div>
                 <label class="wiz-label">Phone number</label>
                 <input name="next_of_kin_phone" value="{{ $field('next_of_kin_phone') }}" class="app-input" placeholder="Phone number">
@@ -1164,47 +1294,28 @@
                 <label class="wiz-label">National ID number</label>
                 <input name="next_of_kin_id_number" value="{{ $field('next_of_kin_id_number') }}" class="app-input" placeholder="ID number">
             </div>
-
             <div class="md:col-span-2">
                 <label class="wiz-label">Address</label>
                 <textarea name="next_of_kin_address" rows="2" class="app-input" placeholder="Next of kin address">{{ $field('next_of_kin_address') }}</textarea>
             </div>
         </div>
-
     </section>
 
-
-    {{-- =====================================================
-         STEP 6 - ELIGIBILITY AND ASSIGNMENT
-    ====================================================== --}}
+    {{-- STEP 6 --}}
     <section data-step="6" x-show="step === 6" x-cloak class="app-card space-y-6 p-5 sm:p-6">
-
         <div>
             <h2 class="text-base font-semibold app-text">{{ $canAssign ? 'Eligibility and assignment' : 'Loan eligibility' }}</h2>
-            <p class="mt-1 text-sm app-muted">
-                {{ $canAssign ? 'Set the borrowing limit and choose the branch and loan officer.' : 'Set the maximum amount this customer may qualify to borrow.' }}
-            </p>
+            <p class="mt-1 text-sm app-muted">{{ $canAssign ? 'Set the borrowing limit and choose the branch and loan officer.' : 'Set the maximum amount this customer may qualify to borrow.' }}</p>
         </div>
 
         <div class="space-y-4">
             <h3 class="wiz-subtitle">Loan eligibility</h3>
-
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                     <label class="wiz-label">Maximum loan limit (KES) <span class="wiz-req">*</span></label>
-
-                    <input type="number"
-                           name="loan_limit"
-                           min="0"
-                           step="0.01"
-                           required
-                           value="{{ $field('loan_limit', 0) }}"
-                           class="app-input"
-                           placeholder="Enter maximum loan limit">
-
-                    <p class="wiz-hint">
-                        This is the customer's eligibility ceiling. It is not a loan disbursement or approval.
-                    </p>
+                    <input type="number" name="loan_limit" min="0" step="0.01" required
+                           value="{{ $field('loan_limit', 0) }}" class="app-input" placeholder="Enter maximum loan limit">
+                    <p class="wiz-hint">This is the customer's eligibility ceiling. It is not a loan disbursement or approval.</p>
                 </div>
             </div>
         </div>
@@ -1212,96 +1323,195 @@
         @if($canAssign)
             <div class="space-y-4">
                 <h3 class="wiz-subtitle">Assignment</h3>
-
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                         <label class="wiz-label">Branch <span class="wiz-req">*</span></label>
-
-                        <select name="branch_id" required class="app-input">
-                            <option value="">Select branch</option>
-
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}"
-                                    @selected(old('branch_id', $customer->branch_id ?? '') == $branch->id)>
-                                    {{ $branch->name }}{{ $branch->area ? ' — ' . $branch->area->name : '' }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <div x-data="wizardSelect($data, 'branch_id', @js($branchOptions))" class="wiz-select">
+                            <input type="hidden" name="branch_id" :value="value">
+                            <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                    @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                                <span class="wiz-select-value" :class="{ 'wiz-select-placeholder': !selectedLabel }" x-text="selectedLabel || 'Select branch'"></span>
+                                <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                                <template x-for="(option, i) in options" :key="option.value">
+                                    <button type="button" class="wiz-select-option"
+                                            :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                            @mouseenter="highlight = i" @click="choose(option)">
+                                        <span x-text="option.label"></span>
+                                        <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                            <path d="m5 12 4 4L19 6"/>
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
                     </div>
 
                     <div>
                         <label class="wiz-label">Loan officer</label>
-
-                        <select name="loan_officer_id" class="app-input">
-                            <option value="">Unassigned</option>
-
-                            @foreach($loanOfficers as $officer)
-                                <option value="{{ $officer->id }}"
-                                    @selected(old('loan_officer_id', $customer->loan_officer_id ?? '') == $officer->id)>
-                                    {{ $officer->name }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <div x-data="wizardSelect($data, 'loan_officer_id', @js($officerOptions))" class="wiz-select">
+                            <input type="hidden" name="loan_officer_id" :value="value">
+                            <button type="button" class="wiz-select-trigger" :class="{ 'is-open': open }"
+                                    @click="toggle()" @keydown="keydown($event)" :aria-expanded="open" aria-haspopup="listbox">
+                                <span class="wiz-select-value" :class="{ 'wiz-select-placeholder': !selectedLabel }" x-text="selectedLabel || 'Unassigned'"></span>
+                                <svg class="wiz-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-cloak x-transition.origin.top class="wiz-select-menu" role="listbox">
+                                <template x-for="(option, i) in options" :key="option.value">
+                                    <button type="button" class="wiz-select-option"
+                                            :class="{ 'is-selected': value === option.value, 'is-highlighted': highlight === i }"
+                                            @mouseenter="highlight = i" @click="choose(option)">
+                                        <span x-text="option.label"></span>
+                                        <svg x-show="value === option.value" x-cloak class="wiz-select-check"
+                                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                            <path d="m5 12 4 4L19 6"/>
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         @endif
-
     </section>
 
+    {{-- NAVIGATION --}}
+    <div class="space-y-3">
+        <p x-show="notice" x-cloak x-text="notice" class="alert alert-error" role="alert"></p>
 
-    {{-- =====================================================
-     NAVIGATION
-====================================================== --}}
-<div class="space-y-3">
+        <div class="customer-wizard-navigation">
+            <a href="{{ route('customers.index') }}" class="app-btn customer-wizard-cancel"
+               :class="submitting ? 'pointer-events-none opacity-50' : ''">Cancel</a>
 
-    <p x-show="notice"
-       x-cloak
-       x-text="notice"
-       class="alert alert-error"
-       role="alert"></p>
+            <div class="customer-wizard-actions">
+                <button type="button" class="app-btn customer-wizard-back" x-show="step > 1" x-cloak
+                        :disabled="submitting" @click="prev()">Back</button>
 
-    <div class="customer-wizard-navigation">
+                <button type="button" class="app-btn app-btn-primary customer-wizard-continue"
+                        x-show="step < total" :disabled="submitting" @click="next()">Continue</button>
 
-        <a href="{{ route('customers.index') }}"
-           class="app-btn customer-wizard-cancel">
-            Cancel
-        </a>
-
-        <div class="customer-wizard-actions">
-
-            <button type="button"
-                    class="app-btn customer-wizard-back"
-                    x-show="step > 1"
-                    x-cloak
-                    @click="prev()">
-                Back
-            </button>
-
-            <button type="button"
-                    class="app-btn app-btn-primary customer-wizard-continue"
-                    x-show="step < total"
-                    @click="next()">
-                Continue
-            </button>
-
-            <button type="submit"
-                    class="app-btn app-btn-primary customer-wizard-submit"
-                    x-show="step === total"
-                    x-cloak
-                    :disabled="submitting">
-                {{ $editing ? 'Save customer changes' : 'Register customer' }}
-            </button>
-
+                <button type="submit" class="app-btn app-btn-primary customer-wizard-submit"
+                        x-show="step === total" x-cloak :disabled="submitting">
+                    <span class="customer-submit-content">
+                        <span x-show="!submitting">{{ $editing ? 'Save customer changes' : 'Register customer' }}</span>
+                        <span x-show="submitting" x-cloak>{{ $editing ? 'Saving customer...' : 'Registering customer...' }}</span>
+                        <span x-show="submitting" x-cloak class="wiz-spinner" aria-hidden="true"></span>
+                        <svg x-show="!submitting" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                    </span>
+                </button>
+            </div>
         </div>
-
     </div>
 
-</div>
-
+    {{-- SAVING OVERLAY --}}
+    <div x-show="submitting" x-cloak class="customer-saving-overlay" role="status" aria-live="polite" aria-atomic="true">
+        <div class="customer-saving-card">
+            <span class="wiz-spinner wiz-spinner-large" aria-hidden="true"></span>
+            <div>
+                <p class="customer-saving-title">{{ $editing ? 'Saving customer details' : 'Registering customer' }}</p>
+                <p class="customer-saving-text">Please wait while the information is being saved...</p>
+            </div>
+        </div>
+    </div>
 </form>
 
 <script>
+function wizardSelect(model, field, options) {
+    return {
+        model,
+        field,
+        options,
+        open: false,
+        highlight: 0,
+
+        get value() {
+            return String(this.model[this.field] ?? '');
+        },
+
+        set value(newValue) {
+            this.model[this.field] = newValue;
+        },
+
+        get selectedLabel() {
+            const selected = this.options.find(option => String(option.value) === this.value);
+            return selected ? selected.label : '';
+        },
+
+        toggle() {
+            this.open = !this.open;
+
+            if (this.open) {
+                const selectedIndex = this.options.findIndex(option => String(option.value) === this.value);
+                this.highlight = selectedIndex >= 0 ? selectedIndex : 0;
+            }
+        },
+
+        choose(option) {
+            this.value = String(option.value);
+            this.open = false;
+        },
+
+        keydown(event) {
+            if (event.key === 'Escape') {
+                this.open = false;
+                event.preventDefault();
+                return;
+            }
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+
+                if (!this.open) {
+                    this.open = true;
+                    return;
+                }
+
+                this.highlight = Math.min(this.highlight + 1, this.options.length - 1);
+            }
+
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+
+                if (!this.open) {
+                    this.open = true;
+                    return;
+                }
+
+                this.highlight = Math.max(this.highlight - 1, 0);
+            }
+
+            if (event.key === 'Enter' || event.key === ' ') {
+                if (this.open) {
+                    event.preventDefault();
+                    this.choose(this.options[this.highlight]);
+                }
+            }
+        },
+
+        init() {
+            this.$watch('open', value => {
+                if (value) {
+                    this.$nextTick(() => {
+                        const menu = this.$el.querySelector('.wiz-select-menu');
+                        if (menu) {
+                            menu.scrollTop = 0;
+                        }
+                    });
+                }
+            });
+        }
+    };
+}
+
 function customerForm() {
     const config = @json($wizardConfig);
 
@@ -1315,7 +1525,6 @@ function customerForm() {
         'business_permit_number', 'permit_expiry_date', 'business_description'
     ];
 
-    // Fields kept behind the "Additional details" toggle.
     const moreFields = [
         'business_email', 'registration_number', 'business_permit_number',
         'permit_expiry_date', 'nature_of_business', 'products_services', 'business_description'
@@ -1327,12 +1536,11 @@ function customerForm() {
             show_more: false
         };
 
-        businessFields.forEach(name => { business[name] = ''; });
-
+        businessFields.forEach(name => business[name] = '');
         return business;
     };
 
-    const normaliseBusiness = (item) => {
+    const normaliseBusiness = item => {
         const business = blankBusiness();
 
         businessFields.forEach(name => {
@@ -1346,23 +1554,29 @@ function customerForm() {
         });
 
         business.show_more = moreFields.some(name => String(business[name]).trim() !== '');
-
         return business;
     };
 
     return {
-        // Wizard state
         steps: config.steps,
         total: config.steps.length,
         step: config.startStep,
-        maxStep: (config.editing || config.hasErrors) ? config.steps.length + 1 : config.startStep,
+
+        maxStep: (config.editing || config.hasErrors)
+            ? config.steps.length + 1
+            : config.startStep,
+
         errorSteps: config.errorSteps,
         notice: '',
         submitting: false,
 
-        // Conditional field state
         idType: config.idType,
         employment: config.employment,
+        gender: @json($field('gender')),
+        marital_status: @json($field('marital_status')),
+        branch_id: @json((string) old('branch_id', $customer->branch_id ?? '')),
+        loan_officer_id: @json((string) old('loan_officer_id', $customer->loan_officer_id ?? '')),
+
         hasBusiness: config.hasBusiness,
         businessTouched: false,
         showMoreAddress: config.showMoreAddress,
@@ -1370,7 +1584,6 @@ function customerForm() {
         businesses: config.businesses.map(normaliseBusiness),
 
         init() {
-            // Suggest the business section when the employment status implies one.
             this.$watch('employment', value => {
                 if (!this.businessTouched) {
                     this.hasBusiness = ['self_employed', 'business_owner'].includes(value);
@@ -1390,20 +1603,15 @@ function customerForm() {
             return number < this.maxStep && number !== this.step;
         },
 
-        // Validate only the visible fields of a step.
         validateStep(number) {
             const container = this.$root.querySelector(`[data-step="${number}"]`);
 
-            if (!container) {
-                return true;
-            }
+            if (!container) return true;
 
             const fields = container.querySelectorAll('input, select, textarea');
 
             for (const el of fields) {
-                if (el.type === 'hidden' || el.disabled || el.offsetParent === null) {
-                    continue;
-                }
+                if (el.type === 'hidden' || el.disabled || el.offsetParent === null) continue;
 
                 if (!el.checkValidity()) {
                     el.reportValidity();
@@ -1415,9 +1623,7 @@ function customerForm() {
         },
 
         go(number) {
-            if (number < 1 || number > this.total) {
-                return;
-            }
+            if (number < 1 || number > this.total) return;
 
             this.notice = '';
             this.step = number;
@@ -1430,9 +1636,7 @@ function customerForm() {
         },
 
         next() {
-            if (!this.validateStep(this.step)) {
-                return;
-            }
+            if (!this.validateStep(this.step)) return;
 
             this.maxStep = Math.max(this.maxStep, this.step + 1);
             this.go(this.step + 1);
@@ -1443,19 +1647,17 @@ function customerForm() {
         },
 
         jumpTo(number) {
-            if (number === this.step || number > this.maxStep) {
-                return;
-            }
-
-            if (number > this.step && !this.validateStep(this.step)) {
-                return;
-            }
-
+            if (number === this.step || number > this.maxStep) return;
+            if (number > this.step && !this.validateStep(this.step)) return;
             this.go(number);
         },
 
         submitForm(event) {
-            // Enter inside a field should move on, not submit early.
+            if (this.submitting) {
+                event.preventDefault();
+                return;
+            }
+
             if (this.step < this.total) {
                 event.preventDefault();
                 this.next();
@@ -1489,9 +1691,7 @@ function customerForm() {
         },
 
         addBusiness() {
-            const business = blankBusiness();
-            business.show_more = false;
-            this.businesses.push(business);
+            this.businesses.push(blankBusiness());
         },
 
         removeBusiness(index) {

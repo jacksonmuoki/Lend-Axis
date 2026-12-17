@@ -124,12 +124,6 @@ class LoanDisbursementController extends Controller
             ->findOrFail($application->id);
 
         $validated = $request->validate([
-            'first_payment_date' => [
-                'required',
-                'date',
-                'after_or_equal:today',
-            ],
-
             'payment_method' => [
                 'required',
                 'in:cash,mpesa,bank',
@@ -192,19 +186,13 @@ class LoanDisbursementController extends Controller
 
         $this->authorizeDisbursing($user);
 
-        $validated = $request->validate([
-            'first_payment_date' => [
-                'required',
-                'date',
-                'after_or_equal:today',
-            ],
-        ]);
+        // No first_payment_date is required.
+        // The disbursement service calculates it automatically.
 
         try {
             $transaction = DB::transaction(function () use (
                 $application,
-                $user,
-                $validated
+                $user
             ) {
                 $application = $this->accessibleApplications()
                     ->whereKey($application->id)
@@ -272,13 +260,10 @@ class LoanDisbursementController extends Controller
                 }
 
                 /*
-                 * Block only active, successful or uncertain transactions.
+                 * Block active, successful or uncertain transactions.
                  *
-                 * A confirmed failed transaction does not prevent another
-                 * attempt after the application is approved again.
-                 *
-                 * Never retry a transaction with status "review"
-                 * until its actual Safaricom outcome is verified.
+                 * A transaction under review must be reconciled
+                 * before another disbursement attempt.
                  */
                 $existingTransaction = DarajaTransaction::query()
                     ->where('transaction_type', 'b2c')
@@ -326,8 +311,6 @@ class LoanDisbursementController extends Controller
 
                     'amount' => $amount,
                     'currency' => 'KES',
-
-                    'first_payment_date' => $validated['first_payment_date'],
 
                     'allocated_amount' => 0,
                     'suspense_amount' => 0,
