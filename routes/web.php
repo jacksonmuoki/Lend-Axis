@@ -26,7 +26,7 @@ use App\Http\Controllers\DarajaTransactionController;
 use App\Http\Middleware\EnsureReportAccess;
 use App\Http\Controllers\ManualLoanRepaymentController;
 use App\Http\Controllers\CompanyProfileController;
-
+use App\Http\Controllers\SystemSettingsController;
 
 /*
 |--------------------------------------------------------------------------
@@ -37,7 +37,6 @@ use App\Http\Controllers\CompanyProfileController;
 Route::get('/', function () {
     return redirect()->route('login');
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -54,7 +53,6 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:10,1');
 
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -73,7 +71,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
 
-
     /*
     |--------------------------------------------------------------------------
     | M-Pesa Transactions
@@ -85,7 +82,6 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/mpesa-transactions/{mpesaTransaction}', [MpesaTransactionController::class, 'show'])
         ->name('mpesa-transactions.show');
-
 
     /*
     |--------------------------------------------------------------------------
@@ -110,29 +106,63 @@ Route::middleware('auth')->group(function () {
 
         });
 
+    /*
+    |--------------------------------------------------------------------------
+    | Manual Loan Repayments
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('manual-repayments')
+        ->name('manual-repayments.')
+        ->controller(ManualLoanRepaymentController::class)
+        ->group(function () {
+
+            Route::get('/', 'index')->name('index');
+
+            Route::get('/create', 'create')->name('create');
+
+            Route::get('/search-customers', 'searchCustomers')
+                ->name('search-customers');
+
+            Route::post('/', 'store')->name('store');
+
+            Route::get('/{repayment}', 'show')
+                ->whereNumber('repayment')
+                ->name('show');
+
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | System Settings and Company Profile Settings
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('settings')
+        ->name('settings.')
+        ->group(function () {
+
+            Route::get('/', [SystemSettingsController::class, 'index'])
+                ->middleware('permission:view settings')
+                ->name('index');
+
+            // Company profile settings
+            Route::put('/company-profile', [CompanyProfileController::class, 'update'])
+                ->middleware('permission:manage settings')
+                ->name('company-profile.update');
+
+            // Individual system settings groups
+            Route::put('/{group}', [SystemSettingsController::class, 'update'])
+                ->middleware('permission:manage settings')
+                ->name('update');
+
+        });
 
     /*
     |--------------------------------------------------------------------------
     | Reports
     |--------------------------------------------------------------------------
     */
-
-    Route::prefix('manual-repayments')
-    ->name('manual-repayments.')
-    ->controller(ManualLoanRepaymentController::class)
-    ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/create', 'create')->name('create');
-
-        Route::get('/search-customers', 'searchCustomers')
-            ->name('search-customers');
-
-        Route::post('/', 'store')->name('store');
-
-        Route::get('/{repayment}', 'show')
-            ->whereNumber('repayment')
-            ->name('show');
-    });
 
     Route::prefix('reports')
         ->name('reports.')
@@ -166,6 +196,17 @@ Route::middleware('auth')->group(function () {
 
         });
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bulk Disbursements and Payout Retry
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/disbursements/bulk', [LoanDisbursementController::class, 'bulkMpesa'])
+        ->name('disbursements.bulk');
+
+    Route::post('/disbursements/payouts/{transaction}/retry', [LoanDisbursementController::class, 'retryMpesa'])
+        ->name('disbursements.retry');
 
     /*
     |--------------------------------------------------------------------------
@@ -190,7 +231,6 @@ Route::middleware('auth')->group(function () {
 
         });
 
-
     /*
     |--------------------------------------------------------------------------
     | Loan Disbursements
@@ -204,18 +244,17 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/', 'index')->name('index');
 
-            Route::get('/applications/{application}', 'show')->name('show');
+            Route::get('/applications/{application}', 'show')
+                ->whereNumber('application')
+                ->name('show');
 
-            // Manual disbursement
             Route::post('/applications/{application}', 'store')
                 ->name('store');
 
-            // Safaricom Daraja B2C disbursement
             Route::post('/applications/{application}/daraja', 'initiateMpesa')
                 ->name('daraja');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -233,7 +272,6 @@ Route::middleware('auth')->group(function () {
             Route::get('/{loan}', 'show')->name('show');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -261,7 +299,6 @@ Route::middleware('auth')->group(function () {
             Route::patch('/{user}/status', 'toggle')->name('toggle');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -310,7 +347,6 @@ Route::middleware('auth')->group(function () {
 
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Customers
@@ -338,7 +374,6 @@ Route::middleware('auth')->group(function () {
 
         });
 
-
     /*
     |--------------------------------------------------------------------------
     | Customer Approvals
@@ -357,7 +392,6 @@ Route::middleware('auth')->group(function () {
             Route::patch('/{customer}/reject', 'reject')->name('reject');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -388,7 +422,6 @@ Route::middleware('auth')->group(function () {
 
         });
 
-
     /*
     |--------------------------------------------------------------------------
     | Guarantor Approvals
@@ -407,7 +440,6 @@ Route::middleware('auth')->group(function () {
             Route::patch('/{guarantor}/reject', 'reject')->name('reject');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -429,7 +461,6 @@ Route::middleware('auth')->group(function () {
             Route::post('/{savings}/deposit', 'storeDeposit')->name('deposit.store');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -460,7 +491,6 @@ Route::middleware('auth')->group(function () {
 
         });
 
-
     /*
     |--------------------------------------------------------------------------
     | Loan Applications - Booking
@@ -479,7 +509,6 @@ Route::middleware('auth')->group(function () {
             Route::post('/', 'store')->name('store');
 
         });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -512,7 +541,6 @@ Route::middleware('auth')->group(function () {
 
         });
 
-
     /*
     |--------------------------------------------------------------------------
     | Roles and Permissions
@@ -538,17 +566,24 @@ Route::middleware('auth')->group(function () {
 
         });
 
+    /*
+    |--------------------------------------------------------------------------
+    | Standalone Company Profile Page
+    |--------------------------------------------------------------------------
+    */
 
-        Route::middleware(['auth', 'role:super_admin'])
-    ->prefix('company-profile')
-    ->name('company-profile.')
-    ->group(function () {
-        Route::get('/', [CompanyProfileController::class, 'edit'])
-            ->name('edit');
+    Route::middleware('role:super_admin')
+        ->prefix('company-profile')
+        ->name('company-profile.')
+        ->group(function () {
 
-        Route::put('/', [CompanyProfileController::class, 'update'])
-            ->name('update');
-    });
+            Route::get('/', [CompanyProfileController::class, 'edit'])
+                ->name('edit');
+
+            Route::put('/', [CompanyProfileController::class, 'update'])
+                ->name('update');
+
+        });
 
     /*
     |--------------------------------------------------------------------------

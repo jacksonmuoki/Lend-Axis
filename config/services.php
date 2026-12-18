@@ -37,6 +37,7 @@ return [
     */
 
     'daraja' => [
+
         'environment' => env('DARAJA_ENVIRONMENT', 'sandbox'),
 
         'base_url' => env(
@@ -47,21 +48,50 @@ return [
         'consumer_key' => env('DARAJA_CONSUMER_KEY'),
         'consumer_secret' => env('DARAJA_CONSUMER_SECRET'),
 
+        /*
+         * Main business shortcode (STK Push).
+         */
         'shortcode' => env('DARAJA_SHORTCODE'),
+
+        /*
+         * Separate C2B registration shortcode.
+         */
+        'c2b_shortcode' => env(
+            'DARAJA_C2B_SHORTCODE',
+            '600989'
+        ),
+
+        /*
+         * B2C Party A.
+         */
         'party_a' => env('DARAJA_PARTY_A'),
+
         'initiator_name' => env('DARAJA_INITIATOR_NAME'),
+
         'security_credential' => env('DARAJA_SECURITY_CREDENTIAL'),
 
-        'command_id' => env('DARAJA_COMMAND_ID', 'BusinessPayment'),
+        'command_id' => env(
+            'DARAJA_COMMAND_ID',
+            'BusinessPayment'
+        ),
 
+        /*
+         * C2B Configuration
+         */
         'c2b_response_type' => env(
             'DARAJA_C2B_RESPONSE_TYPE',
             'Cancelled'
         ),
 
         'validation_url' => env('DARAJA_VALIDATION_URL'),
+
         'confirmation_url' => env('DARAJA_CONFIRMATION_URL'),
+
+        /*
+         * B2C Callback URLs
+         */
         'result_url' => env('DARAJA_RESULT_URL'),
+
         'timeout_url' => env('DARAJA_TIMEOUT_URL'),
     ],
 

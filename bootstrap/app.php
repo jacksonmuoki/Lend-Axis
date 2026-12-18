@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Foundation\Application;
@@ -19,12 +20,18 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Trust ngrok's HTTPS proxy so URLs, cookies and assets use https.
-        // In production, replace '*' with your load balancer's IPs.
+        // Trust ngrok's HTTPS proxy
         $middleware->trustProxies(at: '*');
 
-        // Safety net. The webhooks group above has no CSRF middleware anyway.
+        // Exclude payment callbacks from CSRF validation
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
+
+        // Spatie Permission middleware aliases
+        $middleware->alias([
+            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
+            'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

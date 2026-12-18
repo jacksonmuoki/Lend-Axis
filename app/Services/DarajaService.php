@@ -94,7 +94,7 @@ class DarajaService
      */
     public function registerC2BUrls(): array
     {
-        $shortCode = config('services.daraja.shortcode');
+        $shortCode = config('services.daraja.c2b_shortcode');
         $validationUrl = config('services.daraja.validation_url');
         $confirmationUrl = config('services.daraja.confirmation_url');
 
@@ -187,11 +187,18 @@ class DarajaService
             );
         }
 
+        /*
+         * Validate the loan information required to identify
+         * the application and the user initiating disbursement.
+         *
+         * first_payment_date is intentionally not required here.
+         * It is calculated during loan finalisation after a
+         * successful Safaricom callback.
+         */
         if (
             !$transaction->customer_id ||
             !$transaction->loan_application_id ||
-            !$transaction->initiated_by ||
-            !$transaction->first_payment_date
+            !$transaction->initiated_by
         ) {
             throw new RuntimeException(
                 'The B2C transaction is missing required loan information.'
@@ -290,16 +297,12 @@ class DarajaService
 
         /*
          * Obtain the token before claiming the transaction.
-         * An OAuth failure must not leave the transaction stuck
-         * in processing when no B2C request was sent.
          */
         $accessToken = $this->accessToken();
 
         /*
-         * Atomically claim the transaction.
-         *
-         * This prevents two concurrent requests from submitting
-         * the same B2C payment.
+         * Atomically claim the transaction to prevent
+         * duplicate concurrent B2C submissions.
          */
         DB::transaction(function () use (
             $transaction,
@@ -342,11 +345,6 @@ class DarajaService
                     $payload
                 );
         } catch (ConnectionException $e) {
-            /*
-             * Safaricom may have received the request even though
-             * our application did not receive its response.
-             * Never automatically submit it again.
-             */
             $transaction->update([
                 'status' => 'review',
                 'result_description' =>
@@ -361,10 +359,6 @@ class DarajaService
 
         $result = $response->json() ?? [];
 
-        /*
-         * An HTTP error can still leave uncertainty about whether
-         * Safaricom received the request.
-         */
         if (!$response->successful()) {
             $transaction->update([
                 'status' => 'review',

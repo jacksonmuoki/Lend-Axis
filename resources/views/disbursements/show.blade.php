@@ -1,3 +1,4 @@
+```blade
 @extends('layouts.app')
 
 @section('title', 'Review Loan Disbursement')
@@ -6,7 +7,7 @@
 @php
     $customer = $application->customer;
     $product = $application->product;
-    $frequency = ucfirst($application->repayment_frequency);
+    $frequency = ucfirst($application->repayment_frequency ?? '');
 
     $user = auth()->user();
 
@@ -15,10 +16,6 @@
         && $user->hasAnyRole(['super_admin', 'accountant'])
         && $user->can('disburse loans');
 
-    $canUseDaraja = $canDisburse
-        && ! empty($customer?->phone)
-        && $application->processing_fee_status === 'paid';
-
     $registeredPhone = $customer?->phone ?? 'Not registered';
 
     $customerName = collect([
@@ -26,6 +23,48 @@
         $customer?->middle_name,
         $customer?->last_name,
     ])->filter(fn ($name) => filled($name))->implode(' ');
+
+    $payoutTransactions = \App\Models\DarajaTransaction::query()
+        ->where('loan_application_id', $application->id)
+        ->where('transaction_type', 'b2c')
+        ->where('direction', 'outgoing')
+        ->latest()
+        ->get();
+
+    $activePayout = $payoutTransactions->first(
+        fn ($tx) => in_array($tx->status, ['pending', 'processing', 'review'], true)
+    );
+
+    $failedPayouts = $payoutTransactions->where('status', 'failed');
+
+    $hasSuccessfulPayout = $payoutTransactions->contains(
+        fn ($tx) => $tx->status === 'successful'
+    );
+
+    $credentialBlockedCodes = ['2001', '8006'];
+
+    $retryablePayouts = $failedPayouts->filter(
+        fn ($tx) => ! in_array((string) $tx->result_code, $credentialBlockedCodes, true)
+    );
+
+    $credentialBlockedPayouts = $failedPayouts->filter(
+        fn ($tx) => in_array((string) $tx->result_code, $credentialBlockedCodes, true)
+    );
+
+    $canUseDaraja = $canDisburse
+        && filled($customer?->phone)
+        && $application->processing_fee_status === 'paid';
+
+    $canStartDarajaPayout = $canUseDaraja
+        && ! $activePayout
+        && $failedPayouts->isEmpty()
+        && ! $hasSuccessfulPayout;
+
+    $canUseManual = $canDisburse
+        && $application->processing_fee_status === 'paid'
+        && ! $activePayout
+        && $failedPayouts->isEmpty()
+        && ! $hasSuccessfulPayout;
 @endphp
 
 <style>
@@ -261,7 +300,6 @@
         color: #93b4ff;
     }
 
-    /* Loan application summary */
     .disbursement-review .dr-summary-card {
         padding: 19px;
     }
@@ -308,7 +346,6 @@
         border-top: 1px solid var(--dr-border);
     }
 
-    /* Approval history */
     .disbursement-review .dr-history-list {
         display: flex;
         flex-direction: column;
@@ -785,6 +822,22 @@
 
 <div class="disbursement-review mx-auto max-w-7xl space-y-5">
 
+    {{-- Page heading --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <a href="{{ route('disbursements.index') }}" class="dr-back-link">
+                <i data-lucide="arrow-left" class="h-4 w-4"></i>
+                Back to disbursements
+            </a>
+
+            <h1 class="dr-page-title mt-2">Review loan disbursement</h1>
+
+            <p class="dr-muted mt-1 text-xs">
+                Review the approved loan, payment status and disbursement history.
+            </p>
+        </div>
+    </div>
+
     {{-- Loan application summary --}}
     <section class="dr-card dr-summary-card">
         <div class="dr-section-header">
@@ -917,7 +970,6 @@
         </div>
     @endif
 
-    {{-- Customer and loan information --}}
     <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
 
         {{-- Main information --}}
@@ -939,23 +991,17 @@
                 <div class="dr-info-grid">
                     <div class="dr-info-item">
                         <p class="dr-info-label">Customer name</p>
-                        <p class="dr-info-value">
-                            {{ $customerName ?: '—' }}
-                        </p>
+                        <p class="dr-info-value">{{ $customerName ?: '—' }}</p>
                     </div>
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Customer number</p>
-                        <p class="dr-info-value">
-                            {{ $customer?->customer_number ?? '—' }}
-                        </p>
+                        <p class="dr-info-value">{{ $customer?->customer_number ?? '—' }}</p>
                     </div>
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Registered M-Pesa phone</p>
-                        <p class="dr-info-value">
-                            {{ $registeredPhone }}
-                        </p>
+                        <p class="dr-info-value">{{ $registeredPhone }}</p>
                     </div>
 
                     <div class="dr-info-item">
@@ -967,16 +1013,12 @@
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Branch</p>
-                        <p class="dr-info-value">
-                            {{ $application->branch?->name ?? '—' }}
-                        </p>
+                        <p class="dr-info-value">{{ $application->branch?->name ?? '—' }}</p>
                     </div>
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Loan officer</p>
-                        <p class="dr-info-value">
-                            {{ $application->loanOfficer?->name ?? '—' }}
-                        </p>
+                        <p class="dr-info-value">{{ $application->loanOfficer?->name ?? '—' }}</p>
                     </div>
                 </div>
             </section>
@@ -997,16 +1039,12 @@
                 <div class="dr-info-grid">
                     <div class="dr-info-item">
                         <p class="dr-info-label">Loan product</p>
-                        <p class="dr-info-value">
-                            {{ $product?->name ?? '—' }}
-                        </p>
+                        <p class="dr-info-value">{{ $product?->name ?? '—' }}</p>
                     </div>
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Application number</p>
-                        <p class="dr-info-value">
-                            {{ $application->application_number }}
-                        </p>
+                        <p class="dr-info-value">{{ $application->application_number ?? '—' }}</p>
                     </div>
 
                     <div class="dr-info-item">
@@ -1025,9 +1063,7 @@
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Repayment frequency</p>
-                        <p class="dr-info-value">
-                            {{ $frequency }}
-                        </p>
+                        <p class="dr-info-value">{{ $frequency }}</p>
                     </div>
 
                     <div class="dr-info-item">
@@ -1041,14 +1077,14 @@
                         <p class="dr-info-label">Interest rate</p>
                         <p class="dr-info-value">
                             {{ number_format((float) $application->interest_rate, 2) }}%
-                            {{ ucfirst($application->interest_rate_basis) }}
+                            {{ ucfirst($application->interest_rate_basis ?? '') }}
                         </p>
                     </div>
 
                     <div class="dr-info-item">
                         <p class="dr-info-label">Interest method</p>
                         <p class="dr-info-value">
-                            {{ ucwords(str_replace('_', ' ', $application->interest_method)) }}
+                            {{ ucwords(str_replace('_', ' ', $application->interest_method ?? '—')) }}
                         </p>
                     </div>
                 </div>
@@ -1077,6 +1113,194 @@
                         KES {{ number_format((float) $application->processing_fee_amount, 2) }}
                     </span>
                 </div>
+            </section>
+
+            {{-- Daraja payout review and retry --}}
+            <section class="dr-card dr-section">
+                <div class="dr-section-header">
+                    <div class="dr-section-icon">
+                        <i data-lucide="wallet" class="h-4 w-4"></i>
+                    </div>
+
+                    <div>
+                        <h2 class="dr-section-title">M-Pesa payout review</h2>
+                        <p class="dr-section-subtitle">
+                            Previous Safaricom B2C requests and retry eligibility
+                        </p>
+                    </div>
+                </div>
+
+                @if($hasSuccessfulPayout)
+                    <div class="dr-alert dr-alert-success mb-4">
+                        <strong>Successful payout recorded.</strong>
+                        A successful B2C transaction has been recorded for this application.
+                        Another payout or retry should not be initiated.
+                    </div>
+
+                @elseif($activePayout)
+                    @if($activePayout->status === 'review')
+                        <div class="dr-alert dr-alert-warning mb-4">
+                            <strong>Awaiting transaction review.</strong>
+                            Safaricom's final payment outcome has not been confirmed.
+                            Do not retry until the transaction has been reconciled.
+                        </div>
+                    @else
+                        <div class="dr-alert dr-alert-info mb-4">
+                            <strong>Payout is {{ ucfirst($activePayout->status) }}.</strong>
+                            Wait for Safaricom's final callback before taking further action.
+                        </div>
+                    @endif
+
+                @elseif($retryablePayouts->isNotEmpty())
+                    <div class="dr-alert dr-alert-warning mb-4">
+                        <strong>Previous payout failed.</strong>
+                        Verify that Safaricom did not release the funds before retrying.
+                        Use the retry action below rather than creating a new request.
+                    </div>
+
+                @elseif($credentialBlockedPayouts->isNotEmpty())
+                    <div class="dr-alert dr-alert-danger mb-4">
+                        <strong>Credential or account issue detected.</strong>
+                        Check the Daraja credentials and account configuration before
+                        attempting another payout.
+                    </div>
+
+                @elseif($payoutTransactions->isEmpty())
+                    <div class="dr-alert dr-alert-info mb-4">
+                        No previous Daraja payout requests have been recorded for this application.
+                    </div>
+                @endif
+
+                @if($payoutTransactions->isNotEmpty())
+                    <div class="space-y-3">
+                        @foreach($payoutTransactions as $payout)
+                            @php
+                                $payoutStatus = strtolower($payout->status ?? 'pending');
+
+                                $statusClasses = match ($payoutStatus) {
+                                    'successful' => 'dr-pill-paid',
+                                    'failed' => 'dr-pill-unpaid',
+                                    default => '',
+                                };
+                            @endphp
+
+                            <div class="rounded-lg border p-3"
+                                 style="border-color:var(--dr-border);background:var(--dr-soft)">
+
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold"
+                                           style="color:var(--dr-text)">
+                                            {{ $payout->local_reference ?? 'Reference unavailable' }}
+                                        </p>
+
+                                        <p class="dr-muted mt-1 text-[10px]">
+                                            {{ $payout->created_at?->format('d M Y, H:i') ?? '—' }}
+                                        </p>
+                                    </div>
+
+                                    <span class="dr-pill {{ $statusClasses }}"
+                                        @if(in_array($payoutStatus, ['processing', 'pending', 'review'], true))
+                                            style="background:var(--dr-warning-bg);color:var(--dr-warning-text);border-color:var(--dr-warning-border)"
+                                        @endif>
+                                        {{ ucfirst($payoutStatus) }}
+                                    </span>
+                                </div>
+
+                                <div class="mt-3 grid grid-cols-2 gap-3">
+                                    <div>
+                                        <p class="dr-info-label">Amount</p>
+                                        <p class="dr-info-value">
+                                            KES {{ number_format((float) $payout->amount, 2) }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="dr-info-label">Phone number</p>
+                                        <p class="dr-info-value">
+                                            {{ $payout->phone_number ?? '—' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="dr-info-label">Result code</p>
+                                        <p class="dr-info-value">
+                                            {{ $payout->result_code ?? 'Awaiting callback' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="dr-info-label">Safaricom receipt</p>
+                                        <p class="dr-info-value">
+                                            {{ $payout->provider_receipt ?? 'Not available' }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                @if($payout->result_description)
+                                    <div class="mt-3 rounded-md border p-2"
+                                         style="border-color:var(--dr-border);background:var(--dr-surface)">
+                                        <p class="dr-info-label">Transaction response</p>
+                                        <p class="dr-muted mt-1 text-[11px]">
+                                            {{ $payout->result_description }}
+                                        </p>
+                                    </div>
+                                @endif
+
+                                @if(
+                                    $payoutStatus === 'failed'
+                                    && $canDisburse
+                                    && ! $activePayout
+                                    && ! $hasSuccessfulPayout
+                                    && ! in_array((string) $payout->result_code, $credentialBlockedCodes, true)
+                                )
+                                    <form method="POST"
+                                          action="{{ route('disbursements.retry', $payout) }}"
+                                          class="mt-4 space-y-3"
+                                          onsubmit="return confirm('Retry this failed M-Pesa payout? First confirm that the previous request did not release funds.');">
+                                        @csrf
+
+                                        <div>
+                                            <label for="retry_date_{{ $payout->id }}"
+                                                   class="dr-field-label">
+                                                First repayment date
+                                            </label>
+
+                                            <input type="date"
+                                                   id="retry_date_{{ $payout->id }}"
+                                                   name="first_payment_date"
+                                                   min="{{ now()->toDateString() }}"
+                                                   value="{{ old('first_payment_date', now()->toDateString()) }}"
+                                                   required
+                                                   class="dr-input">
+                                        </div>
+
+                                        <button type="submit"
+                                                class="dr-button dr-button-primary">
+                                            <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+                                            Retry failed payout
+                                        </button>
+                                    </form>
+
+                                @elseif(
+                                    $payoutStatus === 'failed'
+                                    && in_array((string) $payout->result_code, $credentialBlockedCodes, true)
+                                )
+                                    <div class="dr-alert dr-alert-danger mt-3">
+                                        Retry is blocked for this result code.
+                                        Resolve the credential or account issue and
+                                        reconcile the transaction before proceeding.
+                                    </div>
+
+                                @elseif(in_array($payoutStatus, ['pending', 'processing', 'review'], true))
+                                    <p class="dr-muted mt-3 text-[10px]">
+                                        Retry unavailable while this transaction is unresolved.
+                                    </p>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </section>
 
             {{-- Approval history --}}
@@ -1213,7 +1437,7 @@
                     </p>
                 </div>
 
-                @if($canUseDaraja)
+                @if($canStartDarajaPayout)
 
                     <form method="POST"
                           action="{{ route('disbursements.daraja', $application) }}"
@@ -1235,11 +1459,14 @@
                         </div>
 
                         <div class="dr-alert dr-alert-info">
-                            Funds will be sent to the customer's registered phone number. The loan and repayment schedule will only be created after Safaricom confirms a successful payout.
+                            Funds will be sent to the customer's registered phone number.
+                            The loan and repayment schedule will only be created after
+                            Safaricom confirms a successful payout.
                         </div>
 
                         <div class="dr-alert dr-alert-warning">
-                            Do not submit another payout if the request times out or its status is uncertain. Check the Daraja transaction first.
+                            Do not submit another payout if the request times out or
+                            its status is uncertain. Check the Daraja transaction first.
                         </div>
 
                         <button type="submit"
@@ -1250,22 +1477,47 @@
                         </button>
                     </form>
 
+                @elseif($hasSuccessfulPayout)
+
+                    <div class="dr-alert dr-alert-success">
+                        A successful payout already exists for this application.
+                        Another M-Pesa disbursement is blocked.
+                    </div>
+
+                @elseif($activePayout)
+
+                    <div class="dr-alert dr-alert-warning">
+                        An existing Daraja transaction is {{ $activePayout->status }}.
+                        Wait for final confirmation or reconciliation before initiating
+                        another payout.
+                    </div>
+
+                @elseif($failedPayouts->isNotEmpty())
+
+                    <div class="dr-alert dr-alert-warning">
+                        A previous payout failed. Use the retry action in the payout
+                        review section instead of creating a new payout request.
+                    </div>
+
                 @elseif(! $canDisburse)
 
                     <div class="dr-alert dr-alert-warning">
-                        You can view this application, but you do not have permission to initiate a disbursement.
+                        You can view this application, but you do not have permission
+                        to initiate a disbursement.
                     </div>
 
                 @elseif($application->processing_fee_status !== 'paid')
 
                     <div class="dr-alert dr-alert-danger">
-                        M-Pesa disbursement is blocked because the processing fee has not been paid.
+                        M-Pesa disbursement is blocked because the processing fee
+                        has not been paid.
                     </div>
 
                 @else
 
                     <div class="dr-alert dr-alert-danger">
-                        The customer does not have a registered phone number. Update the customer record before initiating M-Pesa disbursement.
+                        The customer does not have a registered phone number.
+                        Update the customer record before initiating M-Pesa disbursement.
                     </div>
 
                 @endif
@@ -1296,7 +1548,7 @@
                     </p>
                 </div>
 
-                @if($canDisburse && $application->processing_fee_status === 'paid')
+                @if($canUseManual)
 
                     <form method="POST"
                           action="{{ route('disbursements.store', $application) }}"
@@ -1367,7 +1619,8 @@
                         </div>
 
                         <div class="dr-alert dr-alert-warning">
-                            Only use this form after funds have actually been released. Do not use it to record a pending Daraja request.
+                            Only use this form after funds have actually been released.
+                            Do not use it to record a pending Daraja request.
                         </div>
 
                         <button type="submit"
@@ -1377,6 +1630,26 @@
                             Confirm manual disbursement
                         </button>
                     </form>
+
+                @elseif($hasSuccessfulPayout)
+
+                    <div class="dr-alert dr-alert-success">
+                        A successful payout already exists. Manual disbursement is blocked.
+                    </div>
+
+                @elseif($activePayout)
+
+                    <div class="dr-alert dr-alert-warning">
+                        Manual disbursement is blocked while a Daraja transaction
+                        remains unresolved.
+                    </div>
+
+                @elseif($failedPayouts->isNotEmpty())
+
+                    <div class="dr-alert dr-alert-warning">
+                        A previous Daraja payout failed. Review and reconcile it
+                        before using manual disbursement.
+                    </div>
 
                 @elseif(! $canDisburse)
 
@@ -1397,3 +1670,4 @@
     </div>
 </div>
 @endsection
+```

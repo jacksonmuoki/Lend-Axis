@@ -12,9 +12,35 @@
     @php
         use Illuminate\Support\Facades\Route;
         use Illuminate\Support\Str;
+        use App\Models\CompanyProfile;
 
         $routeName = request()->route()?->getName();
         $routePrefix = $routeName ? explode('.', $routeName)[0] : 'dashboard';
+
+        /*
+        |--------------------------------------------------------------------------
+        | Company configuration
+        |--------------------------------------------------------------------------
+        */
+
+        $company = CompanyProfile::first();
+
+        $companyName = $company?->trading_name
+            ?: $company?->company_name
+            ?: 'lendAxis';
+
+        $companyLogo = $company?->logo
+            ? asset('storage/' . $company->logo)
+            : null;
+
+        $companyTimezone = $company?->timezone ?: config('app.timezone', 'Africa/Nairobi');
+        $companyDateFormat = $company?->date_format ?: 'd/m/Y';
+
+        /*
+        |--------------------------------------------------------------------------
+        | Page titles
+        |--------------------------------------------------------------------------
+        */
 
         $pageTitles = [
             'dashboard' => 'Dashboard',
@@ -37,11 +63,9 @@
             'repayments' => 'Repayments',
             'manual-repayments' => 'Manual Repayments',
             'savings' => 'Savings',
-            'cash' => 'Cash Management',
-            'accounting' => 'Accounting',
             'mpesa' => 'M-Pesa Transactions',
             'mpesa-transactions' => 'M-Pesa Transactions',
-            'daraja' => 'Daraja Transactions',
+            'daraja' => 'M-Pesa Transactions',
             'reports' => 'Reports',
             'settings' => 'System Settings',
             'audit' => 'Audit Trail',
@@ -69,11 +93,9 @@
             'repayments' => 'Manage loan repayment transactions.',
             'manual-repayments' => 'Record, post and review manual loan repayments.',
             'savings' => 'Manage customer savings.',
-            'cash' => 'Monitor cash balances and transactions.',
-            'accounting' => 'Manage financial records and accounts.',
             'mpesa' => 'Monitor M-Pesa transactions.',
             'mpesa-transactions' => 'Monitor M-Pesa collections, disbursements and payment reconciliation.',
-            'daraja' => 'Monitor Safaricom Daraja collections, disbursements and reconciliation.',
+            'daraja' => 'Monitor M-Pesa collections, disbursements and reconciliation.',
             'reports' => 'Analyse portfolio and operational performance.',
             'settings' => 'Configure system settings.',
             'audit' => 'Review system activities and changes.',
@@ -82,6 +104,12 @@
 
         $pageTitle = $pageTitles[$routePrefix] ?? 'Dashboard';
         $pageDescription = $pageDescriptions[$routePrefix] ?? 'Manage your microfinance operations.';
+
+        /*
+        |--------------------------------------------------------------------------
+        | Current user
+        |--------------------------------------------------------------------------
+        */
 
         $currentUser = auth()->user();
 
@@ -92,6 +120,12 @@
         $roleLabel = $roleName ? Str::headline($roleName) : 'Staff';
 
         $userInitial = strtoupper(substr($currentUser->name ?? 'U', 0, 1));
+
+        /*
+        |--------------------------------------------------------------------------
+        | Workspace
+        |--------------------------------------------------------------------------
+        */
 
         $workspace = 'My Workspace';
 
@@ -104,6 +138,12 @@
         } elseif ($currentUser?->region_id) {
             $workspace = $currentUser->region?->name ?? 'Regional Workspace';
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Navigation item builder
+        |--------------------------------------------------------------------------
+        */
 
         $item = fn (
             string $label,
@@ -120,6 +160,12 @@
             'permission' => $permission,
             'role_access' => $roleAccess,
         ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Navigation
+        |--------------------------------------------------------------------------
+        */
 
         $navigation = [
 
@@ -157,15 +203,7 @@
                     $item('Disbursements', 'disbursements.index', 'disbursements.*', 'send', 'view disbursements'),
                     $item('Loans', 'loans.index', 'loans.*', 'wallet', 'view loans'),
                     $item('Repayments', 'repayments.index', 'repayments.*', 'banknote', 'view repayments'),
-
-                    $item(
-                        'Manual Repayments',
-                        'manual-repayments.index',
-                        'manual-repayments.*',
-                        'hand-coins',
-                        'manage accounting'
-                    ),
-
+                    $item('Manual Repayments', 'manual-repayments.index', 'manual-repayments.*', 'hand-coins', 'manage accounting'),
                     $item('Savings', 'savings.index', 'savings.*', 'piggy-bank', 'view savings'),
                 ],
             ],
@@ -173,35 +211,8 @@
             [
                 'heading' => 'Finance',
                 'items' => [
-                    $item('Cash Management', 'cash.index', 'cash.*', 'wallet-cards', 'view cash'),
-                    $item('Accounting', 'accounting.index', 'accounting.*', 'calculator', 'view accounting'),
-
-                    $item(
-                        'M-Pesa Transactions',
-                        'mpesa-transactions.index',
-                        'mpesa-transactions.*',
-                        'smartphone',
-                        null,
-                        true
-                    ),
-
-                    $item(
-                        'Daraja Transactions',
-                        'daraja.transactions.index',
-                        'daraja.transactions.*',
-                        'smartphone',
-                        null,
-                        true
-                    ),
-
-                    $item(
-                        'Daraja Reconciliation',
-                        'daraja.reconciliation',
-                        'daraja.reconciliation',
-                        'clipboard-check',
-                        null,
-                        true
-                    ),
+                    $item('M-Pesa Transactions', 'daraja.transactions.index', 'daraja.transactions.*', 'smartphone', null, true),
+                    $item('M-Pesa Reconciliation', 'daraja.reconciliation', 'daraja.reconciliation', 'clipboard-check', null, true),
                 ],
             ],
 
@@ -209,8 +220,6 @@
                 'heading' => 'Insights',
                 'items' => [
                     $item('Reports Overview', 'reports.index', 'reports.index', 'chart-no-axes-combined', 'view reports'),
-                    $item('Portfolio Reports', 'reports.portfolio', 'reports.portfolio', 'chart-pie', 'view portfolio reports'),
-                    $item('Collection Reports', 'reports.collections', 'reports.collections', 'chart-line', 'view collection reports'),
                 ],
             ],
 
@@ -284,12 +293,13 @@
         }
     @endphp
 
-    <title>@yield('title', $pageTitle) | lendAxis</title>
+    <title>@yield('title', $pageTitle) | {{ $companyName }}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <script>
@@ -298,8 +308,6 @@
                 darkMode: false,
                 sidebarOpen: false,
                 profileOpen: false,
-
-                // The route name of the sidebar item currently loading.
                 loadingRoute: null,
 
                 openGroups: @json($activeGroups),
@@ -319,7 +327,6 @@
                         document.body.style.overflow = value ? 'hidden' : '';
                     });
 
-                    // Reset loading if the page is restored from browser history.
                     window.addEventListener('pageshow', () => {
                         this.loadingRoute = null;
                     });
@@ -635,32 +642,43 @@
 
             <a href="{{ Route::has('dashboard') ? route('dashboard') : '#' }}"
                @click="startNavigation('dashboard')"
-               class="flex items-center gap-3">
+               class="flex min-w-0 items-center gap-3">
 
-                <div class="flex h-9 w-9 items-center justify-center rounded-lg text-lg font-bold text-white"
-                     style="background: #2a5a94">
-                    L
-                </div>
+                @if($companyLogo)
+                    <img src="{{ $companyLogo }}"
+                         alt="{{ $companyName }} Logo"
+                         class="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1">
+                @else
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg font-bold text-white"
+                         style="background: #2a5a94">
+                        {{ strtoupper(substr($companyName, 0, 1)) }}
+                    </div>
+                @endif
 
-                <div class="leading-tight">
-                    <div class="text-base font-semibold tracking-tight text-white">
-                        lendAxis
+                <div class="min-w-0 leading-tight">
+                    <div class="truncate text-base font-semibold tracking-tight text-white">
+                        {{ $companyName }}
                     </div>
 
-                    <div class="text-[11px]" style="color: var(--sidebar-muted)">
-                        Microfinance
-                    </div>
                 </div>
 
             </a>
 
             <button
                 @click="closeSidebar()"
-                class="flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10 lg:hidden"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/80 hover:bg-white/10 lg:hidden"
                 aria-label="Close navigation">
                 <i data-lucide="x" class="h-5 w-5"></i>
             </button>
 
+        </div>
+
+        {{-- WORKSPACE --}}
+        <div class="px-4 py-3" style="border-bottom: 1px solid var(--sidebar-line)">
+            <div class="flex items-center gap-2 text-xs" style="color: var(--sidebar-muted)">
+                <i data-lucide="map-pin" class="h-3.5 w-3.5"></i>
+                <span class="truncate">{{ $workspace }}</span>
+            </div>
         </div>
 
         {{-- NAVIGATION --}}
@@ -717,41 +735,32 @@
                                     :aria-busy="loadingRoute === '{{ $item['route'] }}'"
                                     @if($isActive) aria-current="page" @endif>
 
-                                    {{-- NORMAL ICON --}}
                                     <i
                                         data-lucide="{{ $item['icon'] }}"
                                         class="h-[17px] w-[17px] shrink-0"
                                         x-show="loadingRoute !== '{{ $item['route'] }}'">
                                     </i>
 
-                                    {{-- LOADING SPINNER --}}
                                     <span
                                         x-cloak
                                         x-show="loadingRoute === '{{ $item['route'] }}'"
                                         class="sidebar-link-spinner"
                                         aria-hidden="true">
 
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            xmlns="http://www.w3.org/2000/svg">
-
-                                            <circle
-                                                cx="12"
-                                                cy="12"
-                                                r="9"
-                                                stroke="currentColor"
-                                                stroke-opacity=".25"
-                                                stroke-width="3">
+                                        <svg viewBox="0 0 24 24"
+                                             fill="none"
+                                             xmlns="http://www.w3.org/2000/svg">
+                                            <circle cx="12" cy="12" r="9"
+                                                    stroke="currentColor"
+                                                    stroke-opacity=".25"
+                                                    stroke-width="3">
                                             </circle>
 
-                                            <path
-                                                d="M21 12a9 9 0 0 0-9-9"
-                                                stroke="currentColor"
-                                                stroke-width="3"
-                                                stroke-linecap="round">
+                                            <path d="M21 12a9 9 0 0 0-9-9"
+                                                  stroke="currentColor"
+                                                  stroke-width="3"
+                                                  stroke-linecap="round">
                                             </path>
-
                                         </svg>
 
                                     </span>
@@ -812,7 +821,7 @@
                     </div>
 
                     <div class="truncate text-[11px]" style="color: var(--sidebar-muted)">
-                        {{ $currentUser->email ?? '' }}
+                        {{ $roleLabel }}
                     </div>
 
                 </div>
@@ -864,11 +873,11 @@
                 <div class="hidden pr-2 text-right md:block">
 
                     <div class="text-xs font-semibold" style="color: var(--text)">
-                        {{ now()->format('l, d M Y') }}
+                        {{ now($companyTimezone)->translatedFormat('l, ' . $companyDateFormat) }}
                     </div>
 
                     <div class="text-[11px]" style="color: var(--muted)">
-                        {{ config('app.timezone', 'Africa/Nairobi') }}
+                        {{ $companyTimezone }}
                     </div>
 
                 </div>
@@ -1002,7 +1011,8 @@
             class="border-t px-4 py-4 text-center text-xs sm:px-6 lg:px-8"
             style="border-color: var(--line); color: var(--muted)">
 
-            &copy; {{ date('Y') }} lendAxis. Management System.
+            &copy; {{ now($companyTimezone)->format('Y') }}
+            {{ $companyName }}. Management System.
 
         </footer>
 

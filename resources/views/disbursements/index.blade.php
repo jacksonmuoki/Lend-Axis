@@ -1,666 +1,1039 @@
+
 @extends('layouts.app')
 
 @section('title', 'Loan Disbursements')
 
 @section('content')
+@php
+    use Illuminate\Pagination\LengthAwarePaginator;
+
+    $user = auth()->user();
+
+    $canDisburse = $user
+        && $user->is_active
+        && $user->hasAnyRole(['super_admin', 'accountant'])
+        && $user->can('disburse loans');
+
+    $payouts = $payouts ?? new LengthAwarePaginator([], 0, 15);
+    $disbursements = $disbursements ?? new LengthAwarePaginator([], 0, 15);
+
+    $processingIds = collect($processingApplicationIds ?? []);
+    $reviewIds = collect($reviewApplicationIds ?? []);
+    $blockedIds = collect($blockedApplicationIds ?? []);
+    $failedIds = collect($failedApplicationIds ?? []);
+
+    $stats = array_merge([
+        'pending_count' => $approvedApplications->total(),
+        'pending_amount' => null,
+        'processing_count' => 0,
+        'processing_amount' => null,
+        'failed_count' => 0,
+        'failed_amount' => null,
+        'disbursed_count' => null,
+        'disbursed_amount' => null,
+    ], $stats ?? []);
+
+    $tab = in_array(request('tab'), ['pending', 'payouts', 'history'], true)
+        ? request('tab')
+        : 'pending';
+
+    $payoutFilter = in_array(request('status'), [
+        'failed', 'processing', 'successful', 'review'
+    ], true) ? request('status') : 'all';
+
+    $money = fn ($value) => 'KES ' . number_format((float) $value, 2);
+
+    $tabUrl = fn (string $target) => request()->fullUrlWithQuery([
+        'tab' => $target,
+        'status' => null,
+        'pending_page' => null,
+        'payouts_page' => null,
+        'history_page' => null,
+    ]);
+
+    $statusUrl = fn (string $status) => request()->fullUrlWithQuery([
+        'tab' => 'payouts',
+        'status' => $status === 'all' ? null : $status,
+        'payouts_page' => null,
+    ]);
+
+    $reasonHints = [
+        '1' => [
+            'Insufficient funds',
+            'The M-Pesa business account does not have enough balance. Confirm the account balance before retrying.'
+        ],
+        '2001' => [
+            'Invalid initiator credentials',
+            'The initiator name or security credential was rejected. Correct the Daraja credentials before making another request.'
+        ],
+        '8006' => [
+            'Security credential locked',
+            'The initiator is locked. Contact Safaricom Daraja support to resolve the lock before retrying.'
+        ],
+        '2006' => [
+            'Account not active',
+            'The paying account is in an invalid state. Contact Safaricom support.'
+        ],
+        '2040' => [
+            'Customer cannot receive funds',
+            'The recipient phone number is not eligible to receive this payment.'
+        ],
+    ];
+
+    $payoutStatusMeta = [
+        'successful' => ['Disbursed', 'dp-pill-success', 'check-circle-2'],
+        'failed' => ['Failed', 'dp-pill-danger', 'x-circle'],
+        'pending' => ['Pending', 'dp-pill-warning', 'loader'],
+        'processing' => ['Processing', 'dp-pill-warning', 'loader'],
+        'review' => ['Awaiting review', 'dp-pill-warning', 'alert-circle'],
+    ];
+@endphp
 
 <style>
-    .disbursements-page {
-        --dp-primary: #1e3a8a;
-        --dp-primary-hover: #172f70;
-        --dp-text: #1e293b;
-        --dp-muted: #64748b;
-        --dp-border: #dbe3ef;
-        --dp-field-border: #e2e8f0;
-        --dp-surface: #ffffff;
-        --dp-soft: #f8fafc;
-        --dp-icon-bg: #eff4ff;
-        --dp-table-head: #e4eaf6;
-        --dp-table-row: #f3f6fc;
-        --dp-table-alt: #eaf0fa;
-        --dp-table-hover: #dce7f8;
-
-        width: 100%;
-        color: var(--dp-text);
-    }
-
-    .dark .disbursements-page {
-        --dp-text: #e2e8f0;
-        --dp-muted: #94a3b8;
-        --dp-border: #334155;
-        --dp-field-border: #354761;
-        --dp-surface: #111c31;
-        --dp-soft: #17243a;
-        --dp-icon-bg: #1e3152;
-        --dp-table-head: #172b50;
-        --dp-table-row: #1b2940;
-        --dp-table-alt: #202f49;
-        --dp-table-hover: #2a4063;
-    }
-
-    /* Page heading */
-
-    .disbursements-page .dp-heading {
-        color: var(--dp-text);
-        font-size: 22px;
-        line-height: 1.3;
-        font-weight: 800;
-        letter-spacing: -.025em;
-    }
-
-    .disbursements-page .dp-breadcrumb {
-        color: var(--dp-primary);
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: .055em;
-        text-transform: uppercase;
-    }
-
-    .dark .disbursements-page .dp-breadcrumb {
-        color: #93c5fd;
-    }
-
-    .disbursements-page .dp-muted {
-        color: var(--dp-muted);
-    }
-
-    /* Cards */
-
-    .disbursements-page .dp-card {
-        min-width: 0;
-        overflow: hidden;
-        border: 1px solid var(--dp-border);
-        border-radius: 9px;
-        background: var(--dp-surface);
-        box-shadow: none;
-    }
-
-    .disbursements-page .dp-summary-card {
-        padding: 17px;
-    }
-
-    .disbursements-page .dp-summary-icon {
-        display: flex;
-        width: 34px;
-        height: 34px;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid var(--dp-border);
-        border-radius: 7px;
-        background: var(--dp-icon-bg);
-        color: var(--dp-primary);
-    }
-
-    .dark .disbursements-page .dp-summary-icon {
-        color: #bfdbfe;
-    }
-
-    .disbursements-page .dp-summary-label {
-        color: var(--dp-muted);
-        font-size: 11px;
-        font-weight: 700;
-    }
-
-    .disbursements-page .dp-summary-value {
-        margin-top: 12px;
-        color: var(--dp-text);
-        font-size: 26px;
-        line-height: 1.25;
-        font-weight: 800;
-        letter-spacing: -.025em;
-        overflow-wrap: anywhere;
-    }
-
-    .disbursements-page .dp-summary-description {
-        margin-top: 5px;
-        color: var(--dp-muted);
-        font-size: 10px;
-        font-weight: 600;
-    }
-
-    /* Section headings */
-
-    .disbursements-page .dp-section-header {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 16px 18px;
-        border-bottom: 1px solid var(--dp-border);
-    }
-
-    .disbursements-page .dp-section-title {
-        color: var(--dp-text);
-        font-size: 13px;
-        font-weight: 800;
-    }
-
-    .disbursements-page .dp-section-description {
-        margin-top: 4px;
-        color: var(--dp-muted);
-        font-size: 11px;
-    }
-
-    .disbursements-page .dp-section-count {
-        display: inline-flex;
-        width: fit-content;
-        align-items: center;
-        padding: 5px 9px;
-        border: 1px solid #cbd5e8;
-        border-radius: 6px;
-        background: #eff4ff;
-        color: var(--dp-primary);
-        font-size: 10px;
-        font-weight: 800;
-        white-space: nowrap;
-    }
-
-    .dark .disbursements-page .dp-section-count {
-        border-color: #354b70;
-        background: #1e3152;
-        color: #bfdbfe;
-    }
-
-    /* Tables */
-
-    .disbursements-page .dp-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-    }
-
-    .disbursements-page .dp-table thead {
-        background: var(--dp-table-head);
-    }
-
-    .disbursements-page .dp-table th {
-        padding: 11px 15px;
-        color: #526987;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: .045em;
-        text-transform: uppercase;
-        white-space: nowrap;
-    }
-
-    .dark .disbursements-page .dp-table th {
-        color: #a9bddb;
-    }
-
-    .disbursements-page .dp-table tbody {
-        background: var(--dp-surface);
-    }
-
-    .disbursements-page .dp-table td {
-        padding: 12px 15px;
-        border-top: 1px solid var(--dp-border);
-        color: var(--dp-text);
-        font-size: 11px;
-        vertical-align: middle;
-    }
-
-    .disbursements-page .dp-table tbody tr {
-        transition: background .15s ease;
-    }
-
-    .disbursements-page .dp-table tbody tr:hover {
-        background: var(--dp-table-hover);
-    }
-
-    .disbursements-page .dp-cell-primary {
-        color: var(--dp-text);
-        font-size: 11px;
-        font-weight: 800;
-    }
-
-    .disbursements-page .dp-cell-secondary {
-        margin-top: 4px;
-        color: var(--dp-muted);
-        font-size: 10px;
-        font-weight: 600;
-    }
-
-    .disbursements-page .dp-amount {
-        color: var(--dp-text);
-        font-size: 11px;
-        font-weight: 800;
-        white-space: nowrap;
-    }
-
-    /* Status */
-
-    .disbursements-page .dp-status {
-        display: inline-flex;
-        width: fit-content;
-        align-items: center;
-        gap: 5px;
-        padding: 5px 8px;
-        border: 1px solid #bbf7d0;
-        border-radius: 6px;
-        background: #f0fdf4;
-        color: #166534;
-        font-size: 10px;
-        font-weight: 800;
-        white-space: nowrap;
-    }
-
-    .dark .disbursements-page .dp-status {
-        border-color: #166534;
-        background: #052e16;
-        color: #86efac;
-    }
-
-    /* Buttons */
-
-    .disbursements-page .dp-review-btn {
-        display: inline-flex;
-        min-height: 33px;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        padding: 7px 11px;
-        border: 1px solid var(--dp-primary);
-        border-radius: 6px;
-        background: var(--dp-primary);
-        color: #ffffff;
-        font-size: 10px;
-        font-weight: 800;
-        text-decoration: none;
-        white-space: nowrap;
-        transition: background .15s ease, border-color .15s ease;
-    }
-
-    .disbursements-page .dp-review-btn:hover {
-        border-color: var(--dp-primary-hover);
-        background: var(--dp-primary-hover);
-    }
-
-    /* Alerts */
-
-    .disbursements-page .dp-alert {
-        padding: 11px 14px;
-        border: 1px solid;
-        border-radius: 7px;
-        font-size: 11px;
-        line-height: 1.6;
-    }
-
-    .disbursements-page .dp-alert-success {
-        border-color: #bbf7d0;
-        background: #f0fdf4;
-        color: #166534;
-    }
-
-    .disbursements-page .dp-alert-error {
-        border-color: #fecaca;
-        background: #fef2f2;
-        color: #b91c1c;
-    }
-
-    .disbursements-page .dp-alert-info {
-        border-color: #bfdbfe;
-        background: #eff6ff;
-        color: #1e40af;
-    }
-
-    .dark .disbursements-page .dp-alert-success {
-        border-color: #166534;
-        background: #052e16;
-        color: #86efac;
-    }
-
-    .dark .disbursements-page .dp-alert-error {
-        border-color: #991b1b;
-        background: #450a0a;
-        color: #fca5a5;
-    }
-
-    .dark .disbursements-page .dp-alert-info {
-        border-color: #1e40af;
-        background: #172554;
-        color: #bfdbfe;
-    }
-
-    /* Empty states */
-
-    .disbursements-page .dp-empty {
-        padding: 38px 20px;
-        text-align: center;
-    }
-
-    .disbursements-page .dp-empty-icon {
-        display: flex;
-        width: 48px;
-        height: 48px;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto;
-        border: 1px solid var(--dp-border);
-        border-radius: 8px;
-        background: var(--dp-icon-bg);
-        color: var(--dp-primary);
-    }
-
-    .dark .disbursements-page .dp-empty-icon {
-        color: #bfdbfe;
-    }
-
-    .disbursements-page .dp-empty-title {
-        margin-top: 13px;
-        color: var(--dp-text);
-        font-size: 12px;
-        font-weight: 800;
-    }
-
-    .disbursements-page .dp-empty-description {
-        max-width: 390px;
-        margin: 6px auto 0;
-        color: var(--dp-muted);
-        font-size: 11px;
-        line-height: 1.6;
-    }
-
-    /* Pagination */
-
-    .disbursements-page .dp-pagination {
-        padding: 13px 17px;
-        border-top: 1px solid var(--dp-border);
-    }
-
-    .disbursements-page .dp-pagination nav {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .disbursements-page .dp-pagination svg {
-        width: 16px;
-        height: 16px;
-    }
-
-    .dark .disbursements-page .dp-pagination {
-        color: var(--dp-text);
-    }
-
-    @media (min-width: 640px) {
-        .disbursements-page .dp-section-header {
-            flex-direction: row;
-            align-items: center;
-        }
-    }
-
-    @media (max-width: 640px) {
-        .disbursements-page .dp-heading {
-            font-size: 20px;
-        }
-
-        .disbursements-page .dp-summary-value {
-            font-size: 24px;
-        }
-
-        .disbursements-page .dp-table th,
-        .disbursements-page .dp-table td {
-            padding: 10px 12px;
-        }
-    }
+.disbursements-page {
+    --dp-primary:#1e3a8a;
+    --dp-primary-hover:#172f70;
+    --dp-text:#1e293b;
+    --dp-muted:#64748b;
+    --dp-border:#dbe3ef;
+    --dp-field-border:#cbd6e5;
+    --dp-surface:#fff;
+    --dp-soft:#f8fafc;
+    --dp-icon-bg:#eff4ff;
+    --dp-table-head:#e4eaf6;
+    --dp-table-hover:#f1f5fb;
+    --dp-input:#fff;
+    --dp-success-bg:#f0fdf4;
+    --dp-success-text:#166534;
+    --dp-success-border:#bbf7d0;
+    --dp-danger-bg:#fef2f2;
+    --dp-danger-text:#b91c1c;
+    --dp-danger-border:#fecaca;
+    --dp-warning-bg:#fffbeb;
+    --dp-warning-text:#92400e;
+    --dp-warning-border:#fde68a;
+    --dp-info-bg:#eff6ff;
+    --dp-info-text:#1e40af;
+    --dp-info-border:#bfdbfe;
+    width:100%;
+    color:var(--dp-text);
+    font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+}
+.dark .disbursements-page {
+    --dp-text:#e2e8f0;
+    --dp-muted:#94a3b8;
+    --dp-border:#334155;
+    --dp-field-border:#354761;
+    --dp-surface:#111c31;
+    --dp-soft:#17243a;
+    --dp-icon-bg:#1e3152;
+    --dp-table-head:#172b50;
+    --dp-table-hover:#1b2940;
+    --dp-input:#101b2e;
+    --dp-success-bg:#052e16;
+    --dp-success-text:#86efac;
+    --dp-success-border:#166534;
+    --dp-danger-bg:#450a0a;
+    --dp-danger-text:#fca5a5;
+    --dp-danger-border:#991b1b;
+    --dp-warning-bg:#302819;
+    --dp-warning-text:#fcd34d;
+    --dp-warning-border:#65502b;
+    --dp-info-bg:#172554;
+    --dp-info-text:#bfdbfe;
+    --dp-info-border:#1e40af;
+}
+.disbursements-page .dp-card {
+    min-width:0;
+    overflow:hidden;
+    border:1px solid var(--dp-border);
+    border-radius:9px;
+    background:var(--dp-surface);
+}
+.dp-muted {color:var(--dp-muted)}
+.dp-stats {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:14px;
+}
+.dp-stat {padding:16px}
+.dp-stat-top {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+}
+.dp-stat-label {color:var(--dp-muted);font-size:11px;font-weight:700}
+.dp-stat-icon {
+    display:flex;width:32px;height:32px;flex-shrink:0;
+    align-items:center;justify-content:center;
+    border:1px solid var(--dp-border);border-radius:7px;
+    background:var(--dp-icon-bg);color:var(--dp-primary);
+}
+.dark .dp-stat-icon {color:#bfdbfe}
+.dp-stat-icon-danger {background:var(--dp-danger-bg);border-color:var(--dp-danger-border);color:var(--dp-danger-text)}
+.dp-stat-icon-warning {background:var(--dp-warning-bg);border-color:var(--dp-warning-border);color:var(--dp-warning-text)}
+.dp-stat-icon-success {background:var(--dp-success-bg);border-color:var(--dp-success-border);color:var(--dp-success-text)}
+.dp-stat-value {margin-top:12px;font-size:25px;line-height:1.2;font-weight:800;letter-spacing:-.025em}
+.dp-stat-note {margin-top:5px;color:var(--dp-muted);font-size:10.5px;font-weight:600}
+.dp-tabs {
+    display:flex;gap:4px;padding:0 14px;
+    border-bottom:1px solid var(--dp-border);overflow-x:auto;
+}
+.dp-tab {
+    display:inline-flex;align-items:center;gap:8px;
+    padding:14px 12px 12px;border-bottom:2px solid transparent;
+    color:var(--dp-muted);font-size:12px;font-weight:700;
+    text-decoration:none;white-space:nowrap;
+}
+.dp-tab:hover {color:var(--dp-text)}
+.dp-tab-active {border-bottom-color:var(--dp-primary);color:var(--dp-primary)}
+.dark .dp-tab-active {border-bottom-color:#93b4ff;color:#93b4ff}
+.dp-tab-count {
+    min-width:20px;padding:2px 7px;border-radius:999px;
+    background:var(--dp-icon-bg);color:var(--dp-primary);
+    font-size:10px;font-weight:800;text-align:center;
+}
+.dp-tab-count-danger {background:var(--dp-danger-bg);color:var(--dp-danger-text)}
+.dp-toolbar,.dp-bulk {
+    display:flex;flex-wrap:wrap;align-items:center;
+    justify-content:space-between;gap:12px;
+    padding:13px 16px;border-bottom:1px solid var(--dp-border);
+    background:var(--dp-soft);
+}
+.dp-toolbar-title {font-size:13px;font-weight:800}
+.dp-toolbar-desc {margin-top:3px;color:var(--dp-muted);font-size:11px}
+.dp-chips {display:flex;flex-wrap:wrap;gap:6px}
+.dp-chip {
+    padding:6px 11px;border:1px solid var(--dp-border);
+    border-radius:6px;background:var(--dp-surface);
+    color:var(--dp-muted);font-size:11px;font-weight:700;text-decoration:none;
+}
+.dp-chip-active {border-color:var(--dp-primary);background:var(--dp-primary);color:white}
+.dp-chip-active:hover {color:white}
+.dp-bulk-selection {display:flex;align-items:center;gap:12px}
+.dp-bulk-count {font-size:12px;font-weight:800}
+.dp-bulk-total {margin-top:2px;color:var(--dp-muted);font-size:11px;font-weight:600}
+.dp-bulk-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dp-section-header {padding:16px 18px;border-bottom:1px solid var(--dp-border)}
+.dp-section-title {font-size:13px;font-weight:800}
+.dp-section-description {margin-top:4px;color:var(--dp-muted);font-size:11px}
+.dp-table {width:100%;border-collapse:collapse;text-align:left}
+.dp-table thead {background:var(--dp-table-head)}
+.dp-table th {
+    padding:11px 15px;color:#526987;font-size:10px;
+    font-weight:800;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap;
+}
+.dark .dp-table th {color:#a9bddb}
+.dp-table td {padding:12px 15px;border-top:1px solid var(--dp-border);font-size:11px;vertical-align:middle}
+.dp-table tbody tr:hover {background:var(--dp-table-hover)}
+.dp-row-failed {background:color-mix(in srgb,var(--dp-danger-bg) 55%,transparent)}
+.dp-cell-primary {font-size:11px;font-weight:800}
+.dp-cell-secondary {margin-top:4px;color:var(--dp-muted);font-size:10px;font-weight:600}
+.dp-amount {font-size:11px;font-weight:800;white-space:nowrap}
+.dp-check {width:16px;height:16px;accent-color:var(--dp-primary);cursor:pointer}
+.dp-check:disabled {cursor:not-allowed;opacity:.4}
+.dp-pill {
+    display:inline-flex;width:fit-content;align-items:center;gap:5px;
+    padding:5px 8px;border:1px solid var(--dp-border);
+    border-radius:6px;font-size:10px;font-weight:800;white-space:nowrap;
+}
+.dp-pill-success {border-color:var(--dp-success-border);background:var(--dp-success-bg);color:var(--dp-success-text)}
+.dp-pill-danger {border-color:var(--dp-danger-border);background:var(--dp-danger-bg);color:var(--dp-danger-text)}
+.dp-pill-warning {border-color:var(--dp-warning-border);background:var(--dp-warning-bg);color:var(--dp-warning-text)}
+.dp-pill-info {border-color:var(--dp-info-border);background:var(--dp-info-bg);color:var(--dp-info-text)}
+.dp-reason {max-width:330px;white-space:normal}
+.dp-reason-title {color:var(--dp-danger-text);font-size:11px;font-weight:800}
+.dp-reason-text {margin-top:3px;color:var(--dp-muted);font-size:10.5px;line-height:1.55}
+.dp-reason-code {margin-top:4px;color:var(--dp-muted);font-size:10px;font-weight:600}
+.dp-field-label {
+    display:block;margin-bottom:5px;color:var(--dp-muted);
+    font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+}
+.dp-input {
+    min-height:38px;padding:7px 10px;border:1px solid var(--dp-field-border);
+    border-radius:6px;outline:none;background:var(--dp-input);
+    color:var(--dp-text);font-family:inherit;font-size:12px;
+}
+.dp-input:focus {border-color:var(--dp-primary)}
+.dp-btn {
+    display:inline-flex;min-height:33px;align-items:center;justify-content:center;
+    gap:6px;padding:7px 12px;border:1px solid var(--dp-primary);
+    border-radius:6px;background:var(--dp-primary);color:#fff;
+    font-family:inherit;font-size:11px;font-weight:800;
+    text-decoration:none;white-space:nowrap;cursor:pointer;
+}
+.dp-btn:hover:not(:disabled) {border-color:var(--dp-primary-hover);background:var(--dp-primary-hover)}
+.dp-btn:disabled {cursor:not-allowed;opacity:.45}
+.dp-btn-success {border-color:#15803d;background:#15803d}
+.dp-btn-success:hover:not(:disabled) {border-color:#166534;background:#166534}
+.dp-btn-outline {border-color:var(--dp-field-border);background:var(--dp-surface);color:var(--dp-text)}
+.dp-btn-outline:hover:not(:disabled) {border-color:var(--dp-primary);background:var(--dp-icon-bg)}
+.dp-btn-retry {border-color:var(--dp-danger-border);background:var(--dp-surface);color:var(--dp-danger-text)}
+.dp-btn-retry:hover:not(:disabled) {border-color:var(--dp-danger-text);background:var(--dp-danger-bg)}
+.dp-actions {display:inline-flex;align-items:center;justify-content:flex-end;gap:7px}
+.dp-alert {padding:11px 14px;border:1px solid;border-radius:7px;font-size:11px;line-height:1.6}
+.dp-alert-success {border-color:var(--dp-success-border);background:var(--dp-success-bg);color:var(--dp-success-text)}
+.dp-alert-error {border-color:var(--dp-danger-border);background:var(--dp-danger-bg);color:var(--dp-danger-text)}
+.dp-alert-info {border-color:var(--dp-info-border);background:var(--dp-info-bg);color:var(--dp-info-text)}
+.dp-alert-warning {border-color:var(--dp-warning-border);background:var(--dp-warning-bg);color:var(--dp-warning-text)}
+.dp-alert-inline {margin:14px 16px 0}
+.dp-batch-list {margin-top:8px;padding-left:16px;list-style:disc}
+.dp-empty {padding:40px 20px;text-align:center}
+.dp-empty-icon {
+    display:flex;width:48px;height:48px;align-items:center;justify-content:center;
+    margin:0 auto;border:1px solid var(--dp-border);border-radius:8px;
+    background:var(--dp-icon-bg);color:var(--dp-primary);
+}
+.dp-empty-title {margin-top:13px;font-size:12px;font-weight:800}
+.dp-empty-description {max-width:390px;margin:6px auto 0;color:var(--dp-muted);font-size:11px;line-height:1.6}
+.dp-pagination {padding:13px 17px;border-top:1px solid var(--dp-border)}
+.dp-pagination nav {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dp-pagination svg {width:16px;height:16px}
+@media(max-width:1024px) {.dp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px) {
+    .dp-stat-value{font-size:21px}
+    .dp-table th,.dp-table td{padding:10px 12px}
+    .dp-bulk-controls{width:100%}
+    .dp-bulk-controls .dp-btn{width:100%}
+}
 </style>
 
 <div class="disbursements-page mx-auto max-w-7xl space-y-5">
 
     {{-- FLASH MESSAGES --}}
-    @if(session('success'))
-        <div class="dp-alert dp-alert-success">
-            {{ session('success') }}
+    @foreach(['success', 'error', 'warning', 'info'] as $messageType)
+        @if(session($messageType))
+            <div class="dp-alert dp-alert-{{ $messageType }}">
+                {{ session($messageType) }}
+            </div>
+        @endif
+    @endforeach
+
+    {{-- BULK RESULT --}}
+    @if(session('bulk_result'))
+        @php $bulk = session('bulk_result'); @endphp
+
+        <div class="dp-alert {{ ($bulk['failed'] ?? 0) > 0 || ($bulk['skipped'] ?? 0) > 0 ? 'dp-alert-warning' : 'dp-alert-success' }}">
+            <p class="font-extrabold">Bulk disbursement submitted</p>
+            <p>
+                {{ $bulk['submitted'] ?? 0 }} sent to M-Pesa,
+                {{ $bulk['failed'] ?? 0 }} could not be submitted,
+                {{ $bulk['skipped'] ?? 0 }} skipped.
+                Check the M-Pesa payouts tab for Safaricom's final results.
+            </p>
+
+            @if(!empty($bulk['messages']))
+                <ul class="dp-batch-list">
+                    @foreach($bulk['messages'] as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                </ul>
+            @endif
         </div>
     @endif
 
-    @if(session('error'))
+    {{-- VALIDATION ERRORS --}}
+    @if($errors->any())
         <div class="dp-alert dp-alert-error">
-            {{ session('error') }}
+            <p class="font-extrabold">Please correct the following:</p>
+            <ul class="dp-batch-list">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
-    @if(session('info'))
-        <div class="dp-alert dp-alert-info">
-            {{ session('info') }}
+    {{-- SUMMARY CARDS --}}
+    <div class="dp-stats">
+
+        <div class="dp-card dp-stat">
+            <div class="dp-stat-top">
+                <span class="dp-stat-label">Pending disbursement</span>
+                <span class="dp-stat-icon"><i data-lucide="wallet" class="h-4 w-4"></i></span>
+            </div>
+            <p class="dp-stat-value">{{ number_format($stats['pending_count']) }}</p>
+            <p class="dp-stat-note">
+                {{ $stats['pending_amount'] !== null ? $money($stats['pending_amount']) : 'Approved loans awaiting funds' }}
+            </p>
         </div>
-    @endif
-    {{-- APPROVED APPLICATIONS --}}
+
+        <div class="dp-card dp-stat">
+            <div class="dp-stat-top">
+                <span class="dp-stat-label">Processing</span>
+                <span class="dp-stat-icon dp-stat-icon-warning"><i data-lucide="loader" class="h-4 w-4"></i></span>
+            </div>
+            <p class="dp-stat-value">{{ number_format($stats['processing_count']) }}</p>
+            <p class="dp-stat-note">
+                {{ $stats['processing_amount'] !== null ? $money($stats['processing_amount']) : 'Waiting for Safaricom result' }}
+            </p>
+        </div>
+
+        <div class="dp-card dp-stat">
+            <div class="dp-stat-top">
+                <span class="dp-stat-label">Failed payouts</span>
+                <span class="dp-stat-icon dp-stat-icon-danger"><i data-lucide="alert-triangle" class="h-4 w-4"></i></span>
+            </div>
+            <p class="dp-stat-value">{{ number_format($stats['failed_count']) }}</p>
+            <p class="dp-stat-note">
+                {{ $stats['failed_amount'] !== null ? $money($stats['failed_amount']) : 'Need review or retry' }}
+            </p>
+        </div>
+
+        <div class="dp-card dp-stat">
+            <div class="dp-stat-top">
+                <span class="dp-stat-label">Disbursed</span>
+                <span class="dp-stat-icon dp-stat-icon-success"><i data-lucide="check-circle-2" class="h-4 w-4"></i></span>
+            </div>
+            <p class="dp-stat-value">
+                {{ $stats['disbursed_count'] !== null ? number_format($stats['disbursed_count']) : number_format($disbursements->total()) }}
+            </p>
+            <p class="dp-stat-note">
+                {{ $stats['disbursed_amount'] !== null ? $money($stats['disbursed_amount']) : 'Completed disbursements' }}
+            </p>
+        </div>
+
+    </div>
+
+    {{-- MAIN PANEL --}}
     <section class="dp-card">
 
-        <div class="dp-section-header">
-            <div>
-                <h2 class="dp-section-title">
-                    Ready for disbursement
-                </h2>
+        {{-- TABS --}}
+        <nav class="dp-tabs" aria-label="Disbursement views">
 
-                <p class="dp-section-description">
-                    Applications that have received final approval.
-                </p>
-            </div>
+            <a href="{{ $tabUrl('pending') }}"
+               class="dp-tab {{ $tab === 'pending' ? 'dp-tab-active' : '' }}">
+                Pending disbursement
+                <span class="dp-tab-count">{{ $stats['pending_count'] }}</span>
+            </a>
 
-            <span class="dp-section-count">
-                {{ $approvedApplications->total() }} applications
-            </span>
-        </div>
+            <a href="{{ $tabUrl('payouts') }}"
+               class="dp-tab {{ $tab === 'payouts' ? 'dp-tab-active' : '' }}">
+                M-Pesa payouts
+                @if($stats['failed_count'] > 0)
+                    <span class="dp-tab-count dp-tab-count-danger">
+                        {{ $stats['failed_count'] }} failed
+                    </span>
+                @endif
+            </a>
 
-        @if($approvedApplications->count())
+            <a href="{{ $tabUrl('history') }}"
+               class="dp-tab {{ $tab === 'history' ? 'dp-tab-active' : '' }}">
+                Disbursement history
+            </a>
 
-            <div class="overflow-x-auto">
-                <table class="dp-table min-w-full">
-                    <thead>
-                        <tr>
-                            <th class="text-left">Application</th>
-                            <th class="text-left">Customer</th>
-                            <th class="text-left">Product</th>
-                            <th class="text-right">Approved amount</th>
-                            <th class="text-center">Term</th>
-                            <th class="text-center">Status</th>
-                            <th class="text-right">Action</th>
-                        </tr>
-                    </thead>
+        </nav>
 
-                    <tbody>
-                        @foreach($approvedApplications as $application)
+        {{-- PENDING DISBURSEMENT --}}
+        @if($tab === 'pending')
+
+            @if(!$canDisburse)
+                <div class="dp-alert dp-alert-warning dp-alert-inline">
+                    You can view approved loans, but you do not have permission to initiate disbursements.
+                </div>
+            @endif
+
+            @if($approvedApplications->count())
+
+                @if($canDisburse)
+                    <form method="POST"
+                          action="{{ route('disbursements.bulk') }}"
+                          id="bulk-form"
+                          class="dp-bulk">
+                        @csrf
+
+                        <div class="dp-bulk-selection">
+                            <div>
+                                <p class="dp-bulk-count" id="bulk-count">0 loans selected</p>
+                                <p class="dp-bulk-total" id="bulk-total">KES 0.00 to send via M-Pesa</p>
+                            </div>
+                        </div>
+
+                        <div class="dp-bulk-controls">
+                            <button type="submit"
+                                    id="bulk-submit"
+                                    class="dp-btn dp-btn-success"
+                                    disabled>
+                                <i data-lucide="send" class="h-3.5 w-3.5"></i>
+                                Disburse selected
+                            </button>
+                        </div>
+                    </form>
+                @endif
+
+                <div class="overflow-x-auto">
+                    <table class="dp-table min-w-full">
+                        <thead>
                             <tr>
-                                {{-- Application --}}
-                                <td class="whitespace-nowrap">
-                                    <p class="dp-cell-primary">
-                                        {{ $application->application_number }}
-                                    </p>
-
-                                    <p class="dp-cell-secondary">
-                                        {{ $application->created_at?->format('d M Y') }}
-                                    </p>
-                                </td>
-
-                                {{-- Customer --}}
-                                <td class="whitespace-nowrap">
-                                    <p class="dp-cell-primary">
-                                        {{ $application->customer?->first_name }}
-                                        {{ $application->customer?->last_name }}
-                                    </p>
-
-                                    <p class="dp-cell-secondary">
-                                        {{ $application->customer?->customer_number ?? '—' }}
-                                    </p>
-                                </td>
-
-                                {{-- Product --}}
-                                <td class="whitespace-nowrap">
-                                    <p class="dp-cell-primary font-semibold">
-                                        {{ $application->product?->name ?? '—' }}
-                                    </p>
-
-                                    <p class="dp-cell-secondary">
-                                        {{ ucfirst($application->repayment_frequency) }}
-                                    </p>
-                                </td>
-
-                                {{-- Approved amount --}}
-                                <td class="whitespace-nowrap text-right">
-                                    <p class="dp-amount">
-                                        KES {{ number_format((float) $application->approved_amount, 2) }}
-                                    </p>
-                                </td>
-
-                                {{-- Term --}}
-                                <td class="whitespace-nowrap text-center">
-                                    <span class="font-semibold">
-                                        {{ $application->approved_term }}
-                                        {{ ucfirst($application->repayment_frequency) }}
-                                    </span>
-                                </td>
-
-                                {{-- Status --}}
-                                <td class="whitespace-nowrap text-center">
-                                    <span class="dp-status">
-                                        <i data-lucide="check-circle-2" class="h-3 w-3"></i>
-                                        Approved
-                                    </span>
-                                </td>
-
-                                {{-- Action --}}
-                                <td class="whitespace-nowrap text-right">
-                                    <a href="{{ route('disbursements.show', $application) }}"
-                                       class="dp-review-btn">
-                                        Review
-                                        <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
-                                    </a>
-                                </td>
+                                @if($canDisburse)
+                                    <th style="width:42px">
+                                        <input type="checkbox"
+                                               id="select-all"
+                                               class="dp-check"
+                                               aria-label="Select all eligible loans">
+                                    </th>
+                                @endif
+                                <th>Application</th>
+                                <th>Customer</th>
+                                <th>Product</th>
+                                <th class="text-right">Approved amount</th>
+                                <th class="text-center">Term</th>
+                                <th class="text-center">Readiness</th>
+                                <th class="text-right">Action</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
 
-            <div class="dp-pagination">
-                {{ $approvedApplications->links() }}
-            </div>
+                        <tbody>
+                            @foreach($approvedApplications as $application)
+                                @php
+                                    $customer = $application->customer;
+                                    $noPhone = blank($customer?->phone);
+                                    $feeUnpaid = $application->processing_fee_status !== 'paid';
 
-        @else
+                                    $inFlight = $processingIds->contains($application->id);
+                                    $inReview = $reviewIds->contains($application->id);
+                                    $hadFailure = $failedIds->contains($application->id);
 
-            <div class="dp-empty">
-                <div class="dp-empty-icon">
-                    <i data-lucide="wallet" class="h-6 w-6"></i>
+                                    $eligible = $canDisburse
+                                        && !$noPhone
+                                        && !$feeUnpaid
+                                        && !$inFlight
+                                        && !$inReview
+                                        && !$blockedIds->contains($application->id);
+
+                                    if ($inReview) {
+                                        $readiness = ['Awaiting review', 'dp-pill-warning', 'alert-circle'];
+                                    } elseif ($inFlight) {
+                                        $readiness = ['Payout processing', 'dp-pill-warning', 'loader'];
+                                    } elseif ($feeUnpaid) {
+                                        $readiness = ['Fee unpaid', 'dp-pill-danger', 'alert-circle'];
+                                    } elseif ($noPhone) {
+                                        $readiness = ['No phone number', 'dp-pill-danger', 'phone-off'];
+                                    } else {
+                                        $readiness = ['Ready', 'dp-pill-success', 'check-circle-2'];
+                                    }
+                                @endphp
+
+                                <tr>
+                                    @if($canDisburse)
+                                        <td>
+                                            <input type="checkbox"
+                                                   name="application_ids[]"
+                                                   value="{{ $application->id }}"
+                                                   form="bulk-form"
+                                                   class="dp-check js-row-check"
+                                                   data-amount="{{ (float) $application->approved_amount }}"
+                                                   aria-label="Select {{ $application->application_number }}"
+                                                   {{ $eligible ? '' : 'disabled' }}>
+                                        </td>
+                                    @endif
+
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">{{ $application->application_number }}</p>
+                                        <p class="dp-cell-secondary">{{ $application->created_at?->format('d M Y') }}</p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">
+                                            {{ trim(($customer?->first_name ?? '') . ' ' . ($customer?->last_name ?? '')) ?: '—' }}
+                                        </p>
+                                        <p class="dp-cell-secondary">
+                                            {{ $customer?->customer_number ?? '—' }}
+                                            @if(!$noPhone)
+                                                · {{ $customer->phone }}
+                                            @endif
+                                        </p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">{{ $application->product?->name ?? '—' }}</p>
+                                        <p class="dp-cell-secondary">{{ ucfirst($application->repayment_frequency) }}</p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-right">
+                                        <p class="dp-amount">{{ $money($application->approved_amount) }}</p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-center">
+                                        <span class="font-semibold">
+                                            {{ $application->approved_term }}
+                                            {{ ucfirst($application->repayment_frequency) }}
+                                        </span>
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-center">
+                                        <span class="dp-pill {{ $readiness[1] }}">
+                                            <i data-lucide="{{ $readiness[2] }}" class="h-3 w-3"></i>
+                                            {{ $readiness[0] }}
+                                        </span>
+
+                                        @if($hadFailure && !$inFlight && !$inReview)
+                                            <p class="dp-cell-secondary">
+                                                <a href="{{ $statusUrl('failed') }}"
+                                                   style="color:var(--dp-danger-text);font-weight:700">
+                                                    Previous payout failed
+                                                </a>
+                                            </p>
+                                        @endif
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-right">
+                                        <a href="{{ route('disbursements.show', $application) }}"
+                                           class="dp-btn">
+                                            Review
+                                            <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
 
-                <h3 class="dp-empty-title">
-                    No loans awaiting disbursement
-                </h3>
+                <div class="dp-pagination">
+                    {{ $approvedApplications->links() }}
+                </div>
+
+            @else
+
+                <div class="dp-empty">
+                    <div class="dp-empty-icon"><i data-lucide="wallet" class="h-6 w-6"></i></div>
+                    <h3 class="dp-empty-title">No loans awaiting disbursement</h3>
+                    <p class="dp-empty-description">
+                        Loans that receive final approval will appear here, ready to disburse.
+                    </p>
+                </div>
+
+            @endif
+        @endif
+
+        {{-- M-PESA PAYOUTS --}}
+        @if($tab === 'payouts')
+
+            <div class="dp-toolbar">
+                <div>
+                    <h2 class="dp-toolbar-title">M-Pesa payout status</h2>
+                    <p class="dp-toolbar-desc">
+                        Every payout sent to Safaricom, with the result and the reason for any failure.
+                    </p>
+                </div>
+
+                <div class="dp-chips">
+                    @foreach([
+                        'all' => 'All',
+                        'failed' => 'Failed',
+                        'processing' => 'Processing',
+                        'successful' => 'Disbursed',
+                        'review' => 'Review'
+                    ] as $key => $label)
+                        <a href="{{ $statusUrl($key) }}"
+                           class="dp-chip {{ $payoutFilter === $key ? 'dp-chip-active' : '' }}">
+                            {{ $label }}
+                        </a>
+                    @endforeach
+                </div>
             </div>
+
+            @if($payouts->count())
+
+                <div class="overflow-x-auto">
+                    <table class="dp-table min-w-full">
+                        <thead>
+                            <tr>
+                                <th>Loan application</th>
+                                <th>Customer</th>
+                                <th class="text-right">Amount</th>
+                                <th class="text-center">Status</th>
+                                <th>Result / reason</th>
+                                <th>Attempted</th>
+                                <th class="text-right">Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach($payouts as $payout)
+                                @php
+                                    $application = $payout->loanApplication;
+                                    $customer = $application?->customer;
+                                    $status = $payout->status ?? 'pending';
+
+                                    $meta = $payoutStatusMeta[$status]
+                                        ?? $payoutStatusMeta['pending'];
+
+                                    $code = (string) ($payout->result_code ?? '');
+                                    $hint = $reasonHints[$code] ?? null;
+
+                                    $receipt = $payout->provider_receipt ?? null;
+
+                                    $credentialIssue = in_array($code, ['2001', '8006'], true);
+
+                                    $canRetry = $canDisburse
+                                        && $status === 'failed'
+                                        && !$credentialIssue
+                                        && $application
+                                        && !$blockedIds->contains($application->id);
+                                @endphp
+
+                                <tr class="{{ $status === 'failed' ? 'dp-row-failed' : '' }}">
+
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">
+                                            {{ $application?->application_number ?? '—' }}
+                                        </p>
+                                        <p class="dp-cell-secondary">
+                                            {{ $application?->product?->name ?? '—' }}
+                                        </p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">
+                                            {{ trim(($customer?->first_name ?? '') . ' ' . ($customer?->last_name ?? '')) ?: '—' }}
+                                        </p>
+                                        <p class="dp-cell-secondary">
+                                            {{ $payout->phone_number ?? $customer?->phone ?? '—' }}
+                                        </p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-right">
+                                        <p class="dp-amount">{{ $money($payout->amount) }}</p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-center">
+                                        <span class="dp-pill {{ $meta[1] }}">
+                                            <i data-lucide="{{ $meta[2] }}" class="h-3 w-3"></i>
+                                            {{ $meta[0] }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <div class="dp-reason">
+
+                                            @if($status === 'failed')
+
+                                                <p class="dp-reason-title">
+                                                    {{ $hint[0] ?? 'Payout failed' }}
+                                                </p>
+
+                                                <p class="dp-reason-text">
+                                                    {{ $hint[1] ?? ($payout->result_description ?: 'Safaricom did not give a reason for this failure.') }}
+                                                </p>
+
+                                                <p class="dp-reason-code">
+                                                    @if($code !== '')
+                                                        Code {{ $code }} ·
+                                                    @endif
+                                                    {{ $payout->result_description ?: 'No description returned' }}
+                                                </p>
+
+                                                @if($credentialIssue)
+                                                    <p class="dp-reason-text" style="color:var(--dp-danger-text);font-weight:700">
+                                                        Retry disabled until the credential issue is resolved.
+                                                    </p>
+                                                @endif
+
+                                            @elseif($status === 'successful')
+
+                                                <p class="dp-cell-primary">Sent successfully</p>
+
+                                                @if($receipt)
+                                                    <p class="dp-reason-code">
+                                                        M-Pesa receipt {{ $receipt }}
+                                                    </p>
+                                                @endif
+
+                                            @elseif($status === 'review')
+
+                                                <p class="dp-cell-primary">Awaiting reconciliation</p>
+                                                <p class="dp-reason-text">
+                                                    {{ $payout->result_description ?: 'This transaction requires verification. Do not send another payout until it has been reconciled.' }}
+                                                </p>
+
+                                            @else
+
+                                                <p class="dp-cell-primary">
+                                                    {{ $status === 'pending' ? 'Waiting to be submitted' : 'Waiting for Safaricom' }}
+                                                </p>
+                                                <p class="dp-reason-text">
+                                                    Do not send this again. The result will update here when Safaricom responds.
+                                                </p>
+
+                                            @endif
+
+                                        </div>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary" style="font-weight:600">
+                                            {{ $payout->created_at?->format('d M Y') }}
+                                        </p>
+                                        <p class="dp-cell-secondary">
+                                            {{ $payout->created_at?->format('H:i') }}
+                                        </p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap text-right">
+                                        <div class="dp-actions">
+
+                                            @if($canRetry)
+                                                <form method="POST"
+                                                      action="{{ route('disbursements.retry', $payout) }}"
+                                                      onsubmit="return confirm('Retry sending {{ $money($payout->amount) }} to {{ $payout->phone_number ?? $customer?->phone ?? 'this customer' }} through M-Pesa? Only proceed if the previous payout is confirmed failed.');">
+                                                    @csrf
+
+                                                    <button type="submit" class="dp-btn dp-btn-retry">
+                                                        <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+                                                        Retry
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            @if($application)
+                                                <a href="{{ route('disbursements.show', $application) }}"
+                                                   class="dp-btn dp-btn-outline">
+                                                    View
+                                                </a>
+                                            @endif
+
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="dp-pagination">
+                    {{ $payouts->links() }}
+                </div>
+
+            @else
+
+                <div class="dp-empty">
+                    <div class="dp-empty-icon"><i data-lucide="smartphone" class="h-6 w-6"></i></div>
+
+                    <h3 class="dp-empty-title">
+                        @if($payoutFilter === 'failed')
+                            No failed payouts
+                        @elseif($payoutFilter === 'processing')
+                            No payouts are processing
+                        @elseif($payoutFilter === 'successful')
+                            No successful payouts yet
+                        @elseif($payoutFilter === 'review')
+                            No payouts awaiting review
+                        @else
+                            No M-Pesa payouts yet
+                        @endif
+                    </h3>
+
+                    <p class="dp-empty-description">
+                        Payouts sent through M-Pesa will appear here with their result.
+                    </p>
+                </div>
+
+            @endif
 
         @endif
 
-    </section>
+        {{-- DISBURSEMENT HISTORY --}}
+        @if($tab === 'history')
 
-    {{-- DISBURSEMENT HISTORY --}}
-    <section class="dp-card">
-
-        <div class="dp-section-header">
-            <div>
-                <h2 class="dp-section-title">
-                    Disbursement history
-                </h2>
-
-                <p class="dp-section-description">
-                    Recently completed loan disbursements.
-                </p>
+            <div class="dp-toolbar">
+                <div>
+                    <h2 class="dp-toolbar-title">Disbursement history</h2>
+                    <p class="dp-toolbar-desc">
+                        Completed loan disbursements, newest first.
+                    </p>
+                </div>
             </div>
-        </div>
 
-        @if($disbursements->count())
+            @if($disbursements->count())
 
-            <div class="overflow-x-auto">
-                <table class="dp-table min-w-full">
-                    <thead>
-                        <tr>
-                            <th class="text-left">Loan</th>
-                            <th class="text-left">Customer</th>
-                            <th class="text-right">Amount</th>
-                            <th class="text-left">Method</th>
-                            <th class="text-left">Disbursed by</th>
-                            <th class="text-left">Date</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @foreach($disbursements as $disbursement)
+                <div class="overflow-x-auto">
+                    <table class="dp-table min-w-full">
+                        <thead>
                             <tr>
-                                {{-- Loan --}}
-                                <td class="whitespace-nowrap">
-                                    <p class="dp-cell-primary">
-                                        {{ $disbursement->loan?->loan_number ?? '—' }}
-                                    </p>
-                                </td>
-
-                                {{-- Customer --}}
-                                <td class="whitespace-nowrap">
-                                    <p class="dp-cell-primary font-semibold">
-                                        {{ $disbursement->loan?->customer?->first_name }}
-                                        {{ $disbursement->loan?->customer?->last_name }}
-                                    </p>
-                                </td>
-
-                                {{-- Amount --}}
-                                <td class="whitespace-nowrap text-right">
-                                    <p class="dp-amount">
-                                        KES {{ number_format((float) $disbursement->amount, 2) }}
-                                    </p>
-                                </td>
-
-                                {{-- Method --}}
-                                <td class="whitespace-nowrap">
-                                    <span class="font-semibold">
-                                        {{ strtoupper($disbursement->payment_method) }}
-                                    </span>
-                                </td>
-
-                                {{-- Disbursed by --}}
-                                <td class="whitespace-nowrap">
-                                    <span class="font-semibold">
-                                        {{ $disbursement->disbursedBy?->name ?? '—' }}
-                                    </span>
-                                </td>
-
-                                {{-- Date --}}
-                                <td class="whitespace-nowrap">
-                                    <span class="dp-muted">
-                                        {{ $disbursement->disbursed_at?->format('d M Y, H:i') }}
-                                    </span>
-                                </td>
+                                <th>Loan</th>
+                                <th>Customer</th>
+                                <th class="text-right">Amount</th>
+                                <th>Method</th>
+                                <th>Reference</th>
+                                <th>Disbursed by</th>
+                                <th>Date</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
 
-            <div class="dp-pagination">
-                {{ $disbursements->links() }}
-            </div>
+                        <tbody>
+                            @foreach($disbursements as $disbursement)
+                                <tr>
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">
+                                            {{ $disbursement->loan?->loan_number ?? '—' }}
+                                        </p>
+                                    </td>
 
-        @else
+                                    <td class="whitespace-nowrap">
+                                        <p class="dp-cell-primary">
+                                            {{ trim(($disbursement->loan?->customer?->first_name ?? '') . ' ' . ($disbursement->loan?->customer?->last_name ?? '')) ?: '—' }}
+                                        </p>
+                                    </td>
 
-            <div class="dp-empty">
-                <div class="dp-empty-icon">
-                    <i data-lucide="history" class="h-6 w-6"></i>
+                                    <td class="whitespace-nowrap text-right">
+                                        <p class="dp-amount">{{ $money($disbursement->amount) }}</p>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <span class="dp-pill dp-pill-info">
+                                            {{ strtoupper($disbursement->payment_method ?? '—') }}
+                                        </span>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <span class="dp-muted">
+                                            {{ $disbursement->reference ?? '—' }}
+                                        </span>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <span class="font-semibold">
+                                            {{ $disbursement->disbursedBy?->name ?? '—' }}
+                                        </span>
+                                    </td>
+
+                                    <td class="whitespace-nowrap">
+                                        <span class="dp-muted">
+                                            {{ $disbursement->disbursed_at?->format('d M Y, H:i') ?? '—' }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
 
-                <h3 class="dp-empty-title">
-                    No disbursement records yet
-                </h3>
+                <div class="dp-pagination">
+                    {{ $disbursements->links() }}
+                </div>
 
-                <p class="dp-empty-description">
-                    Completed loan disbursements will appear here.
-                </p>
-            </div>
+            @else
 
+                <div class="dp-empty">
+                    <div class="dp-empty-icon"><i data-lucide="history" class="h-6 w-6"></i></div>
+                    <h3 class="dp-empty-title">No disbursement records yet</h3>
+                    <p class="dp-empty-description">
+                        Completed loan disbursements will appear here.
+                    </p>
+                </div>
+
+            @endif
         @endif
 
     </section>
-
 </div>
 
+{{-- BULK SELECTION --}}
+<script>
+(function () {
+    var form = document.getElementById('bulk-form');
+
+    if (!form) return;
+
+    var selectAll = document.getElementById('select-all');
+    var rows = Array.prototype.slice.call(
+        document.querySelectorAll('.js-row-check')
+    );
+
+    var countEl = document.getElementById('bulk-count');
+    var totalEl = document.getElementById('bulk-total');
+    var submitBtn = document.getElementById('bulk-submit');
+
+    function money(value) {
+        return 'KES ' + value.toLocaleString('en-KE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function update() {
+        var selected = rows.filter(function (row) {
+            return row.checked && !row.disabled;
+        });
+
+        var total = selected.reduce(function (sum, row) {
+            return sum + (parseFloat(row.dataset.amount) || 0);
+        }, 0);
+
+        countEl.textContent = selected.length +
+            (selected.length === 1 ? ' loan selected' : ' loans selected');
+
+        totalEl.textContent = money(total) + ' to send via M-Pesa';
+
+        submitBtn.disabled = selected.length === 0;
+
+        if (selectAll) {
+            var eligible = rows.filter(function (row) {
+                return !row.disabled;
+            });
+
+            selectAll.checked =
+                eligible.length > 0 && selected.length === eligible.length;
+
+            selectAll.indeterminate =
+                selected.length > 0 && selected.length < eligible.length;
+
+            selectAll.disabled = eligible.length === 0;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            rows.forEach(function (row) {
+                if (!row.disabled) {
+                    row.checked = selectAll.checked;
+                }
+            });
+
+            update();
+        });
+    }
+
+    rows.forEach(function (row) {
+        row.addEventListener('change', update);
+    });
+
+    form.addEventListener('submit', function (event) {
+        var selected = rows.filter(function (row) {
+            return row.checked && !row.disabled;
+        });
+
+        var total = selected.reduce(function (sum, row) {
+            return sum + (parseFloat(row.dataset.amount) || 0);
+        }, 0);
+
+        if (selected.length === 0) {
+            event.preventDefault();
+            return;
+        }
+
+        var confirmed = window.confirm(
+            'Send ' + money(total) + ' to ' + selected.length +
+            (selected.length === 1 ? ' customer' : ' customers') +
+            ' through Safaricom M-Pesa?\n\n' +
+            'Do not submit again if a request times out. ' +
+            'Check the M-Pesa payouts tab first.'
+        );
+
+        if (!confirmed) {
+            event.preventDefault();
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+    });
+
+    update();
+})();
+</script>
 @endsection
