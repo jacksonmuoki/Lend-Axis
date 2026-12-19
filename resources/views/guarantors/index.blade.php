@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Guarantors')
@@ -19,6 +18,54 @@
     }
 
     $currentSearch = request('search', '');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification Modal
+    |--------------------------------------------------------------------------
+    */
+
+    $guarantorModalMessages = [];
+    $guarantorModalType = 'info';
+    $guarantorModalTitle = 'Notification';
+
+    foreach (['success', 'error', 'warning', 'info'] as $type) {
+        if (session($type)) {
+            $guarantorModalMessages[] = [
+                'type' => $type,
+                'message' => (string) session($type),
+            ];
+        }
+    }
+
+    if ($errors->any()) {
+        foreach ($errors->all() as $error) {
+            $guarantorModalMessages[] = [
+                'type' => 'error',
+                'message' => (string) $error,
+            ];
+        }
+    }
+
+    $guarantorModalTypes = collect($guarantorModalMessages)->pluck('type');
+
+    if ($guarantorModalTypes->contains('error')) {
+        $guarantorModalType = 'error';
+        $guarantorModalTitle = $errors->any()
+            ? 'Please correct the following'
+            : 'Action could not be completed';
+    } elseif ($guarantorModalTypes->contains('warning')) {
+        $guarantorModalType = 'warning';
+        $guarantorModalTitle = 'Please review this message';
+    } elseif ($guarantorModalTypes->contains('success')) {
+        $guarantorModalType = 'success';
+        $guarantorModalTitle = 'Operation completed successfully';
+    } elseif ($guarantorModalTypes->contains('info')) {
+        $guarantorModalType = 'info';
+        $guarantorModalTitle = 'Information';
+    }
+
+    $guarantorModalOpen = count($guarantorModalMessages) > 0;
 @endphp
 
 <style>
@@ -96,28 +143,6 @@
     .guarantors-page .guarantor-primary:hover {
         background: var(--guarantor-navy-hover);
         border-color: var(--guarantor-navy-hover);
-    }
-
-    /* NOTIFICATIONS */
-
-    .guarantors-page .guarantor-alert {
-        padding: 12px 15px;
-        border: 1px solid;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 700;
-    }
-
-    .guarantors-page .guarantor-alert-success {
-        color: #166534;
-        background: #f0fdf4;
-        border-color: #bbf7d0;
-    }
-
-    .guarantors-page .guarantor-alert-error {
-        color: #b91c1c;
-        background: #fef2f2;
-        border-color: #fecaca;
     }
 
     /* DIRECTORY HEADING */
@@ -382,48 +407,48 @@
 
     /* QUICK FILTERS */
 
-.guarantors-page .guarantor-quick-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 13px;
-}
-
-.guarantors-page .guarantor-quick-filter {
-    min-height: 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--card, #fff);
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 750;
-    text-decoration: none;
-    transition: background .15s ease, border-color .15s ease;
-}
-
-.guarantors-page .guarantor-quick-filter:hover {
-    background: #eaf0fa;
-    border-color: #b8c8e1;
-    color: var(--guarantor-navy);
-}
-
-.guarantors-page .guarantor-quick-filter.active {
-    background: var(--guarantor-navy);
-    color: #fff;
-    border-color: var(--guarantor-navy);
-}
-
-/* Hide With Guarantors on smaller screens */
-
-@media (max-width: 767px) {
-    .guarantors-page .guarantor-quick-filter-with {
-        display: none !important;
+    .guarantors-page .guarantor-quick-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 13px;
     }
-}
+
+    .guarantors-page .guarantor-quick-filter {
+        min-height: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card, #fff);
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 750;
+        text-decoration: none;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .guarantors-page .guarantor-quick-filter:hover {
+        background: #eaf0fa;
+        border-color: #b8c8e1;
+        color: var(--guarantor-navy);
+    }
+
+    .guarantors-page .guarantor-quick-filter.active {
+        background: var(--guarantor-navy);
+        color: #fff;
+        border-color: var(--guarantor-navy);
+    }
+
+    /* Hide With Guarantors on smaller screens */
+
+    @media (max-width: 767px) {
+        .guarantors-page .guarantor-quick-filter-with {
+            display: none !important;
+        }
+    }
 
     /* CUSTOMER TABLE */
 
@@ -859,16 +884,369 @@
         color: #93c5fd;
     }
 
-    .dark .guarantors-page .guarantor-alert-success {
-        background: #142f25;
+    /* NOTIFICATION MODAL */
+
+    .guarantor-notice-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9999999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        animation: guarantor-notice-fade-in .16s ease-out;
+    }
+
+    .guarantor-notice-dialog {
+        width: 100%;
+        max-width: 490px;
+        max-height: min(85vh, 620px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid #d7e0ed;
+        border-radius: 10px;
+        background: #fff;
+        color: #243653;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
+        outline: none;
+        animation: guarantor-notice-dialog-in .18s ease-out;
+    }
+
+    .guarantor-notice-header {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 20px 21px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .guarantor-notice-icon {
+        width: 43px;
+        height: 43px;
+        flex: 0 0 43px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #c7d7f3;
+        border-radius: 9px;
+        background: #e8efff;
+        color: #1e3a8a;
+    }
+
+    .guarantor-notice-icon svg {
+        width: 21px;
+        height: 21px;
+    }
+
+    .guarantor-notice-heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .guarantor-notice-title {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.4;
+        font-weight: 850;
+        color: #172f70;
+    }
+
+    .guarantor-notice-subtitle {
+        margin: 4px 0 0;
+        font-size: 11px;
+        line-height: 1.5;
+        color: #64748b;
+    }
+
+    .guarantor-notice-close {
+        width: 31px;
+        height: 31px;
+        flex: 0 0 31px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #dbe3ef;
+        border-radius: 7px;
+        background: #fff;
+        color: #64748b;
+        font-size: 21px;
+        line-height: 1;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+
+    .guarantor-notice-close:hover {
+        background: #eaf0fa;
+        border-color: #b8c8e1;
+        color: #1e3a8a;
+    }
+
+    .guarantor-notice-body {
+        padding: 20px 22px;
+        overflow-y: auto;
+    }
+
+    .guarantor-notice-messages {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .guarantor-notice-message {
+        position: relative;
+        padding: 11px 13px 11px 16px;
+        border: 1px solid #dbe3ef;
+        border-radius: 7px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 12px;
+        line-height: 1.65;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .guarantor-notice-message::before {
+        content: "";
+        position: absolute;
+        top: 10px;
+        bottom: 10px;
+        left: 0;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: #64748b;
+    }
+
+    .guarantor-notice-success .guarantor-notice-icon {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #15803d;
+    }
+
+    .guarantor-notice-success .guarantor-notice-title {
+        color: #166534;
+    }
+
+    .guarantor-notice-success .guarantor-notice-message::before {
+        background: #16a34a;
+    }
+
+    .guarantor-notice-success .guarantor-notice-message {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+
+    .guarantor-notice-error .guarantor-notice-icon {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #b91c1c;
+    }
+
+    .guarantor-notice-error .guarantor-notice-title {
+        color: #991b1b;
+    }
+
+    .guarantor-notice-error .guarantor-notice-message::before {
+        background: #dc2626;
+    }
+
+    .guarantor-notice-error .guarantor-notice-message {
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    .guarantor-notice-warning .guarantor-notice-icon {
+        background: #fff7ed;
+        border-color: #fed7aa;
+        color: #c2410c;
+    }
+
+    .guarantor-notice-warning .guarantor-notice-title {
+        color: #9a3412;
+    }
+
+    .guarantor-notice-warning .guarantor-notice-message::before {
+        background: #ea580c;
+    }
+
+    .guarantor-notice-warning .guarantor-notice-message {
+        background: #fff7ed;
+        border-color: #fed7aa;
+    }
+
+    .guarantor-notice-info .guarantor-notice-icon {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+        color: #1d4ed8;
+    }
+
+    .guarantor-notice-info .guarantor-notice-title {
+        color: #1e3a8a;
+    }
+
+    .guarantor-notice-info .guarantor-notice-message::before {
+        background: #2563eb;
+    }
+
+    .guarantor-notice-info .guarantor-notice-message {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+    }
+
+    .guarantor-notice-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 14px 21px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .guarantor-notice-confirm {
+        min-width: 90px;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 17px;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        background: #1e3a8a;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .guarantor-notice-confirm:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    /* MODAL DARK MODE */
+
+    .dark .guarantor-notice-dialog {
+        background: #172033;
+        color: #dbe5f4;
+        border-color: #405572;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+    }
+
+    .dark .guarantor-notice-header {
+        border-color: #354761;
+    }
+
+    .dark .guarantor-notice-icon {
+        background: #263b5c;
+        border-color: #405572;
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-notice-title {
+        color: #dbeafe;
+    }
+
+    .dark .guarantor-notice-subtitle {
+        color: #a9bad0;
+    }
+
+    .dark .guarantor-notice-close {
+        background: #202f49;
+        border-color: #405572;
+        color: #cbd5e1;
+    }
+
+    .dark .guarantor-notice-close:hover {
+        background: #2a4063;
+        border-color: #6b8fc5;
+        color: #fff;
+    }
+
+    .dark .guarantor-notice-message {
+        background: #202f49;
+        border-color: #405572;
+        color: #dbe5f4;
+    }
+
+    .dark .guarantor-notice-success .guarantor-notice-icon {
+        background: #173c32;
+        border-color: #28634c;
         color: #86efac;
+    }
+
+    .dark .guarantor-notice-success .guarantor-notice-title {
+        color: #86efac;
+    }
+
+    .dark .guarantor-notice-success .guarantor-notice-message {
+        background: #142f25;
         border-color: #28634c;
     }
 
-    .dark .guarantors-page .guarantor-alert-error {
+    .dark .guarantor-notice-error .guarantor-notice-icon {
         background: #3b1c24;
-        color: #fca5a5;
         border-color: #7f303b;
+        color: #fca5a5;
+    }
+
+    .dark .guarantor-notice-error .guarantor-notice-title {
+        color: #fca5a5;
+    }
+
+    .dark .guarantor-notice-error .guarantor-notice-message {
+        background: #3b1c24;
+        border-color: #7f303b;
+    }
+
+    .dark .guarantor-notice-warning .guarantor-notice-icon {
+        background: #422f1d;
+        border-color: #78552a;
+        color: #fcd34d;
+    }
+
+    .dark .guarantor-notice-warning .guarantor-notice-title {
+        color: #fcd34d;
+    }
+
+    .dark .guarantor-notice-warning .guarantor-notice-message {
+        background: #422f1d;
+        border-color: #78552a;
+    }
+
+    .dark .guarantor-notice-info .guarantor-notice-icon {
+        background: #1e3356;
+        border-color: #405572;
+        color: #93c5fd;
+    }
+
+    .dark .guarantor-notice-info .guarantor-notice-title {
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-notice-info .guarantor-notice-message {
+        background: #1e3356;
+        border-color: #405572;
+    }
+
+    .dark .guarantor-notice-footer {
+        background: #111c2e;
+        border-color: #354761;
+    }
+
+    .dark .guarantor-notice-confirm {
+        background: #1e3a8a;
+        border-color: #3b82f6;
+    }
+
+    .dark .guarantor-notice-confirm:hover {
+        background: #172f70;
+        border-color: #60a5fa;
     }
 
     /* RESPONSIVE */
@@ -899,15 +1277,11 @@
             gap: 10px;
         }
 
-        /* Search takes the available space. */
-
         .guarantors-page .guarantor-search-group {
             flex: 1 1 auto;
             min-width: 0;
             width: auto;
         }
-
-        /* Register button stays at the far right. */
 
         .guarantors-page .guarantor-register-action {
             width: auto;
@@ -936,6 +1310,33 @@
 
         .guarantors-page .guarantor-table tbody td {
             padding: 8px 13px;
+        }
+
+        .guarantor-notice-overlay {
+            padding: 13px;
+        }
+
+        .guarantor-notice-header {
+            padding: 16px;
+            gap: 10px;
+        }
+
+        .guarantor-notice-icon {
+            width: 38px;
+            height: 38px;
+            flex-basis: 38px;
+        }
+
+        .guarantor-notice-title {
+            font-size: 14px;
+        }
+
+        .guarantor-notice-body {
+            padding: 16px;
+        }
+
+        .guarantor-notice-footer {
+            padding: 12px 16px;
         }
     }
 
@@ -975,23 +1376,32 @@
             left: 10px;
         }
     }
+
+    @keyframes guarantor-notice-fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes guarantor-notice-dialog-in {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(.99);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .guarantor-notice-overlay,
+        .guarantor-notice-dialog {
+            animation: none !important;
+        }
+    }
 </style>
 
 <div class="guarantors-page space-y-5">
-
-    {{-- NOTIFICATIONS --}}
-
-    @if(session('success'))
-        <div class="guarantor-alert guarantor-alert-success">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="guarantor-alert guarantor-alert-error">
-            {{ session('error') }}
-        </div>
-    @endif
 
     {{-- DIRECTORY --}}
 
@@ -1084,40 +1494,40 @@
 
             {{-- QUICK FILTERS --}}
 
-<div class="guarantor-quick-filters">
+            <div class="guarantor-quick-filters">
 
-    @foreach($filterOptions as $value => $label)
+                @foreach($filterOptions as $value => $label)
 
-        <a
-            href="{{ route('guarantors.index', array_filter([
-                'filter' => $value,
-                'search' => $currentSearch ?: null,
-            ])) }}"
-            class="guarantor-quick-filter
-                {{ $currentFilter === $value ? 'active' : '' }}
-                {{ $value === 'with' ? 'guarantor-quick-filter-with' : '' }}"
-        >
-            {{ $label }}
+                    <a
+                        href="{{ route('guarantors.index', array_filter([
+                            'filter' => $value,
+                            'search' => $currentSearch ?: null,
+                        ])) }}"
+                        class="guarantor-quick-filter
+                            {{ $currentFilter === $value ? 'active' : '' }}
+                            {{ $value === 'with' ? 'guarantor-quick-filter-with' : '' }}"
+                    >
+                        {{ $label }}
 
-            @if($value === 'without')
-                <span class="ml-1">
-                    ({{ number_format($stats['without'] ?? 0) }})
-                </span>
-            @elseif($value === 'with')
-                <span class="ml-1">
-                    ({{ number_format($stats['with'] ?? 0) }})
-                </span>
-            @elseif($value === 'all')
-                <span class="ml-1">
-                    ({{ number_format($stats['total'] ?? 0) }})
-                </span>
-            @endif
+                        @if($value === 'without')
+                            <span class="ml-1">
+                                ({{ number_format($stats['without'] ?? 0) }})
+                            </span>
+                        @elseif($value === 'with')
+                            <span class="ml-1">
+                                ({{ number_format($stats['with'] ?? 0) }})
+                            </span>
+                        @elseif($value === 'all')
+                            <span class="ml-1">
+                                ({{ number_format($stats['total'] ?? 0) }})
+                            </span>
+                        @endif
 
-        </a>
+                    </a>
 
-    @endforeach
+                @endforeach
 
-</div>
+            </div>
 
         </div>
 
@@ -1453,4 +1863,165 @@
 
 </div>
 
+{{-- NOTIFICATION MODAL --}}
+
+@if($guarantorModalOpen)
+
+    <div
+        class="guarantor-notice-overlay"
+        id="guarantor_notice_overlay"
+    >
+
+        <section
+            class="guarantor-notice-dialog guarantor-notice-{{ $guarantorModalType }}"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guarantor_notice_title"
+            aria-describedby="guarantor_notice_description"
+            tabindex="-1"
+        >
+
+            <div class="guarantor-notice-header">
+
+                <div class="guarantor-notice-icon">
+
+                    @if($guarantorModalType === 'success')
+                        <i data-lucide="check-circle"></i>
+                    @elseif($guarantorModalType === 'error')
+                        <i data-lucide="circle-alert"></i>
+                    @elseif($guarantorModalType === 'warning')
+                        <i data-lucide="alert-triangle"></i>
+                    @else
+                        <i data-lucide="info"></i>
+                    @endif
+
+                </div>
+
+                <div class="guarantor-notice-heading">
+
+                    <h2
+                        class="guarantor-notice-title"
+                        id="guarantor_notice_title"
+                    >
+                        {{ $guarantorModalTitle }}
+                    </h2>
+
+                    <p
+                        class="guarantor-notice-subtitle"
+                        id="guarantor_notice_description"
+                    >
+                        Review the message below.
+                    </p>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="guarantor-notice-close"
+                    id="guarantor_notice_close"
+                    aria-label="Close notification"
+                    title="Close"
+                >
+                    &times;
+                </button>
+
+            </div>
+
+            <div class="guarantor-notice-body">
+
+                <ul class="guarantor-notice-messages">
+
+                    @foreach($guarantorModalMessages as $message)
+
+                        <li class="guarantor-notice-message">
+                            {{ $message['message'] }}
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+            <div class="guarantor-notice-footer">
+
+                <button
+                    type="button"
+                    class="guarantor-notice-confirm"
+                    id="guarantor_notice_ok"
+                >
+                    Close
+                </button>
+
+            </div>
+
+        </section>
+
+    </div>
+
+@endif
+
 @endsection
+
+@push('scripts')
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const overlay = document.getElementById('guarantor_notice_overlay');
+
+    if (!overlay) {
+        return;
+    }
+
+    const dialog = overlay.querySelector('.guarantor-notice-dialog');
+
+    const closeButton = document.getElementById('guarantor_notice_close');
+    const confirmButton = document.getElementById('guarantor_notice_ok');
+
+    let previouslyFocusedElement = document.activeElement;
+
+    function closeModal() {
+        if (!document.getElementById('guarantor_notice_overlay')) {
+            return;
+        }
+
+        overlay.remove();
+
+        if (
+            previouslyFocusedElement &&
+            typeof previouslyFocusedElement.focus === 'function'
+        ) {
+            previouslyFocusedElement.focus();
+        }
+    }
+
+    if (closeButton) {
+        closeButton.addEventListener('click', closeModal);
+    }
+
+    if (confirmButton) {
+        confirmButton.addEventListener('click', closeModal);
+    }
+
+    overlay.addEventListener('click', function (event) {
+        if (event.target === overlay) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (
+            event.key === 'Escape' &&
+            document.getElementById('guarantor_notice_overlay')
+        ) {
+            closeModal();
+        }
+    });
+
+    if (dialog) {
+        dialog.focus();
+    }
+});
+</script>
+
+@endpush

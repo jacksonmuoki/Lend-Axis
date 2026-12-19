@@ -14,13 +14,27 @@
     $canEdit = $user->hasAnyRole(['super_admin', 'operations_manager'])
         && $user->can('edit '.$config['permission']);
 
-    $currentStatus = (string) request('status', '');
+    /*
+    |--------------------------------------------------------------------------
+    | SUCCESS AND ERROR NOTIFICATIONS
+    |--------------------------------------------------------------------------
+    */
+
+    $successMessage = session('success') ?: session('status');
+    $errorMessage = session('error') ?: session('danger');
+    $validationErrors = $errors->all();
+
+    $hasError = !empty($errorMessage) || count($validationErrors) > 0;
+    $hasSuccess = !empty($successMessage);
+
+    // Give errors priority if both types exist.
+    $showNotification = $hasError || $hasSuccess;
+    $notificationType = $hasError ? 'error' : 'success';
 @endphp
 
 <style>
     /* =====================================================
        ORGANISATION DIRECTORY
-       NAVY TABLE + CUSTOM DROPDOWNS
     ===================================================== */
 
     .organisation-page {
@@ -202,7 +216,7 @@
         box-shadow: none !important;
     }
 
-    /* ADD BUTTON POSITION */
+    /* ADD BUTTON */
 
     .organisation-page .org-add-button-wrap {
         display: flex;
@@ -210,143 +224,6 @@
         align-items: flex-end;
         justify-content: flex-end;
         margin-left: auto;
-    }
-
-    /* =====================================================
-       STATUS CUSTOM DROPDOWN
-    ===================================================== */
-
-    .organisation-page .loan-select {
-        position: relative;
-        width: 100%;
-    }
-
-    .organisation-page .loan-select-trigger {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        width: 100%;
-        height: 38px;
-        padding: 0 12px;
-        border: 1px solid var(--line, #cbd5e1);
-        border-radius: 8px;
-        background: var(--card, var(--surface, #fff));
-        color: var(--text, #0f172a);
-        font-size: 12px;
-        font-weight: 600;
-        text-align: left;
-        cursor: pointer;
-        outline: none;
-        box-shadow: none;
-        transition: border-color .15s ease;
-    }
-
-    .organisation-page .loan-select-trigger:hover {
-        border-color: #94a3b8;
-    }
-
-    .organisation-page .loan-select-trigger:focus,
-    .organisation-page .loan-select.is-open .loan-select-trigger {
-        border: 1.5px solid #1e3a8a;
-        outline: none;
-        box-shadow: none;
-    }
-
-    .organisation-page .loan-select-value {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .organisation-page .loan-select-chevron {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 auto;
-        width: 16px;
-        height: 16px;
-        color: var(--muted, #64748b);
-        transition: transform .15s ease;
-    }
-
-    .organisation-page .loan-select.is-open .loan-select-chevron {
-        transform: rotate(180deg);
-    }
-
-    .organisation-page .loan-select-menu {
-        position: absolute;
-        top: calc(100% + 5px);
-        left: 0;
-        z-index: 100;
-        display: none;
-        width: 100%;
-        max-height: 235px;
-        padding: 5px;
-        overflow-y: auto;
-        border: 1px solid var(--line, #cbd5e1);
-        border-radius: 8px;
-        background: var(--card, #fff);
-        box-shadow: none;
-    }
-
-    .organisation-page .loan-select.is-open .loan-select-menu {
-        display: block;
-    }
-
-    .organisation-page .loan-select-option {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        width: 100%;
-        min-height: 35px;
-        padding: 8px 10px;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--text, #334155);
-        font-size: 12px;
-        font-weight: 500;
-        text-align: left;
-        cursor: pointer;
-        transition: background .12s ease, color .12s ease;
-    }
-
-    .organisation-page .loan-select-option:hover,
-    .organisation-page .loan-select-option:focus-visible {
-        background: #eff6ff;
-        color: #1e3a8a;
-        outline: none;
-    }
-
-    .organisation-page .loan-select-option.is-selected {
-        background: #dbeafe;
-        color: #1e3a8a;
-        font-weight: 700;
-    }
-
-    .organisation-page .loan-select-option-check {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 auto;
-        width: 16px;
-        height: 16px;
-        opacity: 0;
-        color: #1e3a8a;
-    }
-
-    .organisation-page .loan-select-option.is-selected .loan-select-option-check {
-        opacity: 1;
-    }
-
-    .organisation-page .org-filter-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex: 0 0 auto;
     }
 
     /* DIRECTORY HEADING */
@@ -504,7 +381,7 @@
         color: #991b1b;
     }
 
-    /* THREE-DOT ACTIONS DROPDOWN */
+    /* THREE-DOT ACTIONS */
 
     .organisation-page .org-row-actions {
         display: flex;
@@ -702,6 +579,139 @@
         line-height: 1.6;
     }
 
+    /* =====================================================
+       SUCCESS / ERROR MODAL
+    ===================================================== */
+
+    .org-notice-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(15, 23, 42, .48);
+        backdrop-filter: blur(2px);
+    }
+
+    .org-notice-modal {
+        width: 100%;
+        max-width: 420px;
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #fff;
+        color: #0f172a;
+        animation: orgNoticeEnter .18s ease-out;
+    }
+
+    @keyframes orgNoticeEnter {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(.98);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .org-notice-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 22px 22px 16px;
+    }
+
+    .org-notice-icon {
+        display: flex;
+        flex: 0 0 42px;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        font-size: 20px;
+        font-weight: 800;
+    }
+
+    .org-notice-icon.success {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .org-notice-icon.error {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .org-notice-heading {
+        margin: 1px 0 5px;
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 800;
+    }
+
+    .org-notice-message {
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+    .org-notice-errors {
+        max-height: 180px;
+        margin: 0 22px 17px;
+        padding: 11px 13px;
+        overflow-y: auto;
+        border: 1px solid #fecaca;
+        border-radius: 7px;
+        background: #fff7f7;
+        color: #991b1b;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .org-notice-errors ul {
+        margin: 0;
+        padding-left: 17px;
+    }
+
+    .org-notice-errors li + li {
+        margin-top: 4px;
+    }
+
+    .org-notice-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 13px 22px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .org-notice-close {
+        min-width: 85px;
+        height: 34px;
+        padding: 0 14px;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        background: #1e3a8a;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .org-notice-close:hover {
+        background: #172f70;
+    }
+
+    .org-notice-close:focus-visible {
+        outline: 2px solid #93c5fd;
+        outline-offset: 2px;
+    }
+
     /* DARK MODE */
 
     .dark .organisation-page .org-field,
@@ -711,56 +721,10 @@
         border-color: #3f3f46;
     }
 
-    .dark .organisation-page .loan-select-trigger,
-    [data-theme="dark"] .organisation-page .loan-select-trigger {
-        background: #18181b;
-        color: #f4f4f5;
-        border-color: #3f3f46;
-    }
-
-    .dark .organisation-page .loan-select-menu,
-    [data-theme="dark"] .organisation-page .loan-select-menu {
-        background: #18181b;
-        border-color: #3f3f46;
-    }
-
-    .dark .organisation-page .loan-select-option,
-    [data-theme="dark"] .organisation-page .loan-select-option {
-        color: #e4e4e7;
-    }
-
-    .dark .organisation-page .loan-select-option:hover,
-    .dark .organisation-page .loan-select-option:focus-visible,
-    [data-theme="dark"] .organisation-page .loan-select-option:hover,
-    [data-theme="dark"] .organisation-page .loan-select-option:focus-visible {
-        background: #263b59;
-        color: #bfdbfe;
-    }
-
-    .dark .organisation-page .loan-select-option.is-selected,
-    [data-theme="dark"] .organisation-page .loan-select-option.is-selected {
-        background: #1e3a8a;
-        color: #dbeafe;
-    }
-
-    .dark .organisation-page .loan-select-option-check,
-    [data-theme="dark"] .organisation-page .loan-select-option-check {
-        color: #bfdbfe;
-    }
-
     .dark .organisation-page .org-field:focus,
     [data-theme="dark"] .organisation-page .org-field:focus {
         border-color: #93c5fd !important;
     }
-
-    .dark .organisation-page .loan-select-trigger:focus,
-    .dark .organisation-page .loan-select.is-open .loan-select-trigger,
-    [data-theme="dark"] .organisation-page .loan-select-trigger:focus,
-    [data-theme="dark"] .organisation-page .loan-select.is-open .loan-select-trigger {
-        border-color: #93c5fd;
-    }
-
-    /* DARK TABLE */
 
     .dark .organisation-page .org-table thead th,
     [data-theme="dark"] .organisation-page .org-table thead th {
@@ -891,6 +855,38 @@
         color: #fff;
     }
 
+    /* DARK MODAL */
+
+    .dark .org-notice-modal,
+    [data-theme="dark"] .org-notice-modal {
+        background: #172b50;
+        border-color: #405572;
+        color: #e2e8f0;
+    }
+
+    .dark .org-notice-heading,
+    [data-theme="dark"] .org-notice-heading {
+        color: #f8fafc;
+    }
+
+    .dark .org-notice-message,
+    [data-theme="dark"] .org-notice-message {
+        color: #cbd5e1;
+    }
+
+    .dark .org-notice-footer,
+    [data-theme="dark"] .org-notice-footer {
+        background: #1b355b;
+        border-color: #405572;
+    }
+
+    .dark .org-notice-errors,
+    [data-theme="dark"] .org-notice-errors {
+        background: #451a1a;
+        border-color: #7f1d1d;
+        color: #fecaca;
+    }
+
     /* RESPONSIVE */
 
     @media (max-width: 767px) {
@@ -910,7 +906,6 @@
             align-items: flex-start;
         }
 
-        /* Keep search and Add button on one horizontal row. */
         .organisation-page .org-filter-form {
             display: flex;
             align-items: flex-end;
@@ -938,15 +933,6 @@
             height: 38px;
             padding: 0 10px;
             font-size: 10px;
-        }
-
-        .organisation-page .org-filter-actions {
-            display: flex;
-            width: 100%;
-        }
-
-        .organisation-page .org-filter-actions .org-button {
-            flex: 1;
         }
 
         .organisation-page .org-directory-heading {
@@ -993,6 +979,19 @@
         .organisation-page .org-directory-heading {
             align-items: flex-start;
             flex-direction: column;
+        }
+
+        .org-notice-top {
+            padding: 18px 17px 14px;
+        }
+
+        .org-notice-errors {
+            margin-right: 17px;
+            margin-left: 17px;
+        }
+
+        .org-notice-footer {
+            padding: 12px 17px;
         }
     }
 
@@ -1291,14 +1290,14 @@
                 </h3>
 
                 <p class="org-empty-description">
-                    No records match your current search or status filter.
+                    No records match your current search.
                     Try changing your search criteria.
                 </p>
 
                 <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
                     <a href="{{ route($type.'.index') }}"
                        class="org-button org-button-secondary">
-                        Clear filters
+                        Clear search
                     </a>
 
                     @if($canCreate)
@@ -1315,141 +1314,146 @@
     </div>
 </div>
 
-{{-- CUSTOM DROPDOWN INTERACTIONS --}}
+{{-- =====================================================
+     SUCCESS / ERROR MODAL
+===================================================== --}}
+
+@if($showNotification)
+    <div
+        class="org-notice-overlay"
+        id="org-notice-overlay"
+        role="presentation"
+    >
+        <section
+            class="org-notice-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="org-notice-heading"
+            aria-describedby="org-notice-message"
+            data-notice-type="{{ $notificationType }}"
+        >
+
+            <div class="org-notice-top">
+
+                @if($hasError)
+                    <div class="org-notice-icon error" aria-hidden="true">
+                        !
+                    </div>
+                @else
+                    <div class="org-notice-icon success" aria-hidden="true">
+                        ✓
+                    </div>
+                @endif
+
+                <div>
+                    <h3 class="org-notice-heading" id="org-notice-heading">
+                        @if($hasError)
+                            Unable to complete request
+                        @else
+                            Operation successful
+                        @endif
+                    </h3>
+
+                    <p class="org-notice-message" id="org-notice-message">
+                        @if($hasError)
+                            {{ $errorMessage ?: 'Please review the errors below and try again.' }}
+                        @else
+                            {{ $successMessage }}
+                        @endif
+                    </p>
+                </div>
+
+            </div>
+
+            {{-- VALIDATION ERRORS --}}
+            @if(count($validationErrors))
+                <div class="org-notice-errors">
+                    <ul>
+                        @foreach($validationErrors as $validationError)
+                            <li>{{ $validationError }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <div class="org-notice-footer">
+                <button
+                    type="button"
+                    class="org-notice-close"
+                    id="org-notice-close"
+                    autofocus
+                >
+                    {{ $hasError ? 'Close' : 'Continue' }}
+                </button>
+            </div>
+
+        </section>
+    </div>
+@endif
+
+{{-- =====================================================
+     DIRECTORY INTERACTIONS
+===================================================== --}}
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
     const page = document.querySelector('.organisation-page');
 
-    if (!page) return;
-
     /* =====================================================
-       STATUS FILTER DROPDOWN
+       SUCCESS / ERROR MODAL
     ===================================================== */
 
-    const statusDropdowns = Array.from(
-        page.querySelectorAll('[data-custom-select]')
-    );
+    const noticeOverlay = document.getElementById('org-notice-overlay');
+    const noticeClose = document.getElementById('org-notice-close');
 
-    function closeStatusDropdown(dropdown, restoreFocus = false) {
-        const trigger = dropdown.querySelector('[data-select-trigger]');
+    if (noticeOverlay) {
 
-        dropdown.classList.remove('is-open');
+        const noticeModal = noticeOverlay.querySelector('.org-notice-modal');
+        const noticeType = noticeModal?.dataset.noticeType || 'error';
 
-        if (trigger) {
-            trigger.setAttribute('aria-expanded', 'false');
+        let noticeTimer = null;
 
-            if (restoreFocus) {
-                trigger.focus();
+        function closeNotice() {
+            if (!noticeOverlay) return;
+
+            noticeOverlay.remove();
+
+            if (noticeTimer) {
+                clearTimeout(noticeTimer);
             }
+        }
+
+        if (noticeClose) {
+            noticeClose.addEventListener('click', closeNotice);
+        }
+
+        // Close when the user clicks the dark backdrop.
+        noticeOverlay.addEventListener('click', function (event) {
+            if (event.target === noticeOverlay) {
+                closeNotice();
+            }
+        });
+
+        // Close with Escape.
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && noticeOverlay.isConnected) {
+                closeNotice();
+            }
+        });
+
+        // Automatically dismiss successful operations only.
+        if (noticeType === 'success') {
+            noticeTimer = setTimeout(closeNotice, 4500);
+        }
+
+        // Put keyboard focus on the modal button.
+        if (noticeClose) {
+            noticeClose.focus();
         }
     }
 
-    function closeOtherStatusDropdowns(current) {
-        statusDropdowns.forEach(function (dropdown) {
-            if (dropdown !== current) {
-                closeStatusDropdown(dropdown);
-            }
-        });
-    }
-
-    statusDropdowns.forEach(function (dropdown) {
-
-        const trigger = dropdown.querySelector('[data-select-trigger]');
-        const label = dropdown.querySelector('[data-select-label]');
-        const input = dropdown.querySelector('[data-select-input]');
-        const options = Array.from(
-            dropdown.querySelectorAll('[data-select-option]')
-        );
-
-        if (!trigger || !label || !input || !options.length) return;
-
-        function selectOption(option) {
-            const value = option.dataset.value ?? '';
-            const optionLabel =
-                option.querySelector('span:first-child')?.textContent.trim() ?? '';
-
-            input.value = value;
-            label.textContent = optionLabel;
-
-            options.forEach(function (item) {
-                const selected = item === option;
-
-                item.classList.toggle('is-selected', selected);
-                item.setAttribute(
-                    'aria-selected',
-                    selected ? 'true' : 'false'
-                );
-            });
-
-            closeStatusDropdown(dropdown, true);
-        }
-
-        trigger.addEventListener('click', function () {
-
-            const willOpen = !dropdown.classList.contains('is-open');
-
-            closeOtherStatusDropdowns(dropdown);
-
-            dropdown.classList.toggle('is-open', willOpen);
-
-            trigger.setAttribute(
-                'aria-expanded',
-                willOpen ? 'true' : 'false'
-            );
-
-            if (willOpen) {
-                const selected = options.find(option =>
-                    option.classList.contains('is-selected')
-                );
-
-                (selected || options[0]).focus();
-            }
-        });
-
-        options.forEach(function (option, index) {
-
-            option.addEventListener('click', function () {
-                selectOption(option);
-            });
-
-            option.addEventListener('keydown', function (event) {
-
-                if (event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    options[(index + 1) % options.length].focus();
-                }
-
-                if (event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    options[
-                        (index - 1 + options.length) % options.length
-                    ].focus();
-                }
-
-                if (event.key === 'Escape') {
-                    event.preventDefault();
-                    closeStatusDropdown(dropdown, true);
-                }
-
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    selectOption(option);
-                }
-            });
-        });
-
-        trigger.addEventListener('keydown', function (event) {
-
-            if (
-                event.key === 'ArrowDown' &&
-                !dropdown.classList.contains('is-open')
-            ) {
-                event.preventDefault();
-                trigger.click();
-            }
-        });
-    });
+    if (!page) return;
 
     /* =====================================================
        THREE-DOT ACTIONS DROPDOWNS
@@ -1611,16 +1615,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.addEventListener('click', function (event) {
 
-        statusDropdowns.forEach(function (dropdown) {
-            if (!dropdown.contains(event.target)) {
-                closeStatusDropdown(dropdown);
-            }
-        });
-
         actionDropdowns.forEach(function (dropdown) {
+
+            const menu = dropdown.querySelector('[data-action-menu]');
+
             if (
                 !dropdown.contains(event.target) &&
-                !dropdown.querySelector('[data-action-menu]')?.contains(event.target)
+                !menu?.contains(event.target)
             ) {
                 closeActionDropdown(dropdown);
             }
@@ -1635,12 +1636,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (event.key !== 'Escape') return;
 
-        statusDropdowns.forEach(function (dropdown) {
-            if (dropdown.classList.contains('is-open')) {
-                closeStatusDropdown(dropdown, true);
-            }
-        });
-
         actionDropdowns.forEach(function (dropdown) {
             if (dropdown.classList.contains('is-open')) {
                 closeActionDropdown(dropdown, true);
@@ -1649,12 +1644,16 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* =====================================================
-       CLOSE ACTION MENUS WHEN TABLE/VIEWPORT MOVES
+       CLOSE ACTION MENUS WHEN TABLE / VIEWPORT MOVES
     ===================================================== */
 
     window.addEventListener('resize', function () {
         closeAllActionDropdowns();
     });
+
+    window.addEventListener('scroll', function () {
+        closeAllActionDropdowns();
+    }, true);
 
     page.querySelectorAll('.org-table-wrap').forEach(function (wrapper) {
         wrapper.addEventListener('scroll', function () {

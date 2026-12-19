@@ -212,7 +212,7 @@
         height: 19px;
     }
 
-    /* DROPDOWN IS RENDERED DIRECTLY UNDER BODY */
+    /* FLOATING DROPDOWN MENU */
 
     .ga-menu-content {
         display: none !important;
@@ -356,26 +356,172 @@
         height: 14px;
     }
 
-    /* ALERTS */
+    /* NOTIFICATION MODAL */
 
-    .ga-alert {
-        padding: 12px 15px;
-        border: 1px solid;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 600;
+    .ga-notification-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483646;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .55);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .2s ease, visibility .2s ease;
     }
 
-    .ga-alert-success {
-        color: #166534;
+    .ga-notification-overlay.ga-notification-open {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .ga-notification-modal {
+        position: relative;
+        width: 100%;
+        max-width: 420px;
+        padding: 27px 25px 23px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #243653;
+        text-align: center;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .22);
+        transform: translateY(12px) scale(.98);
+        transition: transform .2s ease;
+    }
+
+    .ga-notification-open .ga-notification-modal {
+        transform: translateY(0) scale(1);
+    }
+
+    .ga-notification-close {
+        position: absolute;
+        top: 11px;
+        right: 11px;
+        display: inline-flex;
+        width: 30px;
+        height: 30px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #64748b;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .ga-notification-close:hover {
+        background: #f1f5f9;
+        color: #1e3a8a;
+    }
+
+    .ga-notification-close svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .ga-notification-icon {
+        display: flex;
+        width: 58px;
+        height: 58px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 15px;
+        border: 1px solid;
+        border-radius: 50%;
+    }
+
+    .ga-notification-icon svg {
+        width: 29px;
+        height: 29px;
+    }
+
+    .ga-notification-success .ga-notification-icon {
+        color: #15803d;
         background: #f0fdf4;
         border-color: #bbf7d0;
     }
 
-    .ga-alert-error {
+    .ga-notification-error .ga-notification-icon {
         color: #b91c1c;
         background: #fef2f2;
         border-color: #fecaca;
+    }
+
+    .ga-notification-title {
+        margin: 0;
+        color: #172f70;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -.025em;
+    }
+
+    .ga-notification-message {
+        margin-top: 9px;
+        color: #526987;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    .ga-notification-errors {
+        margin-top: 13px;
+        padding: 11px 13px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fef2f2;
+        color: #991b1b;
+        font-size: 11px;
+        line-height: 1.6;
+        text-align: left;
+    }
+
+    .ga-notification-errors ul {
+        margin: 0;
+        padding-left: 17px;
+        list-style: disc;
+    }
+
+    .ga-notification-errors li + li {
+        margin-top: 4px;
+    }
+
+    .ga-notification-button {
+        display: inline-flex;
+        width: 100%;
+        min-height: 39px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-top: 21px;
+        padding: 9px 15px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .ga-notification-button:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .ga-notification-button svg {
+        width: 15px;
+        height: 15px;
     }
 
     /* EMPTY STATE */
@@ -430,7 +576,8 @@
     .ga-page summary:focus-visible,
     .ga-menu-content button:focus-visible,
     .ga-menu-content summary:focus-visible,
-    .ga-menu-content textarea:focus-visible {
+    .ga-menu-content textarea:focus-visible,
+    .ga-notification-modal button:focus-visible {
         outline: 2px solid var(--ga-primary);
         outline-offset: 2px;
         box-shadow: none !important;
@@ -537,18 +684,6 @@
         color: #e2e8f0;
     }
 
-    .dark .ga-alert-success {
-        color: #bbf7d0;
-        background: #052e16;
-        border-color: #166534;
-    }
-
-    .dark .ga-alert-error {
-        color: #fecaca;
-        background: #450a0a;
-        border-color: #991b1b;
-    }
-
     .dark .ga-empty-state {
         background: #1b2940;
     }
@@ -567,6 +702,52 @@
         color: #a9bad2;
     }
 
+    /* DARK MODE NOTIFICATION */
+
+    .dark .ga-notification-modal {
+        background: #17243b;
+        color: #dbe5f4;
+        border-color: #354761;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+    }
+
+    .dark .ga-notification-close {
+        background: #1b2940;
+        color: #a9bad2;
+        border-color: #354761;
+    }
+
+    .dark .ga-notification-close:hover {
+        background: #263852;
+        color: #dbeafe;
+    }
+
+    .dark .ga-notification-success .ga-notification-icon {
+        color: #bbf7d0;
+        background: #052e16;
+        border-color: #166534;
+    }
+
+    .dark .ga-notification-error .ga-notification-icon {
+        color: #fecaca;
+        background: #450a0a;
+        border-color: #991b1b;
+    }
+
+    .dark .ga-notification-title {
+        color: #dbeafe;
+    }
+
+    .dark .ga-notification-message {
+        color: #a9bad2;
+    }
+
+    .dark .ga-notification-errors {
+        color: #fecaca;
+        background: #450a0a;
+        border-color: #991b1b;
+    }
+
     /* RESPONSIVE */
 
     @media (max-width: 640px) {
@@ -577,34 +758,25 @@
         .ga-pagination {
             padding: 12px 13px;
         }
+
+        .ga-notification-overlay {
+            padding: 15px;
+        }
+
+        .ga-notification-modal {
+            padding: 25px 19px 20px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ga-notification-overlay,
+        .ga-notification-modal {
+            transition: none;
+        }
     }
 </style>
 
 <div class="ga-page space-y-5">
-
-    {{-- SUCCESS MESSAGE --}}
-    @if(session('success'))
-        <div class="ga-alert ga-alert-success flex items-center gap-2">
-            <i data-lucide="check-circle" class="h-4 w-4 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    {{-- VALIDATION ERRORS --}}
-    @if($errors->any())
-        <div class="ga-alert ga-alert-error">
-            <div class="mb-2 flex items-center gap-2 font-extrabold">
-                <i data-lucide="alert-circle" class="h-4 w-4"></i>
-                Please review the following errors:
-            </div>
-
-            <ul class="list-inside list-disc space-y-1">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
 
     {{-- PENDING APPROVALS --}}
     <div class="ga-card">
@@ -869,7 +1041,107 @@
 
 </div>
 
-{{-- DECISION MENU SCRIPT --}}
+{{-- SUCCESS / ERROR NOTIFICATION MODAL --}}
+
+@php
+    $gaSuccessMessage = session('success') ?: session('status');
+
+    $gaErrorMessage = session('error') ?: session('danger');
+
+    $gaValidationErrors = $errors->all();
+
+    $gaHasSuccess = filled($gaSuccessMessage);
+
+    $gaHasErrors = filled($gaErrorMessage) || count($gaValidationErrors) > 0;
+
+    $gaNotificationType = $gaHasErrors ? 'error' : 'success';
+
+    $gaNotificationTitle = $gaHasErrors
+        ? 'Something went wrong'
+        : 'Action completed successfully';
+
+    $gaNotificationMessage = $gaHasErrors
+        ? ($gaErrorMessage ?: 'Please review the errors below and try again.')
+        : $gaSuccessMessage;
+
+    $gaShowNotification = $gaHasSuccess || $gaHasErrors;
+@endphp
+
+<div
+    id="gaNotificationOverlay"
+    class="ga-notification-overlay {{ $gaShowNotification ? 'ga-notification-open' : '' }}"
+    role="presentation"
+    aria-hidden="{{ $gaShowNotification ? 'false' : 'true' }}">
+
+    <div
+        class="ga-notification-modal ga-notification-{{ $gaNotificationType }}"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="gaNotificationTitle"
+        aria-describedby="gaNotificationMessage">
+
+        <button
+            type="button"
+            class="ga-notification-close"
+            id="gaNotificationClose"
+            aria-label="Close notification">
+
+            <i data-lucide="x"></i>
+
+        </button>
+
+        <div class="ga-notification-icon">
+
+            @if($gaNotificationType === 'success')
+                <i data-lucide="check-check"></i>
+            @else
+                <i data-lucide="alert-circle"></i>
+            @endif
+
+        </div>
+
+        <h3
+            id="gaNotificationTitle"
+            class="ga-notification-title">
+
+            {{ $gaNotificationTitle }}
+
+        </h3>
+
+        <div
+            id="gaNotificationMessage"
+            class="ga-notification-message">
+
+            {{ $gaNotificationMessage }}
+
+        </div>
+
+        @if(count($gaValidationErrors))
+            <div class="ga-notification-errors">
+                <ul>
+                    @foreach($gaValidationErrors as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <button
+            type="button"
+            class="ga-notification-button"
+            id="gaNotificationOkay">
+
+            <i data-lucide="check"></i>
+            <span>Okay, got it</span>
+
+        </button>
+
+    </div>
+
+</div>
+
+{{-- DECISION MENU AND NOTIFICATION SCRIPTS --}}
+
 <script>
 (function () {
     function initialiseGuarantorMenus() {
@@ -898,7 +1170,6 @@
             const gap = 6;
             const margin = 12;
 
-            // Measure the visible panel.
             panel.style.visibility = 'hidden';
             panel.classList.add('ga-menu-visible');
 
@@ -911,18 +1182,15 @@
             let left = rect.right - panelWidth;
             let top = rect.bottom + gap;
 
-            // Keep the dropdown within the viewport horizontally.
             left = Math.max(
                 margin,
                 Math.min(left, viewportWidth - panelWidth - margin)
             );
 
-            // Open above the trigger if there is insufficient room below.
             if (top + panelHeight > viewportHeight - margin) {
                 top = rect.top - panelHeight - gap;
             }
 
-            // If it still does not fit, place it within the viewport.
             top = Math.max(
                 margin,
                 Math.min(top, viewportHeight - panelHeight - margin)
@@ -946,7 +1214,6 @@
                 panel.style.left = '';
                 panel.style.top = '';
 
-                // Return the panel to its original location.
                 if (menu._gaPlaceholder && menu._gaPlaceholder.parentNode) {
                     menu._gaPlaceholder.parentNode.insertBefore(
                         panel,
@@ -985,10 +1252,8 @@
                 );
             }
 
-            // Keep a permanent reference before moving the panel.
             menu._gaPanel = panel;
 
-            // Move outside all table and card overflow containers.
             document.body.appendChild(panel);
 
             activeMenu = menu;
@@ -1022,7 +1287,6 @@
 
             });
 
-            // Reposition after opening the rejection form.
             const panel = menu.querySelector('.ga-menu-content');
 
             if (panel) {
@@ -1053,7 +1317,6 @@
 
         });
 
-        // Close when clicking outside the active menu and its panel.
         document.addEventListener('click', function (event) {
 
             if (!activeMenu) {
@@ -1071,7 +1334,6 @@
 
         });
 
-        // Close on Escape.
         document.addEventListener('keydown', function (event) {
 
             if (event.key === 'Escape' && activeMenu) {
@@ -1080,7 +1342,6 @@
 
         });
 
-        // Close on scroll to prevent the menu detaching from its trigger.
         document.addEventListener('scroll', function () {
 
             if (activeMenu) {
@@ -1099,13 +1360,87 @@
 
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener(
-            'DOMContentLoaded',
-            initialiseGuarantorMenus
-        );
-    } else {
+    function initialiseGuarantorNotification() {
+
+        const overlay = document.getElementById('gaNotificationOverlay');
+
+        if (!overlay) {
+            return;
+        }
+
+        const closeButton = document.getElementById('gaNotificationClose');
+        const okayButton = document.getElementById('gaNotificationOkay');
+
+        let previousFocus = null;
+
+        function openNotification() {
+            previousFocus = document.activeElement;
+
+            overlay.classList.add('ga-notification-open');
+            overlay.setAttribute('aria-hidden', 'false');
+
+            document.body.style.overflow = 'hidden';
+
+            if (okayButton) {
+                okayButton.focus();
+            }
+        }
+
+        function closeNotification() {
+            overlay.classList.remove('ga-notification-open');
+            overlay.setAttribute('aria-hidden', 'true');
+
+            document.body.style.overflow = '';
+
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+            }
+        }
+
+        if (closeButton) {
+            closeButton.addEventListener('click', closeNotification);
+        }
+
+        if (okayButton) {
+            okayButton.addEventListener('click', closeNotification);
+        }
+
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) {
+                closeNotification();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+
+            if (
+                event.key === 'Escape' &&
+                overlay.classList.contains('ga-notification-open')
+            ) {
+                closeNotification();
+            }
+
+        });
+
+        @if($gaShowNotification)
+            openNotification();
+        @endif
+
+    }
+
+    function initialiseAll() {
         initialiseGuarantorMenus();
+        initialiseGuarantorNotification();
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initialiseAll);
+    } else {
+        initialiseAll();
     }
 })();
 </script>

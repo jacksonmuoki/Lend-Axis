@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Daraja Transaction Details')
@@ -17,6 +18,35 @@
     };
 
     $money = fn ($amount) => 'KES ' . number_format((float) ($amount ?? 0), 2);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Flash and Validation Popup Messages
+    |--------------------------------------------------------------------------
+    */
+
+    $ddModalMessages = [];
+    $ddModalType = 'error';
+
+    if (session('success')) {
+        $ddModalType = 'success';
+        $ddModalMessages[] = session('success');
+    }
+
+    if (session('error')) {
+        $ddModalType = 'error';
+        $ddModalMessages[] = session('error');
+    }
+
+    if ($errors->any()) {
+        $ddModalType = 'error';
+
+        foreach ($errors->all() as $error) {
+            $ddModalMessages[] = $error;
+        }
+    }
+
+    $ddModalOpen = count($ddModalMessages) > 0;
 @endphp
 
 <style>
@@ -62,21 +92,21 @@
         border-radius: 8px;
     }
 
-    /* Compact transaction amount summary */
+    /* Transaction amount summary */
 
     .daraja-details .dd-amount-card {
-    overflow: hidden;
-    padding: 14px 18px;
-    border: 1px solid #263b56;
-    border-radius: 8px;
-    background: #203047;
-    color: #ffffff;
-}
+        overflow: hidden;
+        padding: 14px 18px;
+        border: 1px solid #263b56;
+        border-radius: 8px;
+        background: #203047;
+        color: #ffffff;
+    }
 
     .dark .daraja-details .dd-amount-card {
-    border-color: #344a65;
-    background: #16263e;
-}
+        border-color: #344a65;
+        background: #16263e;
+    }
 
     .daraja-details .dd-amount-top {
         display: flex;
@@ -447,7 +477,243 @@
         background: #40574c;
     }
 
-    /* Responsive */
+    /* =========================================================
+       DISMISSIBLE FLASH / VALIDATION POPUP
+    ========================================================= */
+
+    .dd-flash-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+    }
+
+    .dd-flash-overlay[x-cloak] {
+        display: none !important;
+    }
+
+    .dd-flash-modal {
+        width: 100%;
+        max-width: 430px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        border: 1px solid #d6dfed;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #243653;
+        box-shadow: 0 18px 55px rgba(15, 23, 42, .22);
+    }
+
+    .dark .dd-flash-modal {
+        border-color: #34445e;
+        background: #172338;
+        color: #e2eaf7;
+    }
+
+    .dd-flash-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 20px 20px 15px;
+    }
+
+    .dd-flash-icon {
+        display: flex;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-size: 17px;
+    }
+
+    .dd-flash-success .dd-flash-icon {
+        background: #e5f5eb;
+        color: #187343;
+    }
+
+    .dd-flash-error .dd-flash-icon {
+        background: #fee9e9;
+        color: #b42318;
+    }
+
+    .dark .dd-flash-success .dd-flash-icon {
+        background: #173c2d;
+        color: #86d9a9;
+    }
+
+    .dark .dd-flash-error .dd-flash-icon {
+        background: #4b2227;
+        color: #fca5a5;
+    }
+
+    .dd-flash-heading-wrap {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .dd-flash-title {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.4;
+        font-weight: 750;
+        color: #1e293b;
+    }
+
+    .dark .dd-flash-title {
+        color: #e2eaf7;
+    }
+
+    .dd-flash-subtitle {
+        margin: 5px 0 0;
+        color: #64748b;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .dark .dd-flash-subtitle {
+        color: #9aacc6;
+    }
+
+    .dd-flash-dismiss {
+        display: inline-flex;
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        align-items: center;
+        justify-content: center;
+        margin: -5px -5px 0 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .dd-flash-dismiss:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+
+    .dark .dd-flash-dismiss:hover {
+        background: #263650;
+        color: #ffffff;
+    }
+
+    .dd-flash-content {
+        padding: 0 20px 18px;
+    }
+
+    .dd-flash-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .dd-flash-message {
+        padding: 10px 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 12px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+
+    .dd-flash-success .dd-flash-message {
+        border-color: #c8e8d4;
+        background: #f0faf4;
+        color: #17633b;
+    }
+
+    .dd-flash-error .dd-flash-message {
+        border-color: #f3cccc;
+        background: #fff5f5;
+        color: #9f2525;
+    }
+
+    .dark .dd-flash-message {
+        border-color: #34445e;
+        background: #202e45;
+        color: #d5dfef;
+    }
+
+    .dark .dd-flash-success .dd-flash-message {
+        border-color: #285640;
+        background: #173c2d;
+        color: #b3ebc9;
+    }
+
+    .dark .dd-flash-error .dd-flash-message {
+        border-color: #63343a;
+        background: #4b2227;
+        color: #fecaca;
+    }
+
+    .dd-flash-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 14px 20px 18px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .dark .dd-flash-footer {
+        border-color: #34445e;
+    }
+
+    .dd-flash-close {
+        display: inline-flex;
+        min-height: 36px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 8px 17px;
+        border: 1px solid #1e3a8a;
+        border-radius: 6px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 750;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .dd-flash-close:hover {
+        border-color: #172f70;
+        background: #172f70;
+    }
+
+    .dd-flash-success .dd-flash-close {
+        border-color: #187343;
+        background: #187343;
+    }
+
+    .dd-flash-success .dd-flash-close:hover {
+        border-color: #125b34;
+        background: #125b34;
+    }
+
+    .dd-flash-error .dd-flash-close {
+        border-color: #b42318;
+        background: #b42318;
+    }
+
+    .dd-flash-error .dd-flash-close:hover {
+        border-color: #921d14;
+        background: #921d14;
+    }
 
     @media (max-width: 640px) {
         .daraja-details .dd-amount-card {
@@ -498,6 +764,26 @@
         .daraja-details .dd-card-body {
             padding: 14px;
         }
+
+        .dd-flash-overlay {
+            padding: 14px;
+        }
+
+        .dd-flash-modal {
+            max-height: calc(100vh - 28px);
+        }
+
+        .dd-flash-header {
+            padding: 17px 16px 13px;
+        }
+
+        .dd-flash-content {
+            padding: 0 16px 15px;
+        }
+
+        .dd-flash-footer {
+            padding: 12px 16px 15px;
+        }
     }
 
     @media (max-width: 380px) {
@@ -547,7 +833,6 @@
                 </h2>
             </div>
 
-            {{-- Right-aligned status and back button --}}
             <div class="dd-amount-actions">
 
                 <span class="dd-status {{ $statusClass }}">
@@ -880,5 +1165,108 @@
     </div>
 
 </div>
+
+{{-- =========================================================
+     DISMISSIBLE FLASH / VALIDATION POPUP
+========================================================= --}}
+
+@if($ddModalOpen)
+
+    <div
+        x-data="{ open: true }"
+        x-cloak
+        x-show="open"
+        x-transition.opacity.duration.200ms
+        @keydown.escape.window="open = false"
+        @click.self="open = false"
+        class="dd-flash-overlay"
+        role="presentation"
+    >
+
+        <div
+            x-show="open"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+            class="dd-flash-modal {{ $ddModalType === 'success' ? 'dd-flash-success' : 'dd-flash-error' }}"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dd-flash-title"
+            @click.stop
+        >
+
+            <div class="dd-flash-header">
+
+                <div class="dd-flash-icon">
+                    @if($ddModalType === 'success')
+                        <i class="fa-solid fa-check"></i>
+                    @else
+                        <i class="fa-solid fa-exclamation"></i>
+                    @endif
+                </div>
+
+                <div class="dd-flash-heading-wrap">
+
+                    <h2 id="dd-flash-title" class="dd-flash-title">
+                        {{ $ddModalType === 'success' ? 'Operation Successful' : 'Unable to Complete Request' }}
+                    </h2>
+
+                    <p class="dd-flash-subtitle">
+                        {{ $ddModalType === 'success'
+                            ? 'The system has completed the requested operation.'
+                            : 'Please review the message below and try again if necessary.' }}
+                    </p>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="dd-flash-dismiss"
+                    @click="open = false"
+                    aria-label="Close notification"
+                    title="Close"
+                >
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <div class="dd-flash-content">
+
+                <ul class="dd-flash-list">
+
+                    @foreach($ddModalMessages as $message)
+
+                        <li class="dd-flash-message">
+                            {{ $message }}
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+            <div class="dd-flash-footer">
+
+                <button
+                    type="button"
+                    class="dd-flash-close"
+                    @click="open = false"
+                >
+                    <i class="fa-solid fa-check"></i>
+                    Close
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+@endif
 
 @endsection

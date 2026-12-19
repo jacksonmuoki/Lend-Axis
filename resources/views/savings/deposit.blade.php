@@ -5,6 +5,29 @@
 
 @section('content')
 
+@php
+    $depositSuccess = session('success') ?? session('status');
+    $depositError = session('error') ?? session('danger');
+
+    $depositErrors = $errors->all();
+
+    $showDepositFeedback = !empty($depositError)
+        || count($depositErrors) > 0
+        || !empty($depositSuccess);
+
+    $depositFeedbackType = (!empty($depositError) || count($depositErrors) > 0)
+        ? 'error'
+        : 'success';
+
+    $depositFeedbackTitle = $depositFeedbackType === 'error'
+        ? 'Deposit Not Recorded'
+        : 'Deposit Recorded Successfully';
+
+    $depositFeedbackMessage = $depositFeedbackType === 'error'
+        ? ($depositError ?: 'Please correct the following errors and try again.')
+        : ($depositSuccess ?: 'The savings deposit has been recorded successfully.');
+@endphp
+
 <style>
     .savings-deposit-page {
         --sd-primary: #1e3a8a;
@@ -463,7 +486,7 @@
         color: #ffffff;
     }
 
-    /* ALERTS */
+    /* INLINE ALERT STYLES */
 
     .savings-deposit-page .sd-error {
         border: 1px solid #fecaca;
@@ -506,6 +529,195 @@
 
     .savings-deposit-page .sd-actions .sd-primary-button {
         margin-left: auto;
+    }
+
+    /* FEEDBACK MODAL */
+
+    .sd-feedback-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .18s ease, visibility .18s ease;
+    }
+
+    .sd-feedback-overlay.is-visible {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .sd-feedback-modal {
+        width: 100%;
+        max-width: 440px;
+        overflow: hidden;
+        border: 1px solid #dbe3ef;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #243653;
+        transform: translateY(12px) scale(.98);
+        transition: transform .18s ease;
+    }
+
+    .sd-feedback-overlay.is-visible .sd-feedback-modal {
+        transform: translateY(0) scale(1);
+    }
+
+    .dark .sd-feedback-modal {
+        border-color: #34445e;
+        background: #17243a;
+        color: #e2eaf6;
+    }
+
+    .sd-feedback-modal-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 23px 23px 18px;
+    }
+
+    .sd-feedback-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 45px;
+        width: 45px;
+        height: 45px;
+        border-radius: 50%;
+    }
+
+    .sd-feedback-icon svg {
+        width: 23px;
+        height: 23px;
+    }
+
+    .sd-feedback-modal.is-success .sd-feedback-icon {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .sd-feedback-modal.is-error .sd-feedback-icon {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .dark .sd-feedback-modal.is-success .sd-feedback-icon {
+        background: rgba(22, 101, 52, .28);
+        color: #86efac;
+    }
+
+    .dark .sd-feedback-modal.is-error .sd-feedback-icon {
+        background: rgba(127, 29, 29, .3);
+        color: #fca5a5;
+    }
+
+    .sd-feedback-modal-title {
+        margin: 0;
+        color: #172b50;
+        font-size: 17px;
+        font-weight: 850;
+        line-height: 1.4;
+    }
+
+    .dark .sd-feedback-modal-title {
+        color: #f1f5f9;
+    }
+
+    .sd-feedback-modal-message {
+        margin-top: 7px;
+        color: #526987;
+        font-size: 13px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .sd-feedback-modal-message {
+        color: #a8b8d0;
+    }
+
+    .sd-feedback-errors {
+        max-height: 180px;
+        overflow-y: auto;
+        margin: 0 23px 18px;
+        padding: 12px 14px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fef2f2;
+        color: #991b1b;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .dark .sd-feedback-errors {
+        border-color: #7f1d1d;
+        background: rgba(127, 29, 29, .2);
+        color: #fca5a5;
+    }
+
+    .sd-feedback-errors ul {
+        margin: 0;
+        padding-left: 17px;
+        list-style: disc;
+    }
+
+    .sd-feedback-errors li + li {
+        margin-top: 5px;
+    }
+
+    .sd-feedback-modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 15px 23px;
+        border-top: 1px solid #e2e8f0;
+        background: #f3f6fc;
+    }
+
+    .dark .sd-feedback-modal-footer {
+        border-color: #34445e;
+        background: #1b2940;
+    }
+
+    .sd-feedback-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 105px;
+        min-height: 39px;
+        padding: 9px 17px;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease;
+    }
+
+    .sd-feedback-close:hover {
+        border-color: #172f70;
+        background: #172f70;
+    }
+
+    .sd-feedback-close:focus-visible {
+        outline: 2px solid #93b4ff;
+        outline-offset: 3px;
+    }
+
+    .sd-feedback-modal.is-error .sd-feedback-close {
+        border-color: #1e3a8a;
+        background: #1e3a8a;
     }
 
     /* RESPONSIVE */
@@ -600,6 +812,22 @@
             padding: 9px 12px;
             font-size: 11px;
         }
+
+        .sd-feedback-modal-header {
+            padding: 20px 18px 16px;
+        }
+
+        .sd-feedback-modal-title {
+            font-size: 16px;
+        }
+
+        .sd-feedback-errors {
+            margin: 0 18px 16px;
+        }
+
+        .sd-feedback-modal-footer {
+            padding: 13px 18px;
+        }
     }
 
     @media (max-width: 350px) {
@@ -643,7 +871,9 @@
     @media (prefers-reduced-motion: reduce) {
         .savings-deposit-page .sd-input,
         .savings-deposit-page .sd-select-trigger,
-        .savings-deposit-page .sd-select-chevron {
+        .savings-deposit-page .sd-select-chevron,
+        .sd-feedback-overlay,
+        .sd-feedback-modal {
             transition: none;
         }
     }
@@ -652,22 +882,6 @@
 <div class="savings-deposit-page">
 
     <div class="mx-auto max-w-5xl space-y-3">
-
-        {{-- VALIDATION ERRORS --}}
-        @if($errors->any())
-            <div class="sd-error p-4 text-sm">
-                <div class="flex items-center gap-2 font-bold">
-                    <i data-lucide="alert-circle" class="h-4 w-4"></i>
-                    Please correct the following errors:
-                </div>
-
-                <ul class="mt-2 list-inside list-disc space-y-1 text-xs">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
 
         {{-- ACCOUNT SUMMARY --}}
         <div class="sd-balance-card">
@@ -896,6 +1110,103 @@
 
 </div>
 
+{{-- SUCCESS / ERROR FEEDBACK MODAL --}}
+@if($showDepositFeedback)
+    <div id="sdFeedbackOverlay"
+         class="sd-feedback-overlay"
+         role="presentation">
+
+        <div id="sdFeedbackModal"
+             class="sd-feedback-modal {{ $depositFeedbackType === 'error' ? 'is-error' : 'is-success' }}"
+             role="alertdialog"
+             aria-modal="true"
+             aria-labelledby="sdFeedbackTitle"
+             aria-describedby="sdFeedbackMessage"
+             tabindex="-1">
+
+            <div class="sd-feedback-modal-header">
+
+                <div class="sd-feedback-icon" aria-hidden="true">
+
+                    @if($depositFeedbackType === 'success')
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <path d="m9 11 3 3L22 4"></path>
+                        </svg>
+                    @else
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M12 8v4"></path>
+                            <path d="M12 16h.01"></path>
+                        </svg>
+                    @endif
+
+                </div>
+
+                <div class="min-w-0 flex-1">
+
+                    <h2 id="sdFeedbackTitle" class="sd-feedback-modal-title">
+                        {{ $depositFeedbackTitle }}
+                    </h2>
+
+                    <p id="sdFeedbackMessage" class="sd-feedback-modal-message">
+                        {{ $depositFeedbackMessage }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            {{-- VALIDATION ERROR DETAILS --}}
+            @if($depositFeedbackType === 'error' && count($depositErrors) > 0)
+                <div class="sd-feedback-errors">
+                    <ul>
+                        @foreach($depositErrors as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <div class="sd-feedback-modal-footer">
+
+                <button type="button"
+                        id="sdFeedbackClose"
+                        class="sd-feedback-close">
+                    <span>
+                        {{ $depositFeedbackType === 'success' ? 'Continue' : 'Close' }}
+                    </span>
+
+                    <svg viewBox="0 0 20 20"
+                         width="15"
+                         height="15"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="2"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+                        <path d="m5 7.5 5 5 5-5"></path>
+                    </svg>
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+@endif
+
 <script>
     (() => {
         const initSavingsDropdowns = () => {
@@ -1110,6 +1421,72 @@
         } else {
             initSavingsDropdowns();
         }
+    })();
+
+    /* SUCCESS / ERROR MODAL */
+    (() => {
+        const overlay = document.getElementById('sdFeedbackOverlay');
+
+        if (!overlay) return;
+
+        const modal = document.getElementById('sdFeedbackModal');
+        const closeButton = document.getElementById('sdFeedbackClose');
+
+        let previousFocus = document.activeElement;
+
+        const openModal = () => {
+            overlay.classList.add('is-visible');
+            document.body.style.overflow = 'hidden';
+
+            requestAnimationFrame(() => {
+                closeButton?.focus();
+            });
+        };
+
+        const closeModal = () => {
+            overlay.classList.remove('is-visible');
+            document.body.style.overflow = '';
+
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+            }
+        };
+
+        closeButton?.addEventListener('click', closeModal);
+
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', event => {
+            if (!overlay.classList.contains('is-visible')) return;
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeModal();
+            }
+
+            if (event.key === 'Tab' && modal) {
+                const focusableElements = modal.querySelectorAll(
+                    'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+                );
+
+                const firstElement = focusableElements[0];
+                const lastElement = focusableElements[focusableElements.length - 1];
+
+                if (event.shiftKey && document.activeElement === firstElement) {
+                    event.preventDefault();
+                    lastElement?.focus();
+                } else if (!event.shiftKey && document.activeElement === lastElement) {
+                    event.preventDefault();
+                    firstElement?.focus();
+                }
+            }
+        });
+
+        openModal();
     })();
 </script>
 

@@ -4,6 +4,7 @@
 @section('title', 'Loan Disbursements')
 
 @section('content')
+
 @php
     use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -87,9 +88,105 @@
         'processing' => ['Processing', 'dp-pill-warning', 'loader'],
         'review' => ['Awaiting review', 'dp-pill-warning', 'alert-circle'],
     ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Dismissible Flash / Validation Popup
+    |--------------------------------------------------------------------------
+    */
+
+    $dpModalMessages = [];
+    $dpModalType = 'success';
+
+    if (session('success')) {
+        $dpModalType = 'success';
+        $dpModalMessages[] = session('success');
+    }
+
+    if (session('info')) {
+        if (empty($dpModalMessages)) {
+            $dpModalType = 'info';
+        }
+
+        $dpModalMessages[] = session('info');
+    }
+
+    if (session('warning')) {
+        $dpModalType = 'warning';
+        $dpModalMessages[] = session('warning');
+    }
+
+    if (session('error')) {
+        $dpModalType = 'error';
+        $dpModalMessages[] = session('error');
+    }
+
+    if ($errors->any()) {
+        $dpModalType = 'error';
+
+        foreach ($errors->all() as $error) {
+            $dpModalMessages[] = $error;
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Bulk Disbursement Result
+    |--------------------------------------------------------------------------
+    */
+
+    $bulkResult = session('bulk_result');
+
+    if ($bulkResult) {
+        $bulkSubmitted = (int) ($bulkResult['submitted'] ?? 0);
+        $bulkFailed = (int) ($bulkResult['failed'] ?? 0);
+        $bulkSkipped = (int) ($bulkResult['skipped'] ?? 0);
+
+        $dpModalType = ($bulkFailed > 0 || $bulkSkipped > 0)
+            ? 'warning'
+            : 'success';
+
+        $dpModalMessages[] =
+            "Bulk disbursement submitted: {$bulkSubmitted} sent to M-Pesa, "
+            . "{$bulkFailed} could not be submitted, {$bulkSkipped} skipped. "
+            . "Check the M-Pesa payouts tab for Safaricom's final results.";
+
+        foreach (($bulkResult['messages'] ?? []) as $message) {
+            $dpModalMessages[] = $message;
+        }
+    }
+
+    $dpModalOpen = count($dpModalMessages) > 0;
+
+    $dpModalMeta = match ($dpModalType) {
+        'success' => [
+            'title' => 'Operation Successful',
+            'subtitle' => 'The system has completed the requested operation.',
+            'icon' => 'check',
+        ],
+        'warning' => [
+            'title' => 'Action Requires Attention',
+            'subtitle' => 'Review the information below before proceeding.',
+            'icon' => 'alert',
+        ],
+        'info' => [
+            'title' => 'Information',
+            'subtitle' => 'Please review the information below.',
+            'icon' => 'info',
+        ],
+        default => [
+            'title' => 'Unable to Complete Request',
+            'subtitle' => 'Review the messages below and correct any issues.',
+            'icon' => 'error',
+        ],
+    };
 @endphp
 
 <style>
+/* =========================================================
+   LENDAXIS - LOAN DISBURSEMENTS
+========================================================= */
+
 .disbursements-page {
     --dp-primary:#1e3a8a;
     --dp-primary-hover:#172f70;
@@ -119,6 +216,7 @@
     color:var(--dp-text);
     font-family:Inter,ui-sans-serif,system-ui,sans-serif;
 }
+
 .dark .disbursements-page {
     --dp-text:#e2e8f0;
     --dp-muted:#94a3b8;
@@ -143,6 +241,12 @@
     --dp-info-text:#bfdbfe;
     --dp-info-border:#1e40af;
 }
+
+.disbursements-page,
+.disbursements-page * {
+    box-sizing:border-box;
+}
+
 .disbursements-page .dp-card {
     min-width:0;
     overflow:hidden;
@@ -150,251 +254,756 @@
     border-radius:9px;
     background:var(--dp-surface);
 }
+
 .dp-muted {color:var(--dp-muted)}
+
 .dp-stats {
     display:grid;
     grid-template-columns:repeat(4,minmax(0,1fr));
     gap:14px;
 }
+
 .dp-stat {padding:16px}
+
 .dp-stat-top {
     display:flex;
     align-items:center;
     justify-content:space-between;
     gap:10px;
 }
-.dp-stat-label {color:var(--dp-muted);font-size:11px;font-weight:700}
+
+.dp-stat-label {
+    color:var(--dp-muted);
+    font-size:11px;
+    font-weight:700;
+}
+
 .dp-stat-icon {
-    display:flex;width:32px;height:32px;flex-shrink:0;
-    align-items:center;justify-content:center;
-    border:1px solid var(--dp-border);border-radius:7px;
-    background:var(--dp-icon-bg);color:var(--dp-primary);
+    display:flex;
+    width:32px;
+    height:32px;
+    flex-shrink:0;
+    align-items:center;
+    justify-content:center;
+    border:1px solid var(--dp-border);
+    border-radius:7px;
+    background:var(--dp-icon-bg);
+    color:var(--dp-primary);
 }
+
 .dark .dp-stat-icon {color:#bfdbfe}
-.dp-stat-icon-danger {background:var(--dp-danger-bg);border-color:var(--dp-danger-border);color:var(--dp-danger-text)}
-.dp-stat-icon-warning {background:var(--dp-warning-bg);border-color:var(--dp-warning-border);color:var(--dp-warning-text)}
-.dp-stat-icon-success {background:var(--dp-success-bg);border-color:var(--dp-success-border);color:var(--dp-success-text)}
-.dp-stat-value {margin-top:12px;font-size:25px;line-height:1.2;font-weight:800;letter-spacing:-.025em}
-.dp-stat-note {margin-top:5px;color:var(--dp-muted);font-size:10.5px;font-weight:600}
+
+.dp-stat-icon-danger {
+    background:var(--dp-danger-bg);
+    border-color:var(--dp-danger-border);
+    color:var(--dp-danger-text);
+}
+
+.dp-stat-icon-warning {
+    background:var(--dp-warning-bg);
+    border-color:var(--dp-warning-border);
+    color:var(--dp-warning-text);
+}
+
+.dp-stat-icon-success {
+    background:var(--dp-success-bg);
+    border-color:var(--dp-success-border);
+    color:var(--dp-success-text);
+}
+
+.dp-stat-value {
+    margin-top:12px;
+    font-size:25px;
+    line-height:1.2;
+    font-weight:800;
+    letter-spacing:-.025em;
+    overflow-wrap:anywhere;
+}
+
+.dp-stat-note {
+    margin-top:5px;
+    color:var(--dp-muted);
+    font-size:10.5px;
+    font-weight:600;
+}
+
 .dp-tabs {
-    display:flex;gap:4px;padding:0 14px;
-    border-bottom:1px solid var(--dp-border);overflow-x:auto;
+    display:flex;
+    gap:4px;
+    padding:0 14px;
+    border-bottom:1px solid var(--dp-border);
+    overflow-x:auto;
 }
+
 .dp-tab {
-    display:inline-flex;align-items:center;gap:8px;
-    padding:14px 12px 12px;border-bottom:2px solid transparent;
-    color:var(--dp-muted);font-size:12px;font-weight:700;
-    text-decoration:none;white-space:nowrap;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:14px 12px 12px;
+    border-bottom:2px solid transparent;
+    color:var(--dp-muted);
+    font-size:12px;
+    font-weight:700;
+    text-decoration:none;
+    white-space:nowrap;
 }
+
 .dp-tab:hover {color:var(--dp-text)}
-.dp-tab-active {border-bottom-color:var(--dp-primary);color:var(--dp-primary)}
-.dark .dp-tab-active {border-bottom-color:#93b4ff;color:#93b4ff}
-.dp-tab-count {
-    min-width:20px;padding:2px 7px;border-radius:999px;
-    background:var(--dp-icon-bg);color:var(--dp-primary);
-    font-size:10px;font-weight:800;text-align:center;
+
+.dp-tab-active {
+    border-bottom-color:var(--dp-primary);
+    color:var(--dp-primary);
 }
-.dp-tab-count-danger {background:var(--dp-danger-bg);color:var(--dp-danger-text)}
-.dp-toolbar,.dp-bulk {
-    display:flex;flex-wrap:wrap;align-items:center;
-    justify-content:space-between;gap:12px;
-    padding:13px 16px;border-bottom:1px solid var(--dp-border);
+
+.dark .dp-tab-active {
+    border-bottom-color:#93b4ff;
+    color:#93b4ff;
+}
+
+.dp-tab-count {
+    min-width:20px;
+    padding:2px 7px;
+    border-radius:999px;
+    background:var(--dp-icon-bg);
+    color:var(--dp-primary);
+    font-size:10px;
+    font-weight:800;
+    text-align:center;
+}
+
+.dp-tab-count-danger {
+    background:var(--dp-danger-bg);
+    color:var(--dp-danger-text);
+}
+
+.dp-toolbar,
+.dp-bulk {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:13px 16px;
+    border-bottom:1px solid var(--dp-border);
     background:var(--dp-soft);
 }
+
 .dp-toolbar-title {font-size:13px;font-weight:800}
 .dp-toolbar-desc {margin-top:3px;color:var(--dp-muted);font-size:11px}
 .dp-chips {display:flex;flex-wrap:wrap;gap:6px}
+
 .dp-chip {
-    padding:6px 11px;border:1px solid var(--dp-border);
-    border-radius:6px;background:var(--dp-surface);
-    color:var(--dp-muted);font-size:11px;font-weight:700;text-decoration:none;
+    padding:6px 11px;
+    border:1px solid var(--dp-border);
+    border-radius:6px;
+    background:var(--dp-surface);
+    color:var(--dp-muted);
+    font-size:11px;
+    font-weight:700;
+    text-decoration:none;
 }
-.dp-chip-active {border-color:var(--dp-primary);background:var(--dp-primary);color:white}
+
+.dp-chip-active {
+    border-color:var(--dp-primary);
+    background:var(--dp-primary);
+    color:white;
+}
+
 .dp-chip-active:hover {color:white}
-.dp-bulk-selection {display:flex;align-items:center;gap:12px}
+
+.dp-bulk-selection {
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
 .dp-bulk-count {font-size:12px;font-weight:800}
 .dp-bulk-total {margin-top:2px;color:var(--dp-muted);font-size:11px;font-weight:600}
-.dp-bulk-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.dp-section-header {padding:16px 18px;border-bottom:1px solid var(--dp-border)}
+
+.dp-bulk-controls {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+}
+
+.dp-section-header {
+    padding:16px 18px;
+    border-bottom:1px solid var(--dp-border);
+}
+
 .dp-section-title {font-size:13px;font-weight:800}
 .dp-section-description {margin-top:4px;color:var(--dp-muted);font-size:11px}
-.dp-table {width:100%;border-collapse:collapse;text-align:left}
+
+.dp-table {
+    width:100%;
+    border-collapse:collapse;
+    text-align:left;
+}
+
 .dp-table thead {background:var(--dp-table-head)}
+
 .dp-table th {
-    padding:11px 15px;color:#526987;font-size:10px;
-    font-weight:800;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap;
+    padding:11px 15px;
+    color:#526987;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:.045em;
+    text-transform:uppercase;
+    white-space:nowrap;
 }
+
 .dark .dp-table th {color:#a9bddb}
-.dp-table td {padding:12px 15px;border-top:1px solid var(--dp-border);font-size:11px;vertical-align:middle}
-.dp-table tbody tr:hover {background:var(--dp-table-hover)}
-.dp-row-failed {background:color-mix(in srgb,var(--dp-danger-bg) 55%,transparent)}
-.dp-cell-primary {font-size:11px;font-weight:800}
-.dp-cell-secondary {margin-top:4px;color:var(--dp-muted);font-size:10px;font-weight:600}
-.dp-amount {font-size:11px;font-weight:800;white-space:nowrap}
-.dp-check {width:16px;height:16px;accent-color:var(--dp-primary);cursor:pointer}
-.dp-check:disabled {cursor:not-allowed;opacity:.4}
-.dp-pill {
-    display:inline-flex;width:fit-content;align-items:center;gap:5px;
-    padding:5px 8px;border:1px solid var(--dp-border);
-    border-radius:6px;font-size:10px;font-weight:800;white-space:nowrap;
+
+.dp-table td {
+    padding:12px 15px;
+    border-top:1px solid var(--dp-border);
+    font-size:11px;
+    vertical-align:middle;
 }
-.dp-pill-success {border-color:var(--dp-success-border);background:var(--dp-success-bg);color:var(--dp-success-text)}
-.dp-pill-danger {border-color:var(--dp-danger-border);background:var(--dp-danger-bg);color:var(--dp-danger-text)}
-.dp-pill-warning {border-color:var(--dp-warning-border);background:var(--dp-warning-bg);color:var(--dp-warning-text)}
-.dp-pill-info {border-color:var(--dp-info-border);background:var(--dp-info-bg);color:var(--dp-info-text)}
+
+.dp-table tbody tr:hover {background:var(--dp-table-hover)}
+
+.dp-row-failed {
+    background:color-mix(in srgb,var(--dp-danger-bg) 55%,transparent);
+}
+
+.dp-cell-primary {font-size:11px;font-weight:800}
+
+.dp-cell-secondary {
+    margin-top:4px;
+    color:var(--dp-muted);
+    font-size:10px;
+    font-weight:600;
+}
+
+.dp-amount {font-size:11px;font-weight:800;white-space:nowrap}
+
+.dp-check {
+    width:16px;
+    height:16px;
+    accent-color:var(--dp-primary);
+    cursor:pointer;
+}
+
+.dp-check:disabled {cursor:not-allowed;opacity:.4}
+
+.dp-pill {
+    display:inline-flex;
+    width:fit-content;
+    align-items:center;
+    gap:5px;
+    padding:5px 8px;
+    border:1px solid var(--dp-border);
+    border-radius:6px;
+    font-size:10px;
+    font-weight:800;
+    white-space:nowrap;
+}
+
+.dp-pill-success {
+    border-color:var(--dp-success-border);
+    background:var(--dp-success-bg);
+    color:var(--dp-success-text);
+}
+
+.dp-pill-danger {
+    border-color:var(--dp-danger-border);
+    background:var(--dp-danger-bg);
+    color:var(--dp-danger-text);
+}
+
+.dp-pill-warning {
+    border-color:var(--dp-warning-border);
+    background:var(--dp-warning-bg);
+    color:var(--dp-warning-text);
+}
+
+.dp-pill-info {
+    border-color:var(--dp-info-border);
+    background:var(--dp-info-bg);
+    color:var(--dp-info-text);
+}
+
 .dp-reason {max-width:330px;white-space:normal}
 .dp-reason-title {color:var(--dp-danger-text);font-size:11px;font-weight:800}
 .dp-reason-text {margin-top:3px;color:var(--dp-muted);font-size:10.5px;line-height:1.55}
 .dp-reason-code {margin-top:4px;color:var(--dp-muted);font-size:10px;font-weight:600}
+
 .dp-field-label {
-    display:block;margin-bottom:5px;color:var(--dp-muted);
-    font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+    display:block;
+    margin-bottom:5px;
+    color:var(--dp-muted);
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.03em;
+    text-transform:uppercase;
 }
+
 .dp-input {
-    min-height:38px;padding:7px 10px;border:1px solid var(--dp-field-border);
-    border-radius:6px;outline:none;background:var(--dp-input);
-    color:var(--dp-text);font-family:inherit;font-size:12px;
+    min-height:38px;
+    padding:7px 10px;
+    border:1px solid var(--dp-field-border);
+    border-radius:6px;
+    outline:none;
+    background:var(--dp-input);
+    color:var(--dp-text);
+    font-family:inherit;
+    font-size:12px;
 }
+
 .dp-input:focus {border-color:var(--dp-primary)}
+
 .dp-btn {
-    display:inline-flex;min-height:33px;align-items:center;justify-content:center;
-    gap:6px;padding:7px 12px;border:1px solid var(--dp-primary);
-    border-radius:6px;background:var(--dp-primary);color:#fff;
-    font-family:inherit;font-size:11px;font-weight:800;
-    text-decoration:none;white-space:nowrap;cursor:pointer;
+    display:inline-flex;
+    min-height:33px;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    padding:7px 12px;
+    border:1px solid var(--dp-primary);
+    border-radius:6px;
+    background:var(--dp-primary);
+    color:#fff;
+    font-family:inherit;
+    font-size:11px;
+    font-weight:800;
+    text-decoration:none;
+    white-space:nowrap;
+    cursor:pointer;
 }
-.dp-btn:hover:not(:disabled) {border-color:var(--dp-primary-hover);background:var(--dp-primary-hover)}
+
+.dp-btn:hover:not(:disabled) {
+    border-color:var(--dp-primary-hover);
+    background:var(--dp-primary-hover);
+}
+
 .dp-btn:disabled {cursor:not-allowed;opacity:.45}
-.dp-btn-success {border-color:#15803d;background:#15803d}
-.dp-btn-success:hover:not(:disabled) {border-color:#166534;background:#166534}
-.dp-btn-outline {border-color:var(--dp-field-border);background:var(--dp-surface);color:var(--dp-text)}
-.dp-btn-outline:hover:not(:disabled) {border-color:var(--dp-primary);background:var(--dp-icon-bg)}
-.dp-btn-retry {border-color:var(--dp-danger-border);background:var(--dp-surface);color:var(--dp-danger-text)}
-.dp-btn-retry:hover:not(:disabled) {border-color:var(--dp-danger-text);background:var(--dp-danger-bg)}
-.dp-actions {display:inline-flex;align-items:center;justify-content:flex-end;gap:7px}
-.dp-alert {padding:11px 14px;border:1px solid;border-radius:7px;font-size:11px;line-height:1.6}
-.dp-alert-success {border-color:var(--dp-success-border);background:var(--dp-success-bg);color:var(--dp-success-text)}
-.dp-alert-error {border-color:var(--dp-danger-border);background:var(--dp-danger-bg);color:var(--dp-danger-text)}
-.dp-alert-info {border-color:var(--dp-info-border);background:var(--dp-info-bg);color:var(--dp-info-text)}
-.dp-alert-warning {border-color:var(--dp-warning-border);background:var(--dp-warning-bg);color:var(--dp-warning-text)}
-.dp-alert-inline {margin:14px 16px 0}
-.dp-batch-list {margin-top:8px;padding-left:16px;list-style:disc}
-.dp-empty {padding:40px 20px;text-align:center}
-.dp-empty-icon {
-    display:flex;width:48px;height:48px;align-items:center;justify-content:center;
-    margin:0 auto;border:1px solid var(--dp-border);border-radius:8px;
-    background:var(--dp-icon-bg);color:var(--dp-primary);
+
+.dp-btn-success {
+    border-color:#15803d;
+    background:#15803d;
 }
+
+.dp-btn-success:hover:not(:disabled) {
+    border-color:#166534;
+    background:#166534;
+}
+
+.dp-btn-outline {
+    border-color:var(--dp-field-border);
+    background:var(--dp-surface);
+    color:var(--dp-text);
+}
+
+.dp-btn-outline:hover:not(:disabled) {
+    border-color:var(--dp-primary);
+    background:var(--dp-icon-bg);
+}
+
+.dp-btn-retry {
+    border-color:var(--dp-danger-border);
+    background:var(--dp-surface);
+    color:var(--dp-danger-text);
+}
+
+.dp-btn-retry:hover:not(:disabled) {
+    border-color:var(--dp-danger-text);
+    background:var(--dp-danger-bg);
+}
+
+.dp-actions {
+    display:inline-flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:7px;
+}
+
+.dp-alert {
+    padding:11px 14px;
+    border:1px solid;
+    border-radius:7px;
+    font-size:11px;
+    line-height:1.6;
+}
+
+.dp-alert-success {
+    border-color:var(--dp-success-border);
+    background:var(--dp-success-bg);
+    color:var(--dp-success-text);
+}
+
+.dp-alert-error {
+    border-color:var(--dp-danger-border);
+    background:var(--dp-danger-bg);
+    color:var(--dp-danger-text);
+}
+
+.dp-alert-info {
+    border-color:var(--dp-info-border);
+    background:var(--dp-info-bg);
+    color:var(--dp-info-text);
+}
+
+.dp-alert-warning {
+    border-color:var(--dp-warning-border);
+    background:var(--dp-warning-bg);
+    color:var(--dp-warning-text);
+}
+
+.dp-batch-list {
+    margin-top:8px;
+    padding-left:16px;
+    list-style:disc;
+}
+
+.dp-empty {
+    padding:40px 20px;
+    text-align:center;
+}
+
+.dp-empty-icon {
+    display:flex;
+    width:48px;
+    height:48px;
+    align-items:center;
+    justify-content:center;
+    margin:0 auto;
+    border:1px solid var(--dp-border);
+    border-radius:8px;
+    background:var(--dp-icon-bg);
+    color:var(--dp-primary);
+}
+
 .dp-empty-title {margin-top:13px;font-size:12px;font-weight:800}
-.dp-empty-description {max-width:390px;margin:6px auto 0;color:var(--dp-muted);font-size:11px;line-height:1.6}
-.dp-pagination {padding:13px 17px;border-top:1px solid var(--dp-border)}
-.dp-pagination nav {display:flex;align-items:center;justify-content:space-between;gap:10px}
+
+.dp-empty-description {
+    max-width:390px;
+    margin:6px auto 0;
+    color:var(--dp-muted);
+    font-size:11px;
+    line-height:1.6;
+}
+
+.dp-pagination {
+    padding:13px 17px;
+    border-top:1px solid var(--dp-border);
+}
+
+.dp-pagination nav {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+}
+
 .dp-pagination svg {width:16px;height:16px}
-@media(max-width:1024px) {.dp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* =========================================================
+   DISMISSIBLE FLASH / VALIDATION POPUP
+========================================================= */
+
+.dp-flash-overlay {
+    position:fixed;
+    inset:0;
+    z-index:99999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:rgba(15,23,42,.58);
+    backdrop-filter:blur(3px);
+    -webkit-backdrop-filter:blur(3px);
+}
+
+.dp-flash-overlay[x-cloak] {
+    display:none !important;
+}
+
+.dp-flash-modal {
+    width:100%;
+    max-width:450px;
+    max-height:calc(100vh - 40px);
+    overflow-y:auto;
+    border:1px solid #d6dfed;
+    border-radius:10px;
+    background:#fff;
+    color:#243653;
+    box-shadow:0 18px 55px rgba(15,23,42,.22);
+}
+
+.dark .dp-flash-modal {
+    border-color:#34445e;
+    background:#172338;
+    color:#e2eaf7;
+}
+
+.dp-flash-header {
+    display:flex;
+    align-items:flex-start;
+    gap:13px;
+    padding:20px 20px 15px;
+}
+
+.dp-flash-icon {
+    display:flex;
+    width:42px;
+    height:42px;
+    flex:0 0 42px;
+    align-items:center;
+    justify-content:center;
+    border-radius:8px;
+    font-size:17px;
+}
+
+.dp-flash-success .dp-flash-icon {
+    background:#e5f5eb;
+    color:#187343;
+}
+
+.dp-flash-error .dp-flash-icon {
+    background:#fee9e9;
+    color:#b42318;
+}
+
+.dp-flash-warning .dp-flash-icon {
+    background:#fff4dc;
+    color:#95600c;
+}
+
+.dp-flash-info .dp-flash-icon {
+    background:#e7efff;
+    color:#2454a6;
+}
+
+.dark .dp-flash-success .dp-flash-icon {
+    background:#173c2d;
+    color:#86d9a9;
+}
+
+.dark .dp-flash-error .dp-flash-icon {
+    background:#4b2227;
+    color:#fca5a5;
+}
+
+.dark .dp-flash-warning .dp-flash-icon {
+    background:#493819;
+    color:#f5ca72;
+}
+
+.dark .dp-flash-info .dp-flash-icon {
+    background:#1c345b;
+    color:#9bbcff;
+}
+
+.dp-flash-heading-wrap {
+    min-width:0;
+    flex:1;
+}
+
+.dp-flash-title {
+    margin:0;
+    font-size:15px;
+    line-height:1.4;
+    font-weight:750;
+    color:#1e293b;
+}
+
+.dark .dp-flash-title {color:#e2eaf7}
+
+.dp-flash-subtitle {
+    margin:5px 0 0;
+    color:#64748b;
+    font-size:11px;
+    line-height:1.6;
+}
+
+.dark .dp-flash-subtitle {color:#9aacc6}
+
+.dp-flash-dismiss {
+    display:inline-flex;
+    width:30px;
+    height:30px;
+    flex:0 0 30px;
+    align-items:center;
+    justify-content:center;
+    margin:-5px -5px 0 0;
+    border:0;
+    border-radius:6px;
+    background:transparent;
+    color:#64748b;
+    cursor:pointer;
+    transition:background .15s ease,color .15s ease;
+}
+
+.dp-flash-dismiss:hover {
+    background:#f1f5f9;
+    color:#1e293b;
+}
+
+.dark .dp-flash-dismiss:hover {
+    background:#263650;
+    color:#fff;
+}
+
+.dp-flash-content {
+    padding:0 20px 18px;
+}
+
+.dp-flash-list {
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin:0;
+    padding:0;
+    list-style:none;
+}
+
+.dp-flash-message {
+    padding:10px 12px;
+    border:1px solid #e2e8f0;
+    border-radius:6px;
+    background:#f8fafc;
+    color:#334155;
+    font-size:12px;
+    line-height:1.65;
+    overflow-wrap:anywhere;
+}
+
+.dp-flash-success .dp-flash-message {
+    border-color:#c8e8d4;
+    background:#f0faf4;
+    color:#17633b;
+}
+
+.dp-flash-error .dp-flash-message {
+    border-color:#f3cccc;
+    background:#fff5f5;
+    color:#9f2525;
+}
+
+.dp-flash-warning .dp-flash-message {
+    border-color:#fde68a;
+    background:#fffbeb;
+    color:#92400e;
+}
+
+.dp-flash-info .dp-flash-message {
+    border-color:#bfdbfe;
+    background:#eff6ff;
+    color:#1e40af;
+}
+
+.dark .dp-flash-message {
+    border-color:#34445e;
+    background:#202e45;
+    color:#d5dfef;
+}
+
+.dark .dp-flash-success .dp-flash-message {
+    border-color:#285640;
+    background:#173c2d;
+    color:#b3ebc9;
+}
+
+.dark .dp-flash-error .dp-flash-message {
+    border-color:#63343a;
+    background:#4b2227;
+    color:#fecaca;
+}
+
+.dark .dp-flash-warning .dp-flash-message {
+    border-color:#65502b;
+    background:#302819;
+    color:#fcd34d;
+}
+
+.dark .dp-flash-info .dp-flash-message {
+    border-color:#1e40af;
+    background:#172554;
+    color:#bfdbfe;
+}
+
+.dp-flash-footer {
+    display:flex;
+    justify-content:flex-end;
+    padding:14px 20px 18px;
+    border-top:1px solid #e2e8f0;
+}
+
+.dark .dp-flash-footer {border-color:#34445e}
+
+.dp-flash-close {
+    display:inline-flex;
+    min-height:36px;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    padding:8px 17px;
+    border:1px solid #1e3a8a;
+    border-radius:6px;
+    background:#1e3a8a;
+    color:#fff;
+    font-size:11px;
+    font-weight:750;
+    cursor:pointer;
+    transition:background .15s ease,border-color .15s ease;
+}
+
+.dp-flash-close:hover {
+    border-color:#172f70;
+    background:#172f70;
+}
+
+.dp-flash-success .dp-flash-close {
+    border-color:#187343;
+    background:#187343;
+}
+
+.dp-flash-success .dp-flash-close:hover {
+    border-color:#125b34;
+    background:#125b34;
+}
+
+.dp-flash-error .dp-flash-close {
+    border-color:#b42318;
+    background:#b42318;
+}
+
+.dp-flash-error .dp-flash-close:hover {
+    border-color:#921d14;
+    background:#921d14;
+}
+
+.dp-flash-warning .dp-flash-close {
+    border-color:#95600c;
+    background:#95600c;
+}
+
+.dp-flash-warning .dp-flash-close:hover {
+    border-color:#754a08;
+    background:#754a08;
+}
+
+@media(max-width:1024px) {
+    .dp-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 @media(max-width:640px) {
-    .dp-stat-value{font-size:21px}
-    .dp-table th,.dp-table td{padding:10px 12px}
-    .dp-bulk-controls{width:100%}
-    .dp-bulk-controls .dp-btn{width:100%}
+    .dp-stat-value {font-size:21px}
+    .dp-table th,.dp-table td {padding:10px 12px}
+    .dp-bulk-controls {width:100%}
+    .dp-bulk-controls .dp-btn {width:100%}
+
+    .dp-flash-overlay {padding:14px}
+    .dp-flash-modal {max-height:calc(100vh - 28px)}
+    .dp-flash-header {padding:17px 16px 13px}
+    .dp-flash-content {padding:0 16px 15px}
+    .dp-flash-footer {padding:12px 16px 15px}
 }
 </style>
 
 <div class="disbursements-page mx-auto max-w-7xl space-y-5">
-
-    {{-- FLASH MESSAGES --}}
-    @foreach(['success', 'error', 'warning', 'info'] as $messageType)
-        @if(session($messageType))
-            <div class="dp-alert dp-alert-{{ $messageType }}">
-                {{ session($messageType) }}
-            </div>
-        @endif
-    @endforeach
-
-    {{-- BULK RESULT --}}
-    @if(session('bulk_result'))
-        @php $bulk = session('bulk_result'); @endphp
-
-        <div class="dp-alert {{ ($bulk['failed'] ?? 0) > 0 || ($bulk['skipped'] ?? 0) > 0 ? 'dp-alert-warning' : 'dp-alert-success' }}">
-            <p class="font-extrabold">Bulk disbursement submitted</p>
-            <p>
-                {{ $bulk['submitted'] ?? 0 }} sent to M-Pesa,
-                {{ $bulk['failed'] ?? 0 }} could not be submitted,
-                {{ $bulk['skipped'] ?? 0 }} skipped.
-                Check the M-Pesa payouts tab for Safaricom's final results.
-            </p>
-
-            @if(!empty($bulk['messages']))
-                <ul class="dp-batch-list">
-                    @foreach($bulk['messages'] as $message)
-                        <li>{{ $message }}</li>
-                    @endforeach
-                </ul>
-            @endif
-        </div>
-    @endif
-
-    {{-- VALIDATION ERRORS --}}
-    @if($errors->any())
-        <div class="dp-alert dp-alert-error">
-            <p class="font-extrabold">Please correct the following:</p>
-            <ul class="dp-batch-list">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- SUMMARY CARDS --}}
-    <div class="dp-stats">
-
-        <div class="dp-card dp-stat">
-            <div class="dp-stat-top">
-                <span class="dp-stat-label">Pending disbursement</span>
-                <span class="dp-stat-icon"><i data-lucide="wallet" class="h-4 w-4"></i></span>
-            </div>
-            <p class="dp-stat-value">{{ number_format($stats['pending_count']) }}</p>
-            <p class="dp-stat-note">
-                {{ $stats['pending_amount'] !== null ? $money($stats['pending_amount']) : 'Approved loans awaiting funds' }}
-            </p>
-        </div>
-
-        <div class="dp-card dp-stat">
-            <div class="dp-stat-top">
-                <span class="dp-stat-label">Processing</span>
-                <span class="dp-stat-icon dp-stat-icon-warning"><i data-lucide="loader" class="h-4 w-4"></i></span>
-            </div>
-            <p class="dp-stat-value">{{ number_format($stats['processing_count']) }}</p>
-            <p class="dp-stat-note">
-                {{ $stats['processing_amount'] !== null ? $money($stats['processing_amount']) : 'Waiting for Safaricom result' }}
-            </p>
-        </div>
-
-        <div class="dp-card dp-stat">
-            <div class="dp-stat-top">
-                <span class="dp-stat-label">Failed payouts</span>
-                <span class="dp-stat-icon dp-stat-icon-danger"><i data-lucide="alert-triangle" class="h-4 w-4"></i></span>
-            </div>
-            <p class="dp-stat-value">{{ number_format($stats['failed_count']) }}</p>
-            <p class="dp-stat-note">
-                {{ $stats['failed_amount'] !== null ? $money($stats['failed_amount']) : 'Need review or retry' }}
-            </p>
-        </div>
-
-        <div class="dp-card dp-stat">
-            <div class="dp-stat-top">
-                <span class="dp-stat-label">Disbursed</span>
-                <span class="dp-stat-icon dp-stat-icon-success"><i data-lucide="check-circle-2" class="h-4 w-4"></i></span>
-            </div>
-            <p class="dp-stat-value">
-                {{ $stats['disbursed_count'] !== null ? number_format($stats['disbursed_count']) : number_format($disbursements->total()) }}
-            </p>
-            <p class="dp-stat-note">
-                {{ $stats['disbursed_amount'] !== null ? $money($stats['disbursed_amount']) : 'Completed disbursements' }}
-            </p>
-        </div>
-
-    </div>
 
     {{-- MAIN PANEL --}}
     <section class="dp-card">
@@ -429,7 +1038,7 @@
         @if($tab === 'pending')
 
             @if(!$canDisburse)
-                <div class="dp-alert dp-alert-warning dp-alert-inline">
+                <div class="dp-alert dp-alert-warning" style="margin:14px 16px 0">
                     You can view approved loans, but you do not have permission to initiate disbursements.
                 </div>
             @endif
@@ -932,6 +1541,111 @@
     </section>
 </div>
 
+{{-- =========================================================
+     DISMISSIBLE FLASH / VALIDATION POPUP
+========================================================= --}}
+
+@if($dpModalOpen)
+
+    <div
+        x-data="{ open: true }"
+        x-cloak
+        x-show="open"
+        x-transition.opacity.duration.200ms
+        @keydown.escape.window="open = false"
+        @click.self="open = false"
+        class="dp-flash-overlay"
+        role="presentation"
+    >
+
+        <div
+            x-show="open"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+            class="dp-flash-modal dp-flash-{{ $dpModalType }}"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dp-flash-title"
+            @click.stop
+        >
+
+            <div class="dp-flash-header">
+
+                <div class="dp-flash-icon">
+                    @if($dpModalType === 'success')
+                        <i class="fa-solid fa-check"></i>
+                    @elseif($dpModalType === 'warning')
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    @elseif($dpModalType === 'info')
+                        <i class="fa-solid fa-circle-info"></i>
+                    @else
+                        <i class="fa-solid fa-exclamation"></i>
+                    @endif
+                </div>
+
+                <div class="dp-flash-heading-wrap">
+
+                    <h2 id="dp-flash-title" class="dp-flash-title">
+                        {{ $dpModalMeta['title'] }}
+                    </h2>
+
+                    <p class="dp-flash-subtitle">
+                        {{ $dpModalMeta['subtitle'] }}
+                    </p>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="dp-flash-dismiss"
+                    @click="open = false"
+                    aria-label="Close notification"
+                    title="Close"
+                >
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <div class="dp-flash-content">
+
+                <ul class="dp-flash-list">
+
+                    @foreach($dpModalMessages as $message)
+
+                        <li class="dp-flash-message">
+                            {{ $message }}
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+            <div class="dp-flash-footer">
+
+                <button
+                    type="button"
+                    class="dp-flash-close"
+                    @click="open = false"
+                >
+                    <i class="fa-solid fa-check"></i>
+                    Close
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+@endif
+
 {{-- BULK SELECTION --}}
 <script>
 (function () {
@@ -1036,4 +1750,5 @@
     update();
 })();
 </script>
+
 @endsection

@@ -855,4 +855,128 @@
 
 </div>
 
+
+{{-- LEND-AXIS SUCCESS / ERROR MESSAGE MODAL --}}
+@php
+    $modalSuccess = session('success') ?? session('status');
+    $modalError = session('error') ?? session('danger');
+    $modalValidationErrors = $errors->all();
+    $modalType = $modalError || count($modalValidationErrors) ? 'error' : 'success';
+    $modalMessage = $modalError ?: $modalSuccess;
+@endphp
+
+<style>
+    .la-message-overlay {
+        position: fixed; inset: 0; z-index: 99999;
+        display: flex; align-items: center; justify-content: center;
+        padding: 18px; background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(3px);
+    }
+    .la-message-dialog {
+        width: 100%; max-width: 430px; overflow: hidden;
+        border: 1px solid #dbe3ef; border-radius: 12px;
+        background: #fff; color: #1e293b;
+        box-shadow: 0 22px 65px rgba(15, 23, 42, .24);
+        animation: laMessageIn .18s ease-out;
+    }
+    .dark .la-message-dialog {
+        border-color: #334155; background: #172338; color: #e2eaf7;
+        box-shadow: 0 22px 65px rgba(0, 0, 0, .42);
+    }
+    .la-message-top { padding: 25px 25px 18px; text-align: center; }
+    .la-message-icon {
+        display: flex; width: 54px; height: 54px; margin: 0 auto 14px;
+        align-items: center; justify-content: center; border-radius: 50%;
+        font-size: 23px;
+    }
+    .la-message-dialog.is-success .la-message-icon { background: #e5f5ec; color: #187342; }
+    .la-message-dialog.is-error .la-message-icon { background: #fee9e9; color: #b42318; }
+    .dark .la-message-dialog.is-success .la-message-icon { background: #153c2b; color: #75d6a0; }
+    .dark .la-message-dialog.is-error .la-message-icon { background: #4b2227; color: #fca5a5; }
+    .la-message-title { margin: 0; font-size: 17px; font-weight: 800; color: #1e3a8a; }
+    .dark .la-message-title { color: #b0c7ff; }
+    .la-message-text { margin: 8px 0 0; color: #526987; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+    .dark .la-message-text { color: #aabbd3; }
+    .la-message-errors {
+        max-height: 180px; overflow: auto; margin: 16px 20px 0; padding: 12px 14px;
+        border: 1px solid #f1cccc; border-radius: 7px; background: #fff7f7;
+        color: #a52b2b; font-size: 11px; line-height: 1.6; text-align: left;
+    }
+    .dark .la-message-errors { border-color: #63343a; background: #2a1c25; color: #fca5a5; }
+    .la-message-errors ul { margin: 0; padding-left: 18px; list-style: disc; }
+    .la-message-footer { padding: 0 25px 23px; }
+    .la-message-close {
+        display: inline-flex; width: 100%; min-height: 39px; align-items: center; justify-content: center;
+        border: 1px solid #1e3a8a; border-radius: 7px; background: #1e3a8a;
+        color: #fff; font-size: 12px; font-weight: 750; cursor: pointer; transition: background .15s ease;
+    }
+    .la-message-close:hover { background: #172f70; }
+    .la-message-dialog.is-error .la-message-close { border-color: #b42318; background: #b42318; }
+    .la-message-dialog.is-error .la-message-close:hover { background: #921d15; }
+    @keyframes laMessageIn { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .la-message-dialog { animation: none; } }
+</style>
+
+<div id="laMessageModal" class="la-message-overlay" style="display:none"
+     role="presentation" aria-hidden="true">
+    <section class="la-message-dialog {{ $modalType === 'error' ? 'is-error' : 'is-success' }}"
+             role="alertdialog" aria-modal="true" aria-labelledby="laMessageTitle"
+             aria-describedby="laMessageText">
+        <div class="la-message-top">
+            <div class="la-message-icon" aria-hidden="true">
+                <i class="fa-solid {{ $modalType === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check' }}"></i>
+            </div>
+            <h2 id="laMessageTitle" class="la-message-title">
+                {{ $modalType === 'error' ? 'Action could not be completed' : 'Success' }}
+            </h2>
+            <p id="laMessageText" class="la-message-text">
+                {{ $modalMessage ?: ($modalType === 'error' ? 'Please review the errors below and try again.' : 'Your request was completed successfully.') }}
+            </p>
+        </div>
+
+        @if(count($modalValidationErrors))
+            <div class="la-message-errors">
+                <ul>
+                    @foreach($modalValidationErrors as $modalValidationError)
+                        <li>{{ $modalValidationError }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div class="la-message-footer">
+            <button type="button" class="la-message-close" onclick="window.closeLaMessageModal()">
+                {{ $modalType === 'error' ? 'Review and continue' : 'Continue' }}
+            </button>
+        </div>
+    </section>
+</div>
+
+<script>
+    (function () {
+        const modal = document.getElementById('laMessageModal');
+        if (!modal) return;
+
+        window.closeLaMessageModal = function () {
+            modal.style.display = 'none';
+            modal.setAttribute('aria-hidden', 'true');
+        };
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && modal.style.display !== 'none') {
+                window.closeLaMessageModal();
+            }
+        });
+
+        const shouldShow = @json((bool) $modalMessage || count($modalValidationErrors));
+        if (shouldShow) {
+            modal.style.display = 'flex';
+            modal.setAttribute('aria-hidden', 'false');
+            setTimeout(function () {
+                const closeButton = modal.querySelector('.la-message-close');
+                if (closeButton) closeButton.focus();
+            }, 40);
+        }
+    })();
+</script>
 @endsection

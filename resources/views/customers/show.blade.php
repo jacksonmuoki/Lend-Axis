@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Customer Profile')
@@ -22,6 +23,75 @@
     $customerStatusClass = $isBlacklisted
         ? 'lr-status-rejected'
         : ($isActive ? 'lr-status-approved' : 'lr-status-neutral');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Feedback Modal
+    |--------------------------------------------------------------------------
+    */
+
+    $customerSuccessMessage = session('success');
+    $customerErrorMessage = session('error');
+    $customerWarningMessage = session('warning');
+    $customerInfoMessage = session('info');
+
+    $customerValidationMessages = $errors->all();
+
+    $customerHasValidationErrors = count($customerValidationMessages) > 0;
+    $customerHasError = filled($customerErrorMessage);
+    $customerHasWarning = filled($customerWarningMessage);
+    $customerHasInfo = filled($customerInfoMessage);
+    $customerHasSuccess = filled($customerSuccessMessage);
+
+    $customerShowFeedback =
+        $customerHasValidationErrors
+        || $customerHasError
+        || $customerHasWarning
+        || $customerHasInfo
+        || $customerHasSuccess;
+
+    $customerFeedbackMessages = [];
+
+    /*
+     * Priority:
+     * Validation errors / errors > warning > info > success
+     */
+
+    if ($customerHasValidationErrors || $customerHasError) {
+        $customerFeedbackType = 'error';
+        $customerFeedbackTitle = 'Something went wrong';
+        $customerFeedbackSubtitle = 'Please review the following message(s).';
+
+        if (filled($customerErrorMessage)) {
+            $customerFeedbackMessages[] = $customerErrorMessage;
+        }
+
+        foreach ($customerValidationMessages as $validationMessage) {
+            $customerFeedbackMessages[] = $validationMessage;
+        }
+    } elseif ($customerHasWarning) {
+        $customerFeedbackType = 'warning';
+        $customerFeedbackTitle = 'Attention required';
+        $customerFeedbackSubtitle = 'Please review the information below.';
+        $customerFeedbackMessages[] = $customerWarningMessage;
+    } elseif ($customerHasInfo) {
+        $customerFeedbackType = 'info';
+        $customerFeedbackTitle = 'Information';
+        $customerFeedbackSubtitle = 'Please review the message below.';
+        $customerFeedbackMessages[] = $customerInfoMessage;
+    } else {
+        $customerFeedbackType = 'success';
+        $customerFeedbackTitle = 'Success!';
+        $customerFeedbackSubtitle = 'Your request has been completed successfully.';
+        $customerFeedbackMessages[] = $customerSuccessMessage;
+    }
+
+    $customerFeedbackMessages = array_values(
+        array_filter(
+            $customerFeedbackMessages,
+            fn ($message) => filled($message)
+        )
+    );
 @endphp
 
 <style>
@@ -122,7 +192,7 @@
         color: #bfdbfe;
     }
 
-    /* Detail fields - matched to las-detail */
+    /* Detail fields */
 
     .customer-profile .lr-field {
         min-width: 0;
@@ -507,7 +577,518 @@
         overflow-wrap: anywhere;
     }
 
-    /* Responsive */
+    /* =========================================
+       FEEDBACK MODAL
+    ========================================= */
+
+    .customer-feedback-overlay[hidden] {
+        display: none !important;
+    }
+
+    .customer-feedback-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .66);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity .22s ease, visibility .22s ease;
+    }
+
+    .customer-feedback-overlay.is-open {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .customer-feedback-modal {
+        position: relative;
+        isolation: isolate;
+        width: 100%;
+        max-width: 430px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 1px solid #d6dfed;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #243653;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .30);
+        opacity: 0;
+        transform: translateY(15px) scale(.96);
+        transition: opacity .25s ease, transform .25s ease;
+    }
+
+    .customer-feedback-overlay.is-open .customer-feedback-modal {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    .customer-feedback-modal.success {
+        border-color: #bbf7d0;
+    }
+
+    .customer-feedback-modal.error {
+        border-color: #fecaca;
+    }
+
+    .customer-feedback-modal.warning {
+        border-color: #fde68a;
+    }
+
+    .customer-feedback-modal.info {
+        border-color: #bfdbfe;
+    }
+
+    .customer-feedback-header {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 20px 21px 16px;
+        border-bottom: 1px solid #e5eaf2;
+    }
+
+    .customer-feedback-icon {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        flex: 0 0 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+    }
+
+    .customer-feedback-icon.success {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .customer-feedback-icon.error {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .customer-feedback-icon.warning {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .customer-feedback-icon.info {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .customer-feedback-heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .customer-feedback-title {
+        font-size: 15px;
+        font-weight: 800;
+        line-height: 1.5;
+        color: #1e3a8a;
+    }
+
+    .customer-feedback-subtitle {
+        margin-top: 3px;
+        font-size: 11px;
+        line-height: 1.6;
+        color: #64748b;
+    }
+
+    .customer-feedback-body {
+        position: relative;
+        z-index: 2;
+        padding: 17px 21px 20px;
+        font-size: 12px;
+        line-height: 1.65;
+    }
+
+    .customer-feedback-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .customer-feedback-message {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        color: #334b70;
+        overflow-wrap: anywhere;
+    }
+
+    .customer-feedback-message-icon {
+        display: flex;
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+        align-items: center;
+        justify-content: center;
+        margin-top: 3px;
+    }
+
+    .customer-feedback-message-icon.error {
+        color: #dc2626;
+    }
+
+    .customer-feedback-message-icon.success {
+        color: #15803d;
+    }
+
+    .customer-feedback-message-icon.warning {
+        color: #b45309;
+    }
+
+    .customer-feedback-message-icon.info {
+        color: #1d4ed8;
+    }
+
+    .customer-feedback-footer {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        justify-content: center;
+        padding: 14px 21px;
+        border-top: 1px solid #e5eaf2;
+        background: #f3f6fc;
+    }
+
+    .customer-feedback-button {
+        min-width: 110px;
+        height: 37px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 18px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+
+    .customer-feedback-button:hover {
+        background: #172f70;
+        border-color: #172f70;
+        transform: translateY(-1px);
+    }
+
+    .customer-feedback-button:active {
+        transform: translateY(0);
+    }
+
+    .customer-feedback-button:focus-visible {
+        outline: 3px solid rgba(59, 130, 246, .45);
+        outline-offset: 3px;
+    }
+
+    /* =========================================
+       SUCCESS CELEBRATION
+    ========================================= */
+
+    .customer-feedback-celebration {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .customer-feedback-success-glow {
+        position: absolute;
+        top: -90px;
+        left: 50%;
+        width: 260px;
+        height: 230px;
+        border-radius: 50%;
+        background: radial-gradient(
+            circle,
+            rgba(134, 239, 172, .30) 0%,
+            rgba(187, 247, 208, .16) 38%,
+            transparent 72%
+        );
+        transform: translateX(-50%);
+        animation: customerSuccessGlow 1.1s ease-out both;
+    }
+
+    .customer-feedback-success-ring {
+        position: absolute;
+        top: 21px;
+        left: 21px;
+        width: 44px;
+        height: 44px;
+        border: 2px solid rgba(34, 197, 94, .35);
+        border-radius: 12px;
+        animation: customerSuccessRing .9s ease-out both;
+    }
+
+    .customer-feedback-success-ring.ring-two {
+        animation-delay: .16s;
+    }
+
+    .customer-feedback-confetti {
+        position: absolute;
+        top: 29px;
+        left: 45px;
+        width: 7px;
+        height: 12px;
+        border-radius: 2px;
+        background: #22c55e;
+        animation: customerConfettiBurst 1.15s cubic-bezier(.15, .7, .25, 1) both;
+    }
+
+    .customer-feedback-confetti:nth-child(3) {
+        left: 80px;
+        top: 18px;
+        background: #60a5fa;
+        animation-delay: .04s;
+    }
+
+    .customer-feedback-confetti:nth-child(4) {
+        left: 125px;
+        top: 33px;
+        background: #facc15;
+        animation-delay: .08s;
+    }
+
+    .customer-feedback-confetti:nth-child(5) {
+        left: 170px;
+        top: 17px;
+        background: #34d399;
+        animation-delay: .12s;
+    }
+
+    .customer-feedback-confetti:nth-child(6) {
+        left: 215px;
+        top: 30px;
+        background: #93c5fd;
+        animation-delay: .16s;
+    }
+
+    .customer-feedback-confetti:nth-child(7) {
+        left: 260px;
+        top: 18px;
+        background: #fbbf24;
+        animation-delay: .20s;
+    }
+
+    .customer-feedback-confetti:nth-child(8) {
+        left: 305px;
+        top: 34px;
+        background: #4ade80;
+        animation-delay: .24s;
+    }
+
+    .customer-feedback-confetti:nth-child(9) {
+        left: 350px;
+        top: 19px;
+        background: #60a5fa;
+        animation-delay: .28s;
+    }
+
+    /* Animated success icon */
+
+    .customer-feedback-icon.success {
+        animation: customerSuccessIcon .55s ease-out both;
+    }
+
+    .customer-feedback-icon.success svg {
+        animation: customerSuccessCheck .65s cubic-bezier(.18, .89, .32, 1.28) .15s both;
+    }
+
+    @keyframes customerSuccessGlow {
+        0% {
+            opacity: 0;
+            transform: translateX(-50%) scale(.5);
+        }
+
+        45% {
+            opacity: 1;
+        }
+
+        100% {
+            opacity: .65;
+            transform: translateX(-50%) scale(1.25);
+        }
+    }
+
+    @keyframes customerSuccessRing {
+        0% {
+            opacity: .8;
+            transform: scale(.7);
+        }
+
+        100% {
+            opacity: 0;
+            transform: scale(2.2);
+        }
+    }
+
+    @keyframes customerConfettiBurst {
+        0% {
+            opacity: 0;
+            transform: translateY(0) rotate(0deg) scale(.5);
+        }
+
+        15% {
+            opacity: 1;
+        }
+
+        75% {
+            opacity: .9;
+        }
+
+        100% {
+            opacity: 0;
+            transform: translateY(75px) rotate(230deg) scale(.85);
+        }
+    }
+
+    @keyframes customerSuccessCheck {
+        0% {
+            opacity: 0;
+            transform: scale(.3) rotate(-25deg);
+        }
+
+        65% {
+            opacity: 1;
+            transform: scale(1.25) rotate(5deg);
+        }
+
+        100% {
+            opacity: 1;
+            transform: scale(1) rotate(0);
+        }
+    }
+
+    @keyframes customerSuccessIcon {
+        0% {
+            opacity: 0;
+            transform: scale(.6);
+        }
+
+        65% {
+            opacity: 1;
+            transform: scale(1.12);
+        }
+
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* =========================================
+       DARK MODE
+    ========================================= */
+
+    .dark .customer-feedback-modal {
+        background: #1b2940;
+        color: #dbe5f4;
+        border-color: #354761;
+    }
+
+    .dark .customer-feedback-modal.success {
+        border-color: #166534;
+    }
+
+    .dark .customer-feedback-modal.error {
+        border-color: #991b1b;
+    }
+
+    .dark .customer-feedback-modal.warning {
+        border-color: #92400e;
+    }
+
+    .dark .customer-feedback-modal.info {
+        border-color: #1e40af;
+    }
+
+    .dark .customer-feedback-header,
+    .dark .customer-feedback-footer {
+        border-color: #354761;
+    }
+
+    .dark .customer-feedback-footer {
+        background: #17263c;
+    }
+
+    .dark .customer-feedback-title {
+        color: #bfdbfe;
+    }
+
+    .dark .customer-feedback-subtitle {
+        color: #94a3b8;
+    }
+
+    .dark .customer-feedback-message {
+        color: #d0dced;
+    }
+
+    .dark .customer-feedback-icon.success {
+        background: #052e16;
+        color: #86efac;
+    }
+
+    .dark .customer-feedback-icon.error {
+        background: #450a0a;
+        color: #fca5a5;
+    }
+
+    .dark .customer-feedback-icon.warning {
+        background: #451a03;
+        color: #fcd34d;
+    }
+
+    .dark .customer-feedback-icon.info {
+        background: #172554;
+        color: #93c5fd;
+    }
+
+    .dark .customer-feedback-message-icon.error {
+        color: #fca5a5;
+    }
+
+    .dark .customer-feedback-message-icon.success {
+        color: #86efac;
+    }
+
+    .dark .customer-feedback-message-icon.warning {
+        color: #fcd34d;
+    }
+
+    .dark .customer-feedback-message-icon.info {
+        color: #93c5fd;
+    }
+
+    .dark .customer-feedback-success-glow {
+        background: radial-gradient(
+            circle,
+            rgba(34, 197, 94, .20) 0%,
+            rgba(22, 101, 52, .12) 38%,
+            transparent 72%
+        );
+    }
+
+    /* =========================================
+       RESPONSIVE
+    ========================================= */
 
     @media (max-width: 768px) {
         .customer-profile .lr-section {
@@ -588,6 +1169,26 @@
         .customer-profile .lr-list-row {
             gap: 10px;
         }
+
+        .customer-feedback-overlay {
+            padding: 14px;
+        }
+
+        .customer-feedback-modal {
+            max-height: calc(100vh - 28px);
+        }
+
+        .customer-feedback-header {
+            padding: 16px;
+        }
+
+        .customer-feedback-body {
+            padding: 15px 16px 17px;
+        }
+
+        .customer-feedback-footer {
+            padding: 12px 16px;
+        }
     }
 
     @media (max-width: 380px) {
@@ -618,18 +1219,49 @@
         .customer-profile .lr-summary-meta-item .lr-field-value {
             font-size: 12px;
         }
+
+        .customer-feedback-icon {
+            width: 39px;
+            height: 39px;
+            flex-basis: 39px;
+        }
+    }
+
+    /* =========================================
+       ACCESSIBILITY: REDUCED MOTION
+    ========================================= */
+
+    @media (prefers-reduced-motion: reduce) {
+        .customer-feedback-overlay,
+        .customer-feedback-modal,
+        .customer-feedback-success-glow,
+        .customer-feedback-success-ring,
+        .customer-feedback-confetti,
+        .customer-feedback-icon.success,
+        .customer-feedback-icon.success svg,
+        .customer-feedback-button {
+            animation: none !important;
+            transition: none !important;
+        }
+
+        .customer-feedback-overlay {
+            opacity: 1;
+        }
+
+        .customer-feedback-modal {
+            opacity: 1;
+            transform: none;
+        }
+
+        .customer-feedback-icon.success,
+        .customer-feedback-icon.success svg {
+            opacity: 1;
+            transform: none;
+        }
     }
 </style>
 
 <div class="customer-profile mx-auto max-w-7xl space-y-5">
-
-    {{-- FLASH MESSAGE --}}
-    @if(session('success'))
-        <div class="lr-alert">
-            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
 
     {{-- CUSTOMER SUMMARY --}}
     <section class="lr-card lr-section">
@@ -683,7 +1315,7 @@
                 @endcan
             </div>
 
-            {{-- Desktop edit button; registration details remain below it --}}
+            {{-- Desktop edit button and registration details --}}
             <div class="lr-summary-side">
                 @can('edit customers')
                     <div class="lr-summary-edit-row lr-summary-desktop-edit">
@@ -711,6 +1343,7 @@
                     </div>
                 </div>
             </div>
+
         </div>
     </section>
 
@@ -792,6 +1425,7 @@
                 @endforeach
             </div>
         </section>
+
     </div>
 
     {{-- EMPLOYMENT INFORMATION --}}
@@ -941,6 +1575,7 @@
                         </p>
                     </div>
                 @endif
+
             </div>
         @empty
             <div class="lr-empty">
@@ -1052,6 +1687,7 @@
                 @endforeach
             </div>
         </section>
+
     </div>
 
     {{-- GUARANTORS --}}
@@ -1175,4 +1811,441 @@
     </section>
 
 </div>
+
+{{-- =========================================
+     FEEDBACK MODAL
+     SUCCESS / ERROR / WARNING / INFO
+========================================= --}}
+
+@if($customerShowFeedback)
+
+    <div id="customer-feedback-overlay"
+         class="customer-feedback-overlay"
+         hidden
+         role="presentation">
+
+        <section id="customer-feedback-modal"
+                 class="customer-feedback-modal {{ $customerFeedbackType }}"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="customer-feedback-title"
+                 aria-describedby="customer-feedback-description"
+                 tabindex="-1">
+
+            {{-- SUCCESS CELEBRATION --}}
+            @if($customerFeedbackType === 'success')
+                <div class="customer-feedback-celebration" aria-hidden="true">
+
+                    <div class="customer-feedback-success-glow"></div>
+
+                    <div class="customer-feedback-success-ring"></div>
+                    <div class="customer-feedback-success-ring ring-two"></div>
+
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+                    <span class="customer-feedback-confetti"></span>
+
+                </div>
+            @endif
+
+            <div class="customer-feedback-header">
+
+                <div class="customer-feedback-icon {{ $customerFeedbackType }}"
+                     aria-hidden="true">
+
+                    @if($customerFeedbackType === 'success')
+
+                        {{-- Animated green check --}}
+                        <svg viewBox="0 0 24 24"
+                             width="23"
+                             height="23"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2.7"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M5 12.5 9.5 17 19 7"></path>
+                        </svg>
+
+                    @elseif($customerFeedbackType === 'error')
+
+                        {{-- Red alert circle --}}
+                        <svg viewBox="0 0 24 24"
+                             width="23"
+                             height="23"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 8v4"></path>
+                            <path d="M12 16h.01"></path>
+                        </svg>
+
+                    @elseif($customerFeedbackType === 'warning')
+
+                        <svg viewBox="0 0 24 24"
+                             width="23"
+                             height="23"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+                            <path d="M12 9v4"></path>
+                            <path d="M12 17h.01"></path>
+                        </svg>
+
+                    @else
+
+                        <svg viewBox="0 0 24 24"
+                             width="23"
+                             height="23"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 11v5"></path>
+                            <path d="M12 8h.01"></path>
+                        </svg>
+
+                    @endif
+
+                </div>
+
+                <div class="customer-feedback-heading">
+                    <h2 id="customer-feedback-title"
+                        class="customer-feedback-title">
+                        {{ $customerFeedbackTitle }}
+                    </h2>
+
+                    <p class="customer-feedback-subtitle">
+                        {{ $customerFeedbackSubtitle }}
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="customer-feedback-body"
+                 id="customer-feedback-description">
+
+                <ul class="customer-feedback-list">
+
+                    @foreach($customerFeedbackMessages as $feedbackMessage)
+
+                        <li class="customer-feedback-message">
+
+                            <span class="customer-feedback-message-icon {{ $customerFeedbackType }}"
+                                  aria-hidden="true">
+
+                                @if($customerFeedbackType === 'success')
+
+                                    <svg viewBox="0 0 24 24"
+                                         width="15"
+                                         height="15"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2.5"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="m5 12 4 4L19 6"></path>
+                                    </svg>
+
+                                @elseif($customerFeedbackType === 'error')
+
+                                    <svg viewBox="0 0 24 24"
+                                         width="15"
+                                         height="15"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2.5"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="9"></circle>
+                                        <path d="M12 8v4"></path>
+                                        <path d="M12 16h.01"></path>
+                                    </svg>
+
+                                @elseif($customerFeedbackType === 'warning')
+
+                                    <svg viewBox="0 0 24 24"
+                                         width="15"
+                                         height="15"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2.5"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+                                        <path d="M12 9v4"></path>
+                                        <path d="M12 17h.01"></path>
+                                    </svg>
+
+                                @else
+
+                                    <svg viewBox="0 0 24 24"
+                                         width="15"
+                                         height="15"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2.5"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="9"></circle>
+                                        <path d="M12 11v5"></path>
+                                        <path d="M12 8h.01"></path>
+                                    </svg>
+
+                                @endif
+
+                            </span>
+
+                            <span>{{ $feedbackMessage }}</span>
+
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+            {{-- Single centered button --}}
+            <div class="customer-feedback-footer">
+
+                <button type="button"
+                        id="customer-feedback-okay"
+                        class="customer-feedback-button">
+
+                    Okay
+
+                </button>
+
+            </div>
+
+        </section>
+
+    </div>
+
+@endif
+
+<script>
+(function () {
+    'use strict';
+
+    function initializeCustomerFeedbackModal() {
+        const overlay = document.getElementById('customer-feedback-overlay');
+
+        if (!overlay || overlay.dataset.initialized === 'true') {
+            return;
+        }
+
+        overlay.dataset.initialized = 'true';
+
+        const modal = document.getElementById('customer-feedback-modal');
+        const okayButton = document.getElementById('customer-feedback-okay');
+
+        if (!modal || !okayButton) {
+            return;
+        }
+
+        let previouslyFocusedElement = null;
+        let previousBodyOverflow = '';
+        let isOpen = false;
+        let closeTimer = null;
+
+        const focusableSelector = [
+            'button:not([disabled])',
+            '[href]',
+            'input:not([disabled])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])'
+        ].join(',');
+
+        function getFocusableElements() {
+            return Array.from(modal.querySelectorAll(focusableSelector))
+                .filter(element => {
+                    return !element.hasAttribute('hidden')
+                        && element.getAttribute('aria-hidden') !== 'true'
+                        && (
+                            element.offsetWidth > 0
+                            || element.offsetHeight > 0
+                            || element === document.activeElement
+                        );
+                });
+        }
+
+        function openModal() {
+            if (isOpen) {
+                return;
+            }
+
+            isOpen = true;
+
+            previouslyFocusedElement = document.activeElement;
+            previousBodyOverflow = document.body.style.overflow;
+
+            document.body.style.overflow = 'hidden';
+
+            overlay.hidden = false;
+
+            /*
+             * Force initial layout so the open animation is applied.
+             */
+            overlay.getBoundingClientRect();
+
+            requestAnimationFrame(() => {
+                if (!isOpen) {
+                    return;
+                }
+
+                overlay.classList.add('is-open');
+
+                okayButton.focus({
+                    preventScroll: true
+                });
+            });
+        }
+
+        function closeModal() {
+            if (!isOpen) {
+                return;
+            }
+
+            isOpen = false;
+
+            overlay.classList.remove('is-open');
+
+            document.body.style.overflow = previousBodyOverflow;
+
+            /*
+             * Allow the fade-out transition to complete before hiding.
+             */
+            const reducedMotion = window.matchMedia(
+                '(prefers-reduced-motion: reduce)'
+            ).matches;
+
+            if (closeTimer) {
+                clearTimeout(closeTimer);
+            }
+
+            if (reducedMotion) {
+                overlay.hidden = true;
+            } else {
+                closeTimer = setTimeout(() => {
+                    if (!isOpen) {
+                        overlay.hidden = true;
+                    }
+                }, 260);
+            }
+
+            /*
+             * Restore keyboard focus to the element that opened
+             * the modal, if that element is still on the page.
+             */
+            if (
+                previouslyFocusedElement
+                && typeof previouslyFocusedElement.focus === 'function'
+                && document.contains(previouslyFocusedElement)
+            ) {
+                previouslyFocusedElement.focus({
+                    preventScroll: true
+                });
+            }
+
+            previouslyFocusedElement = null;
+        }
+
+        okayButton.addEventListener('click', closeModal);
+
+        /*
+         * Escape closes the modal.
+         */
+        document.addEventListener('keydown', function (event) {
+            if (!isOpen) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeModal();
+                return;
+            }
+
+            /*
+             * Keep keyboard focus inside the dialog.
+             */
+            if (event.key === 'Tab') {
+                const focusableElements = getFocusableElements();
+
+                if (focusableElements.length === 0) {
+                    event.preventDefault();
+                    modal.focus();
+                    return;
+                }
+
+                const firstElement = focusableElements[0];
+                const lastElement = focusableElements[focusableElements.length - 1];
+
+                if (event.shiftKey) {
+                    if (
+                        document.activeElement === firstElement
+                        || document.activeElement === modal
+                    ) {
+                        event.preventDefault();
+                        lastElement.focus();
+                    }
+                } else {
+                    if (
+                        document.activeElement === lastElement
+                        || document.activeElement === modal
+                    ) {
+                        event.preventDefault();
+                        firstElement.focus();
+                    }
+                }
+            }
+        });
+
+        /*
+         * Prevent focus from moving outside the open modal.
+         */
+        document.addEventListener('focusin', function (event) {
+            if (!isOpen || modal.contains(event.target)) {
+                return;
+            }
+
+            okayButton.focus({
+                preventScroll: true
+            });
+        });
+
+        /*
+         * Open automatically when the page has a flash message.
+         */
+        openModal();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener(
+            'DOMContentLoaded',
+            initializeCustomerFeedbackModal,
+            { once: true }
+        );
+    } else {
+        initializeCustomerFeedbackModal();
+    }
+})();
+</script>
+
 @endsection

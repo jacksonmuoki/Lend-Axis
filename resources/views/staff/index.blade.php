@@ -5,10 +5,30 @@
 
 @section('content')
 
+@php
+    $spSuccessMessage = session('success') ?: session('status');
+    $spErrorMessage = session('error') ?: session('danger');
+    $spValidationErrors = $errors->all();
+
+    $spModalType = $spErrorMessage || count($spValidationErrors)
+        ? 'error'
+        : ($spSuccessMessage ? 'success' : 'info');
+
+    $spModalMessage = $spErrorMessage ?: $spSuccessMessage;
+
+    if (!$spModalMessage && count($spValidationErrors)) {
+        $spModalMessage = 'Please check the information below and try again.';
+    }
+
+    $spModalTitle = $spErrorMessage
+        ? 'Unable to complete request'
+        : ($spSuccessMessage ? 'Success' : 'Please check your information');
+@endphp
+
 <style>
     /* =====================================================
        LENDAXIS - STAFF MANAGEMENT
-       COMBINED FILTER + EMPLOYEE DIRECTORY
+       DIRECTORY + FEEDBACK + CONFIRMATION MODALS
     ===================================================== */
 
     .staff-page {
@@ -99,55 +119,6 @@
     .staff-page .sp-button-secondary:hover {
         background: var(--sp-soft);
         border-color: #b8c7df;
-    }
-
-    /* STATISTICS */
-
-    .staff-page .sp-stat-grid {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-        margin-bottom: 17px;
-    }
-
-    .staff-page .sp-stat-card {
-        min-width: 0;
-        padding: 15px;
-        background: var(--sp-surface);
-        border: 1px solid var(--sp-border);
-        border-radius: var(--sp-radius);
-    }
-
-    .staff-page .sp-stat-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-    }
-
-    .staff-page .sp-stat-label {
-        color: var(--sp-muted);
-        font-size: 11px;
-        font-weight: 700;
-    }
-
-    .staff-page .sp-stat-icon {
-        display: flex;
-        width: 31px;
-        height: 31px;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        color: var(--sp-navy);
-        background: var(--sp-soft);
-        border-radius: 7px;
-    }
-
-    .staff-page .sp-stat-value {
-        margin-top: 12px;
-        color: var(--sp-text);
-        font-size: 25px;
-        font-weight: 800;
     }
 
     /* MAIN DIRECTORY CARD */
@@ -242,121 +213,6 @@
     }
 
     .staff-page .sp-filter-actions .sp-button {
-        flex-shrink: 0;
-    }
-
-    /* CUSTOM FILTER DROPDOWNS */
-
-    .staff-page .sp-dropdown {
-        position: relative;
-        min-width: 0;
-    }
-
-    .staff-page .sp-dropdown-trigger {
-        display: flex;
-        width: 100%;
-        min-height: 39px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 9px;
-        padding: 8px 11px;
-        color: var(--sp-text);
-        background: var(--sp-field);
-        border: 1px solid var(--sp-border);
-        border-radius: 7px;
-        outline: none;
-        box-shadow: none;
-        font-family: inherit;
-        font-size: 11px;
-        font-weight: 600;
-        text-align: left;
-        cursor: pointer;
-        transition: border-color .15s ease;
-    }
-
-    .staff-page .sp-dropdown-trigger:hover {
-        border-color: #b8c7df;
-    }
-
-    .staff-page .sp-dropdown.is-open .sp-dropdown-trigger,
-    .staff-page .sp-dropdown-trigger:focus-visible {
-        border: 1px solid var(--sp-navy);
-        outline: none;
-        box-shadow: none;
-    }
-
-    .staff-page .sp-dropdown-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .staff-page .sp-dropdown-chevron {
-        width: 14px;
-        height: 14px;
-        flex-shrink: 0;
-        color: var(--sp-muted);
-        transition: transform .15s ease;
-    }
-
-    .staff-page .sp-dropdown.is-open .sp-dropdown-chevron {
-        transform: rotate(180deg);
-    }
-
-    .staff-page .sp-dropdown-menu {
-        position: absolute;
-        z-index: 80;
-        top: calc(100% + 6px);
-        left: 0;
-        display: none;
-        width: 100%;
-        min-width: 175px;
-        max-height: 260px;
-        padding: 5px;
-        overflow-y: auto;
-        background: #ffffff;
-        border: 1px solid #cbd5e8;
-        border-radius: 7px;
-        box-shadow: 0 8px 22px rgba(30, 58, 138, .13);
-    }
-
-    .staff-page .sp-dropdown.is-open .sp-dropdown-menu {
-        display: block;
-    }
-
-    .staff-page .sp-dropdown-option {
-        display: flex;
-        width: 100%;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 9px 10px;
-        color: #243653;
-        background: transparent;
-        border: 0;
-        border-radius: 5px;
-        font-family: inherit;
-        font-size: 11px;
-        font-weight: 600;
-        text-align: left;
-        cursor: pointer;
-        transition: background .12s ease, color .12s ease;
-    }
-
-    .staff-page .sp-dropdown-option:hover {
-        color: #1e3a8a;
-        background: #e8edf9;
-    }
-
-    .staff-page .sp-dropdown-option.is-selected {
-        color: #1e3a8a;
-        background: #e8edf9;
-        font-weight: 800;
-    }
-
-    .staff-page .sp-option-check {
-        width: 13px;
-        height: 13px;
         flex-shrink: 0;
     }
 
@@ -678,8 +534,6 @@
         border-color: #405779;
     }
 
-    .dark .staff-page .sp-dropdown-menu,
-    [data-theme="dark"] .staff-page .sp-dropdown-menu,
     .dark .staff-page .sp-actions-menu,
     [data-theme="dark"] .staff-page .sp-actions-menu {
         background: #18181b;
@@ -687,8 +541,6 @@
         box-shadow: 0 8px 22px rgba(0, 0, 0, .3);
     }
 
-    .dark .staff-page .sp-dropdown-option,
-    [data-theme="dark"] .staff-page .sp-dropdown-option,
     .dark .staff-page .sp-menu-link,
     [data-theme="dark"] .staff-page .sp-menu-link,
     .dark .staff-page .sp-menu-button,
@@ -696,18 +548,10 @@
         color: #dbe5f4;
     }
 
-    .dark .staff-page .sp-dropdown-option:hover,
-    [data-theme="dark"] .staff-page .sp-dropdown-option:hover,
     .dark .staff-page .sp-menu-link:hover,
     [data-theme="dark"] .staff-page .sp-menu-link:hover,
     .dark .staff-page .sp-menu-button:hover,
     [data-theme="dark"] .staff-page .sp-menu-button:hover {
-        color: #bfdbfe;
-        background: #263b69;
-    }
-
-    .dark .staff-page .sp-dropdown-option.is-selected,
-    [data-theme="dark"] .staff-page .sp-dropdown-option.is-selected {
         color: #bfdbfe;
         background: #263b69;
     }
@@ -767,109 +611,463 @@
         background: #b7791f25;
     }
 
+    /* =====================================================
+       LENDAXIS FEEDBACK + CONFIRMATION MODAL
+    ===================================================== */
+
+    .sp-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99990;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .2s ease, visibility .2s ease;
+    }
+
+    .sp-modal-overlay.is-visible {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .sp-modal {
+        position: relative;
+        width: 100%;
+        max-width: 430px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        padding: 25px;
+        color: #243653;
+        background: #ffffff;
+        border: 1px solid #d6dfed;
+        border-radius: 12px;
+        box-shadow: 0 20px 60px rgba(15, 23, 42, .25);
+        transform: translateY(12px) scale(.98);
+        transition: transform .2s ease;
+    }
+
+    .sp-modal-overlay.is-visible .sp-modal {
+        transform: translateY(0) scale(1);
+    }
+
+    .sp-modal-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        display: inline-flex;
+        width: 32px;
+        height: 32px;
+        align-items: center;
+        justify-content: center;
+        color: #64748b;
+        background: #f3f6fc;
+        border: 1px solid #d6dfed;
+        border-radius: 7px;
+        cursor: pointer;
+    }
+
+    .sp-modal-close:hover {
+        color: #1e3a8a;
+        background: #e4eaf6;
+    }
+
+    .sp-modal-close svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .sp-modal-icon-wrap {
+        display: flex;
+        width: 64px;
+        height: 64px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 17px;
+        border-radius: 50%;
+    }
+
+    .sp-modal-icon-wrap svg {
+        width: 31px;
+        height: 31px;
+        stroke-width: 2.2;
+    }
+
+    .sp-modal-icon-success {
+        color: #15803d;
+        background: #dcfce7;
+        border: 1px solid #bbf7d0;
+    }
+
+    .sp-modal-icon-error {
+        color: #dc2626;
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+    }
+
+    .sp-modal-icon-warning {
+        color: #b7791f;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+    }
+
+    .sp-modal-icon-info {
+        color: #1e3a8a;
+        background: #e4eaf6;
+        border: 1px solid #cbd5e8;
+    }
+
+    .sp-modal-eyebrow {
+        margin-bottom: 6px;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-align: center;
+        text-transform: uppercase;
+    }
+
+    .sp-modal-title {
+        color: #243653;
+        font-size: 19px;
+        font-weight: 800;
+        line-height: 1.35;
+        text-align: center;
+    }
+
+    .sp-modal-message {
+        margin-top: 10px;
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.7;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    .sp-modal-details {
+        margin-top: 17px;
+        padding: 12px 14px;
+        color: #475569;
+        background: #f3f6fc;
+        border: 1px solid #d6dfed;
+        border-radius: 8px;
+        font-size: 11px;
+        line-height: 1.65;
+    }
+
+    .sp-modal-details ul {
+        margin: 0;
+        padding-left: 17px;
+    }
+
+    .sp-modal-details li + li {
+        margin-top: 4px;
+    }
+
+    .sp-modal-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        margin-top: 22px;
+    }
+
+    .sp-modal-button {
+        display: inline-flex;
+        min-width: 115px;
+        min-height: 39px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 16px;
+        color: #fff;
+        background: #1e3a8a;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .sp-modal-button:hover {
+        color: #fff;
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .sp-modal-button svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    .sp-modal-button-secondary {
+        color: #243653;
+        background: #ffffff;
+        border-color: #d6dfed;
+    }
+
+    .sp-modal-button-secondary:hover {
+        color: #1e3a8a;
+        background: #f3f6fc;
+        border-color: #b8c7df;
+    }
+
+    .sp-modal-button-danger {
+        color: #fff;
+        background: #b91c1c;
+        border-color: #b91c1c;
+    }
+
+    .sp-modal-button-danger:hover {
+        color: #fff;
+        background: #991b1b;
+        border-color: #991b1b;
+    }
+
+    /* SUCCESS CHECK ANIMATION */
+
+    .sp-modal-icon-success svg {
+        animation: sp-success-pop .35s ease-out both;
+    }
+
+    @keyframes sp-success-pop {
+        0% {
+            opacity: 0;
+            transform: scale(.4) rotate(-20deg);
+        }
+        70% {
+            opacity: 1;
+            transform: scale(1.15) rotate(4deg);
+        }
+        100% {
+            transform: scale(1) rotate(0);
+        }
+    }
+
+    /* DARK MODAL */
+
+    .dark .sp-modal,
+    [data-theme="dark"] .sp-modal {
+        color: #dbe5f4;
+        background: #1b2940;
+        border-color: #354761;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+    }
+
+    .dark .sp-modal-title,
+    [data-theme="dark"] .sp-modal-title {
+        color: #e2eaf6;
+    }
+
+    .dark .sp-modal-message,
+    [data-theme="dark"] .sp-modal-message {
+        color: #9aabc2;
+    }
+
+    .dark .sp-modal-eyebrow,
+    [data-theme="dark"] .sp-modal-eyebrow {
+        color: #9aabc2;
+    }
+
+    .dark .sp-modal-details,
+    [data-theme="dark"] .sp-modal-details {
+        color: #dbe5f4;
+        background: #17263c;
+        border-color: #354761;
+    }
+
+    .dark .sp-modal-close,
+    [data-theme="dark"] .sp-modal-close {
+        color: #9aabc2;
+        background: #17263c;
+        border-color: #354761;
+    }
+
+    .dark .sp-modal-close:hover,
+    [data-theme="dark"] .sp-modal-close:hover {
+        color: #bfdbfe;
+        background: #263b69;
+    }
+
+    .dark .sp-modal-icon-info,
+    [data-theme="dark"] .sp-modal-icon-info {
+        color: #bfdbfe;
+        background: #263b5a;
+        border-color: #405779;
+    }
+
+    .dark .sp-modal-button,
+    [data-theme="dark"] .sp-modal-button {
+        color: #10213b;
+        background: #bfdbfe;
+        border-color: #bfdbfe;
+    }
+
+    .dark .sp-modal-button:hover,
+    [data-theme="dark"] .sp-modal-button:hover {
+        color: #10213b;
+        background: #dbeafe;
+        border-color: #dbeafe;
+    }
+
+    .dark .sp-modal-button-secondary,
+    [data-theme="dark"] .sp-modal-button-secondary {
+        color: #dbe5f4;
+        background: #17263c;
+        border-color: #354761;
+    }
+
+    .dark .sp-modal-button-secondary:hover,
+    [data-theme="dark"] .sp-modal-button-secondary:hover {
+        color: #bfdbfe;
+        background: #263b69;
+        border-color: #405779;
+    }
+
+    .dark .sp-modal-button-danger,
+    [data-theme="dark"] .sp-modal-button-danger {
+        color: #fff;
+        background: #b91c1c;
+        border-color: #b91c1c;
+    }
+
+    .dark .sp-modal-button-danger:hover,
+    [data-theme="dark"] .sp-modal-button-danger:hover {
+        color: #fff;
+        background: #991b1b;
+        border-color: #991b1b;
+    }
+
     /* RESPONSIVE */
 
-@media (max-width: 767px) {
-    .staff-page .sp-stat-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    @media (max-width: 767px) {
+        .staff-page .sp-filter-form {
+            flex-wrap: wrap;
+        }
+
+        .staff-page .sp-filter-search {
+            flex: 1 1 100%;
+        }
+
+        .staff-page .sp-filter-actions {
+            width: 100%;
+        }
+
+        .staff-page .sp-filter-actions .sp-button {
+            width: 100%;
+        }
     }
 
-    .staff-page .sp-filter-form {
-        flex-wrap: wrap;
+    @media (max-width: 480px) {
+        .staff-page .sp-header {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .staff-page .sp-header .sp-button {
+            width: 100%;
+        }
+
+        .staff-page .sp-filter-form {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .staff-page .sp-filter-search {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .staff-page .sp-filter-actions {
+            display: flex;
+            flex: 0 0 auto;
+            width: auto;
+            margin-left: auto;
+        }
+
+        .staff-page .sp-filter-actions .sp-button {
+            width: auto;
+            min-height: 37px;
+            padding: 7px 9px;
+            font-size: 10px;
+            gap: 5px;
+        }
+
+        .staff-page .sp-input {
+            min-height: 37px;
+            padding: 8px;
+            font-size: 10px;
+        }
+
+        .sp-modal {
+            padding: 23px 18px;
+        }
+
+        .sp-modal-title {
+            font-size: 17px;
+        }
+
+        .sp-modal-actions {
+            flex-direction: column-reverse;
+        }
+
+        .sp-modal-actions .sp-modal-button {
+            width: 100%;
+        }
     }
 
-    .staff-page .sp-filter-search {
-        flex: 1 1 100%;
+    @media (max-width: 360px) {
+        .staff-page .sp-filter-section {
+            padding-right: 8px;
+            padding-left: 8px;
+        }
+
+        .staff-page .sp-filter-form {
+            gap: 5px;
+        }
+
+        .staff-page .sp-filter-actions .sp-button {
+            min-height: 36px;
+            padding: 6px 7px;
+            font-size: 9px;
+        }
+
+        .staff-page .sp-filter-actions .sp-button svg {
+            width: 13px;
+            height: 13px;
+        }
+
+        .staff-page .sp-input {
+            padding-right: 6px;
+            padding-left: 6px;
+            font-size: 9px;
+        }
     }
 
-    .staff-page .sp-filter-actions {
-        width: 100%;
+    @media (prefers-reduced-motion: reduce) {
+        .sp-modal-overlay,
+        .sp-modal,
+        .sp-modal-icon-success svg {
+            transition: none !important;
+            animation: none !important;
+        }
     }
-
-    .staff-page .sp-filter-actions .sp-button {
-        width: 100%;
-    }
-}
-
-/* SMALL PHONE SCREENS */
-@media (max-width: 480px) {
-    .staff-page .sp-header {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .staff-page .sp-header .sp-button {
-        width: 100%;
-    }
-
-    /* Search and Add Staff stay on the same line */
-    .staff-page .sp-filter-form {
-        display: flex;
-        flex-wrap: nowrap;
-        align-items: center;
-        gap: 7px;
-    }
-
-    .staff-page .sp-filter-search {
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-    .staff-page .sp-filter-actions {
-        display: flex;
-        flex: 0 0 auto;
-        width: auto;
-        margin-left: auto;
-    }
-
-    .staff-page .sp-filter-actions .sp-button {
-        width: auto;
-        min-height: 37px;
-        padding: 7px 9px;
-        font-size: 10px;
-        gap: 5px;
-    }
-
-    .staff-page .sp-input {
-        min-height: 37px;
-        padding: 8px;
-        font-size: 10px;
-    }
-}
-
-/* EXTRA SMALL PHONES */
-@media (max-width: 360px) {
-    .staff-page .sp-filter-section {
-        padding-right: 8px;
-        padding-left: 8px;
-    }
-
-    .staff-page .sp-filter-form {
-        gap: 5px;
-    }
-
-    .staff-page .sp-filter-actions .sp-button {
-        min-height: 36px;
-        padding: 6px 7px;
-        font-size: 9px;
-    }
-
-    .staff-page .sp-filter-actions .sp-button svg {
-        width: 13px;
-        height: 13px;
-    }
-
-    .staff-page .sp-input {
-        padding-right: 6px;
-        padding-left: 6px;
-        font-size: 9px;
-    }
-}
 </style>
 
 <div class="staff-page space-y-4">
 
-    {{-- COMBINED FILTER AND EMPLOYEE DIRECTORY --}}
+    {{-- EMPLOYEE DIRECTORY --}}
     <div class="sp-card overflow-hidden">
 
         {{-- DIRECTORY HEADER --}}
@@ -939,6 +1137,7 @@
                                          style="color:#1e3a8a;background:#e4eaf6">
                                         {{ strtoupper(substr($person->name, 0, 1)) }}
                                     </div>
+
                                     <span class="sp-primary-cell">{{ $person->name }}</span>
                                 </div>
                             </td>
@@ -1029,7 +1228,9 @@
 
                                                 <form method="POST"
                                                       action="{{ route('users.toggle', $person) }}"
-                                                      onsubmit="return confirm('Change this staff account status?')">
+                                                      data-staff-toggle-form
+                                                      data-staff-name="{{ $person->name }}"
+                                                      data-staff-active="{{ $person->is_active ? '1' : '0' }}">
                                                     @csrf
                                                     @method('PATCH')
 
@@ -1037,6 +1238,7 @@
                                                             class="sp-menu-button {{ $person->is_active ? 'sp-menu-danger' : '' }}"
                                                             role="menuitem">
                                                         <i data-lucide="{{ $person->is_active ? 'user-x' : 'user-check' }}"></i>
+
                                                         {{ $person->is_active ? 'Deactivate Account' : 'Activate Account' }}
                                                     </button>
                                                 </form>
@@ -1079,9 +1281,67 @@
     </div>
 </div>
 
-{{-- DROPDOWN INTERACTION --}}
+{{-- =====================================================
+     FEEDBACK / CONFIRMATION MODAL
+===================================================== --}}
+
+<div id="spFeedbackModal"
+     class="sp-modal-overlay"
+     aria-hidden="true">
+
+    <div class="sp-modal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="spModalTitle"
+         aria-describedby="spModalMessage"
+         tabindex="-1">
+
+        <button type="button"
+                class="sp-modal-close"
+                id="spModalClose"
+                aria-label="Close dialog">
+            <i data-lucide="x"></i>
+        </button>
+
+        <div class="sp-modal-icon-wrap sp-modal-icon-info"
+             id="spModalIconWrap">
+            <i data-lucide="info" id="spModalIcon"></i>
+        </div>
+
+        <div class="sp-modal-eyebrow" id="spModalEyebrow">
+            Lend-Axis Staff Management
+        </div>
+
+        <h3 class="sp-modal-title" id="spModalTitle">
+            Notice
+        </h3>
+
+        <p class="sp-modal-message" id="spModalMessage">
+            Please review this message.
+        </p>
+
+        <div class="sp-modal-details"
+             id="spModalDetails"
+             hidden>
+        </div>
+
+        <div class="sp-modal-actions" id="spModalActions">
+            <button type="button"
+                    class="sp-modal-button"
+                    id="spModalOkay">
+                <span>Okay</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL SCRIPT --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    /* =====================================================
+       THREE-DOT ACTION DROPDOWNS
+    ===================================================== */
+
     const dropdowns = document.querySelectorAll('.staff-page [data-dropdown]');
 
     function closeDropdown(dropdown) {
@@ -1104,7 +1364,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     dropdowns.forEach(function (dropdown) {
         const trigger = dropdown.querySelector('[data-dropdown-trigger]');
-        const options = dropdown.querySelectorAll('.sp-dropdown-option');
 
         if (!trigger) return;
 
@@ -1118,44 +1377,6 @@ document.addEventListener('DOMContentLoaded', function () {
             dropdown.classList.toggle('is-open', willOpen);
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
-
-        options.forEach(function (option) {
-            option.addEventListener('click', function (event) {
-                event.stopPropagation();
-
-                const hiddenInput = dropdown.previousElementSibling;
-                const label = option.dataset.label || option.textContent.trim();
-                const value = option.dataset.value ?? '';
-
-                if (hiddenInput && hiddenInput.matches('input[type="hidden"]')) {
-                    hiddenInput.value = value;
-                }
-
-                const labelElement = trigger.querySelector('.sp-dropdown-label');
-
-                if (labelElement) {
-                    labelElement.textContent = label;
-                }
-
-                options.forEach(function (item) {
-                    item.classList.remove('is-selected');
-                    item.querySelector('.sp-option-check')?.remove();
-                });
-
-                option.classList.add('is-selected');
-
-                const check = document.createElement('i');
-                check.setAttribute('data-lucide', 'check');
-                check.className = 'sp-option-check';
-                option.appendChild(check);
-
-                closeDropdown(dropdown);
-
-                if (window.lucide) {
-                    window.lucide.createIcons();
-                }
-            });
-        });
     });
 
     document.addEventListener('click', function (event) {
@@ -1164,11 +1385,274 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            closeAllDropdowns();
+    /* =====================================================
+       MODAL ELEMENTS
+    ===================================================== */
+
+    const modalOverlay = document.getElementById('spFeedbackModal');
+    const modalBox = modalOverlay.querySelector('.sp-modal');
+    const modalIconWrap = document.getElementById('spModalIconWrap');
+    const modalIcon = document.getElementById('spModalIcon');
+    const modalEyebrow = document.getElementById('spModalEyebrow');
+    const modalTitle = document.getElementById('spModalTitle');
+    const modalMessage = document.getElementById('spModalMessage');
+    const modalDetails = document.getElementById('spModalDetails');
+    const modalActions = document.getElementById('spModalActions');
+    const modalClose = document.getElementById('spModalClose');
+    const modalOkay = document.getElementById('spModalOkay');
+
+    let previousFocus = null;
+    let pendingAction = null;
+    let modalIsOpen = false;
+
+    const iconNames = {
+        success: 'check',
+        error: 'circle-alert',
+        warning: 'triangle-alert',
+        info: 'info',
+        confirm: 'shield-alert'
+    };
+
+    function refreshModalIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }
+
+    function lockPageScroll() {
+        document.body.dataset.spPreviousOverflow = document.body.style.overflow || '';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function unlockPageScroll() {
+        document.body.style.overflow = document.body.dataset.spPreviousOverflow || '';
+        delete document.body.dataset.spPreviousOverflow;
+    }
+
+    function openModal() {
+        previousFocus = document.activeElement;
+        modalIsOpen = true;
+
+        lockPageScroll();
+
+        modalOverlay.classList.add('is-visible');
+        modalOverlay.setAttribute('aria-hidden', 'false');
+
+        window.setTimeout(function () {
+            modalOkay.focus();
+        }, 30);
+    }
+
+    function closeModal() {
+        if (!modalIsOpen) return;
+
+        modalIsOpen = false;
+        pendingAction = null;
+
+        modalOverlay.classList.remove('is-visible');
+        modalOverlay.setAttribute('aria-hidden', 'true');
+
+        unlockPageScroll();
+
+        if (previousFocus && typeof previousFocus.focus === 'function') {
+            previousFocus.focus();
+        }
+    }
+
+    function setModalIcon(type) {
+        modalIconWrap.className = 'sp-modal-icon-wrap';
+
+        const iconClass = {
+            success: 'sp-modal-icon-success',
+            error: 'sp-modal-icon-error',
+            warning: 'sp-modal-icon-warning',
+            info: 'sp-modal-icon-info',
+            confirm: 'sp-modal-icon-warning'
+        };
+
+        modalIconWrap.classList.add(iconClass[type] || iconClass.info);
+
+        modalIcon.setAttribute(
+            'data-lucide',
+            iconNames[type] || iconNames.info
+        );
+    }
+
+    function showFeedbackModal(config) {
+        const type = config.type || 'info';
+
+        setModalIcon(type);
+
+        modalEyebrow.textContent = config.eyebrow || 'Lend-Axis Staff Management';
+        modalTitle.textContent = config.title || 'Notice';
+        modalMessage.textContent = config.message || '';
+
+        modalDetails.innerHTML = '';
+        modalDetails.hidden = true;
+
+        if (config.details && config.details.length) {
+            const list = document.createElement('ul');
+
+            config.details.forEach(function (detail) {
+                const item = document.createElement('li');
+                item.textContent = detail;
+                list.appendChild(item);
+            });
+
+            modalDetails.appendChild(list);
+            modalDetails.hidden = false;
+        }
+
+        modalActions.innerHTML = '';
+
+        if (config.cancelLabel) {
+            const cancelButton = document.createElement('button');
+
+            cancelButton.type = 'button';
+            cancelButton.className = 'sp-modal-button sp-modal-button-secondary';
+            cancelButton.textContent = config.cancelLabel;
+
+            cancelButton.addEventListener('click', closeModal);
+
+            modalActions.appendChild(cancelButton);
+        }
+
+        const primaryButton = document.createElement('button');
+
+        primaryButton.type = 'button';
+        primaryButton.className = 'sp-modal-button';
+
+        if (config.danger) {
+            primaryButton.classList.add('sp-modal-button-danger');
+        }
+
+        primaryButton.textContent = config.confirmLabel || 'Okay';
+
+        primaryButton.addEventListener('click', function () {
+            if (typeof config.onConfirm === 'function') {
+                const action = config.onConfirm;
+                closeModal();
+                action();
+            } else {
+                closeModal();
+            }
+        });
+
+        modalActions.appendChild(primaryButton);
+        modalOkay = primaryButton;
+
+        refreshModalIcons();
+        openModal();
+    }
+
+    modalClose.addEventListener('click', closeModal);
+
+    modalOverlay.addEventListener('click', function (event) {
+        if (event.target === modalOverlay && !pendingAction) {
+            closeModal();
         }
     });
+
+    /* =====================================================
+       ACCESSIBLE MODAL KEYBOARD SUPPORT
+    ===================================================== */
+
+    document.addEventListener('keydown', function (event) {
+        if (!modalIsOpen) {
+            if (event.key === 'Escape') {
+                closeAllDropdowns();
+            }
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal();
+            return;
+        }
+
+        if (event.key === 'Tab') {
+            const focusable = modalBox.querySelectorAll(
+                'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            );
+
+            const items = Array.from(focusable);
+
+            if (!items.length) {
+                event.preventDefault();
+                modalBox.focus();
+                return;
+            }
+
+            const first = items[0];
+            const last = items[items.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    /* =====================================================
+       STAFF ACTIVATE / DEACTIVATE CONFIRMATION
+    ===================================================== */
+
+    document.querySelectorAll('[data-staff-toggle-form]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            const staffName = form.dataset.staffName || 'this staff member';
+            const currentlyActive = form.dataset.staffActive === '1';
+
+            const action = currentlyActive ? 'deactivate' : 'activate';
+            const actionTitle = currentlyActive ? 'Deactivate staff account?' : 'Activate staff account?';
+
+            const message = currentlyActive
+                ? 'This will disable the staff account for ' + staffName + '. They will no longer be able to access the system while the account is inactive.'
+                : 'This will enable the staff account for ' + staffName + ' and allow them to access the system according to their assigned permissions.';
+
+            closeAllDropdowns();
+
+            showFeedbackModal({
+                type: 'confirm',
+                eyebrow: 'Confirm account status change',
+                title: actionTitle,
+                message: message,
+                cancelLabel: 'Cancel',
+                confirmLabel: currentlyActive ? 'Deactivate Account' : 'Activate Account',
+                danger: currentlyActive,
+                onConfirm: function () {
+                    form.submit();
+                }
+            });
+        });
+    });
+
+    /* =====================================================
+       SERVER FEEDBACK MODAL
+    ===================================================== */
+
+    const feedbackType = @json($spModalType);
+    const feedbackTitle = @json($spModalTitle);
+    const feedbackMessage = @json($spModalMessage);
+    const validationErrors = @json($spValidationErrors);
+
+    if (feedbackMessage || validationErrors.length) {
+        showFeedbackModal({
+            type: feedbackType,
+            eyebrow: 'Lend-Axis Staff Management',
+            title: feedbackTitle,
+            message: feedbackMessage || 'Please correct the following information.',
+            details: validationErrors,
+            confirmLabel: 'Okay'
+        });
+    }
+
+    refreshModalIcons();
 });
 </script>
 

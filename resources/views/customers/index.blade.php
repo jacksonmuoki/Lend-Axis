@@ -12,6 +12,46 @@
         'inactive' => 'Inactive',
         'pending' => 'Pending',
     ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Feedback Modal
+    |--------------------------------------------------------------------------
+    */
+
+    $customerSuccessMessage = session('success');
+    $customerErrorMessage = session('error');
+
+    $customerValidationMessages = $errors->all();
+
+    $customerHasSuccess = filled($customerSuccessMessage);
+    $customerHasErrors = filled($customerErrorMessage)
+        || count($customerValidationMessages) > 0;
+
+    $customerShowFeedback = $customerHasSuccess || $customerHasErrors;
+
+    if ($customerHasErrors) {
+        $customerFeedbackType = 'error';
+        $customerFeedbackTitle = 'Something went wrong';
+
+        $customerFeedbackMessages = [];
+
+        if (filled($customerErrorMessage)) {
+            $customerFeedbackMessages[] = $customerErrorMessage;
+        }
+
+        foreach ($customerValidationMessages as $validationMessage) {
+            $customerFeedbackMessages[] = $validationMessage;
+        }
+    } else {
+        $customerFeedbackType = 'success';
+        $customerFeedbackTitle = 'Success';
+        $customerFeedbackMessages = [$customerSuccessMessage];
+    }
+
+    $customerFeedbackMessages = array_values(
+        array_filter($customerFeedbackMessages, fn ($message) => filled($message))
+    );
 @endphp
 
 <style>
@@ -322,6 +362,155 @@
         border-radius: 8px !important;
     }
 
+    /* FEEDBACK MODAL */
+
+    .customer-feedback-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(2px);
+    }
+
+    .customer-feedback-modal {
+        width: 100%;
+        max-width: 430px;
+        overflow: hidden;
+        border: 1px solid #d6dfed;
+        border-radius: 10px;
+        background: #fff;
+        color: #243653;
+        box-shadow: 0 20px 60px rgba(15, 23, 42, .22);
+    }
+
+    .customer-feedback-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 20px 21px 16px;
+        border-bottom: 1px solid #e5eaf2;
+    }
+
+    .customer-feedback-icon {
+        width: 38px;
+        height: 38px;
+        flex: 0 0 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+    }
+
+    .customer-feedback-icon.success {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .customer-feedback-icon.error {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .customer-feedback-heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .customer-feedback-title {
+        font-size: 15px;
+        font-weight: 800;
+        line-height: 1.5;
+        color: #1e3a8a;
+    }
+
+    .customer-feedback-subtitle {
+        margin-top: 3px;
+        font-size: 11px;
+        color: #64748b;
+    }
+
+    .customer-feedback-close {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #d6dfed;
+        border-radius: 8px;
+        background: #fff;
+        color: #64748b;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .customer-feedback-close:hover {
+        background: #eaf0fa;
+        color: #1e3a8a;
+    }
+
+    .customer-feedback-body {
+        padding: 17px 21px 20px;
+        font-size: 12px;
+        line-height: 1.65;
+    }
+
+    .customer-feedback-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .customer-feedback-message {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        color: #334b70;
+    }
+
+    .customer-feedback-message i {
+        flex: 0 0 15px;
+        margin-top: 3px;
+        color: #64748b;
+    }
+
+    .customer-feedback-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 13px 21px;
+        border-top: 1px solid #e5eaf2;
+        background: #f3f6fc;
+    }
+
+    .customer-feedback-button {
+        min-width: 85px;
+        height: 35px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 15px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .customer-feedback-button:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
     /* DARK MODE */
 
     .dark .customers-page .customer-field {
@@ -385,6 +574,44 @@
     .dark .customer-menu-item:hover {
         background: #27272a;
         color: #93c5fd;
+    }
+
+    .dark .customer-feedback-modal {
+        background: #1b2940;
+        color: #dbe5f4;
+        border-color: #354761;
+    }
+
+    .dark .customer-feedback-header,
+    .dark .customer-feedback-footer {
+        border-color: #354761;
+    }
+
+    .dark .customer-feedback-footer {
+        background: #17263c;
+    }
+
+    .dark .customer-feedback-title {
+        color: #bfdbfe;
+    }
+
+    .dark .customer-feedback-subtitle {
+        color: #94a3b8;
+    }
+
+    .dark .customer-feedback-close {
+        background: #202f49;
+        color: #bfdbfe;
+        border-color: #405572;
+    }
+
+    .dark .customer-feedback-close:hover {
+        background: #2a4063;
+        color: #fff;
+    }
+
+    .dark .customer-feedback-message {
+        color: #d0dced;
     }
 
     /* RESPONSIVE */
@@ -457,6 +684,22 @@
             align-items: flex-start;
             flex-direction: column;
             gap: 4px;
+        }
+
+        .customer-feedback-overlay {
+            padding: 14px;
+        }
+
+        .customer-feedback-header {
+            padding: 16px;
+        }
+
+        .customer-feedback-body {
+            padding: 15px 16px 17px;
+        }
+
+        .customer-feedback-footer {
+            padding: 12px 16px;
         }
     }
 
@@ -795,5 +1038,104 @@
     </div>
 
 </div>
+
+{{-- DISMISSIBLE FEEDBACK MODAL --}}
+@if($customerShowFeedback)
+
+    <div x-data="{ open: true }"
+         x-cloak
+         x-show="open"
+         x-transition.opacity.duration.200ms
+         class="customer-feedback-overlay"
+         role="presentation"
+         @keydown.escape.window="open = false"
+         @click.self="open = false">
+
+        <section class="customer-feedback-modal"
+                 role="alertdialog"
+                 aria-modal="true"
+                 aria-labelledby="customer-feedback-title"
+                 aria-describedby="customer-feedback-description"
+                 tabindex="-1"
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                 x-transition:enter-end="opacity-100 scale-100 translate-y-0">
+
+            <div class="customer-feedback-header">
+
+                <div class="customer-feedback-icon {{ $customerFeedbackType }}">
+                    @if($customerFeedbackType === 'success')
+                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    @else
+                        <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                    @endif
+                </div>
+
+                <div class="customer-feedback-heading">
+                    <h2 id="customer-feedback-title"
+                        class="customer-feedback-title">
+                        {{ $customerFeedbackTitle }}
+                    </h2>
+
+                    <p class="customer-feedback-subtitle">
+                        @if($customerFeedbackType === 'success')
+                            Your request has been completed.
+                        @else
+                            Please review the message{{ count($customerFeedbackMessages) === 1 ? '' : 's' }} below.
+                        @endif
+                    </p>
+                </div>
+
+                <button type="button"
+                        class="customer-feedback-close"
+                        @click="open = false"
+                        aria-label="Close message"
+                        title="Close">
+
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+
+            </div>
+
+            <div class="customer-feedback-body"
+                 id="customer-feedback-description">
+
+                <ul class="customer-feedback-list">
+
+                    @foreach($customerFeedbackMessages as $feedbackMessage)
+
+                        <li class="customer-feedback-message">
+                            @if($customerFeedbackType === 'success')
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                            @else
+                                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                            @endif
+
+                            <span>{{ $feedbackMessage }}</span>
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+            <div class="customer-feedback-footer">
+
+                <button type="button"
+                        class="customer-feedback-button"
+                        @click="open = false">
+
+                    {{ $customerFeedbackType === 'success' ? 'Done' : 'Close' }}
+
+                </button>
+
+            </div>
+
+        </section>
+
+    </div>
+
+@endif
 
 @endsection

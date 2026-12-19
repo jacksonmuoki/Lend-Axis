@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Guarantor Details')
@@ -38,6 +37,66 @@
         : collect($guarantors);
 
     $guarantorCount = $guarantorRecords->count();
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification Modal Messages
+    |--------------------------------------------------------------------------
+    */
+
+    $lasModalMessages = [];
+    $lasModalType = 'info';
+    $lasModalTitle = 'Notification';
+
+    foreach (['success', 'error', 'warning', 'info'] as $type) {
+        if (session($type)) {
+            $lasModalMessages[] = [
+                'type' => $type,
+                'message' => (string) session($type),
+            ];
+        }
+    }
+
+    if (session('created_guarantor_number')) {
+        $lasModalMessages[] = [
+            'type' => 'success',
+            'message' => 'Guarantor number: ' . (string) session('created_guarantor_number'),
+        ];
+    }
+
+    if ($errors->any()) {
+        foreach ($errors->all() as $error) {
+            $lasModalMessages[] = [
+                'type' => 'error',
+                'message' => (string) $error,
+            ];
+        }
+    }
+
+    $modalTypes = collect($lasModalMessages)->pluck('type');
+
+    /*
+     * Error messages take priority over other messages.
+     * Warning messages take priority over success messages.
+     */
+
+    if ($modalTypes->contains('error')) {
+        $lasModalType = 'error';
+        $lasModalTitle = $errors->any()
+            ? 'Please correct the following'
+            : 'Action could not be completed';
+    } elseif ($modalTypes->contains('warning')) {
+        $lasModalType = 'warning';
+        $lasModalTitle = 'Please review this message';
+    } elseif ($modalTypes->contains('success')) {
+        $lasModalType = 'success';
+        $lasModalTitle = 'Action completed successfully';
+    } elseif ($modalTypes->contains('info')) {
+        $lasModalType = 'info';
+        $lasModalTitle = 'Information';
+    }
+
+    $lasModalOpen = count($lasModalMessages) > 0;
 @endphp
 
 <style>
@@ -297,38 +356,6 @@
         border-color: #fca5a5;
     }
 
-    .guarantor-profile .lr-alert {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 13px 15px;
-        border: 1px solid #bbf7d0;
-        border-radius: 7px;
-        background: #f0fdf4;
-        color: #166534;
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1.6;
-    }
-
-    .guarantor-profile .lr-alert-error {
-        border-color: #fecaca;
-        background: #fef2f2;
-        color: #b91c1c;
-    }
-
-    .dark .guarantor-profile .lr-alert {
-        background: #052e16;
-        border-color: #166534;
-        color: #86efac;
-    }
-
-    .dark .guarantor-profile .lr-alert-error {
-        background: #450a0a;
-        border-color: #991b1b;
-        color: #fca5a5;
-    }
-
     .guarantor-profile .lr-subpanel {
         min-width: 0;
         padding: 12px;
@@ -445,30 +472,162 @@
         gap: 8px;
     }
 
-    .guarantor-profile .lr-status-select {
+    /* Custom status dropdown */
+
+    .guarantor-profile .lr-dropdown {
+        position: relative;
+        display: inline-block;
         min-width: 155px;
+    }
+
+    .guarantor-profile .lr-dropdown-trigger {
+        display: flex;
+        width: 100%;
         min-height: 38px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
         padding: 8px 11px;
         border: 1px solid var(--lr-border);
         border-radius: 6px;
         background: var(--lr-surface);
         color: var(--lr-text);
         font-size: 11px;
+        font-weight: 700;
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+        transition: border-color .15s ease, background .15s ease;
+    }
+
+    .guarantor-profile .lr-dropdown-trigger:hover {
+        border-color: #94a3b8;
+        background: var(--lr-soft);
+    }
+
+    .guarantor-profile .lr-dropdown-trigger:focus-visible,
+    .guarantor-profile .lr-dropdown-trigger[aria-expanded="true"] {
+        border-color: var(--lr-navy);
+    }
+
+    .guarantor-profile .lr-dropdown-chevron {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        color: var(--lr-muted);
+        transition: transform .15s ease;
+    }
+
+    .guarantor-profile .lr-dropdown-trigger[aria-expanded="true"] .lr-dropdown-chevron {
+        transform: rotate(180deg);
+    }
+
+    .guarantor-profile .lr-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 10050;
+        display: none;
+        width: 100%;
+        min-width: 185px;
+        max-height: 230px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid var(--lr-border);
+        border-radius: 7px;
+        background: var(--lr-surface);
+        box-shadow: none;
+    }
+
+    .guarantor-profile .lr-dropdown.is-open .lr-dropdown-menu {
+        display: block;
+    }
+
+    .guarantor-profile .lr-dropdown-option {
+        display: flex;
+        width: 100%;
+        min-height: 34px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--lr-text);
+        font-size: 11px;
         font-weight: 650;
+        text-align: left;
+        cursor: pointer;
         outline: none;
-        box-shadow: none;
-        transition: border-color .15s ease;
     }
 
-    .guarantor-profile .lr-status-select:focus {
-        border: 1px solid var(--lr-navy);
-        outline: none;
-        box-shadow: none;
+    .guarantor-profile .lr-dropdown-option:hover,
+    .guarantor-profile .lr-dropdown-option:focus-visible {
+        background: #eff4ff;
+        color: var(--lr-navy);
     }
 
-    .guarantor-profile .lr-status-select option {
-        background: #fff;
-        color: #172033;
+    .guarantor-profile .lr-dropdown-option.is-selected {
+        background: #e8efff;
+        color: var(--lr-navy);
+        font-weight: 800;
+    }
+
+    .guarantor-profile .lr-dropdown-check {
+        display: none;
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+    }
+
+    .guarantor-profile .lr-dropdown-option.is-selected .lr-dropdown-check {
+        display: block;
+    }
+
+    .dark .guarantor-profile .lr-dropdown-trigger {
+        background: #111c2e;
+        border-color: #475569;
+        color: #e2e8f0;
+    }
+
+    .dark .guarantor-profile .lr-dropdown-trigger:hover {
+        background: #17243a;
+        border-color: #64748b;
+    }
+
+    .dark .guarantor-profile .lr-dropdown-menu {
+        background: #111c31;
+        border-color: #475569;
+    }
+
+    .dark .guarantor-profile .lr-dropdown-option {
+        color: #cbd5e1;
+    }
+
+    .dark .guarantor-profile .lr-dropdown-option:hover,
+    .dark .guarantor-profile .lr-dropdown-option:focus-visible {
+        background: #263a5b;
+        color: #bfdbfe;
+    }
+
+    .dark .guarantor-profile .lr-dropdown-option.is-selected {
+        background: #1e3a5f;
+        color: #bfdbfe;
+    }
+
+    .guarantor-profile .lr-native-select {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
     }
 
     .guarantor-profile .lr-notes {
@@ -503,15 +662,535 @@
         border-color: #a34a57;
     }
 
-    .dark .guarantor-profile .lr-status-select {
-        background: #111c2e;
-        border-color: #475569;
+    /*
+    |--------------------------------------------------------------------------
+    | Notification Modal
+    |--------------------------------------------------------------------------
+    */
+
+    body.las-notice-open {
+        overflow: hidden !important;
+    }
+
+    .las-notice-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        animation: lasNoticeFadeIn .18s ease-out;
+        overflow: hidden;
+    }
+
+    .las-notice-dialog {
+        position: relative;
+        width: 100%;
+        max-width: 500px;
+        max-height: min(85vh, 650px);
+        overflow-y: auto;
+        background: #ffffff;
+        color: #1e293b;
+        border: 1px solid #dbe3ef;
+        border-radius: 10px;
+        box-shadow: none;
+        outline: none;
+        animation: lasNoticeSlideIn .2s ease-out;
+        z-index: 2;
+    }
+
+    .dark .las-notice-dialog {
+        background: #111c31;
+        color: #e2e8f0;
+        border-color: #334155;
+    }
+
+    .las-notice-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 20px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .dark .las-notice-header {
+        border-color: #334155;
+    }
+
+    .las-notice-icon {
+        display: flex;
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #1e3a8a;
+        font-size: 20px;
+        font-weight: 800;
+    }
+
+    .las-notice-icon svg,
+    .las-notice-icon i {
+        width: 20px;
+        height: 20px;
+    }
+
+    .las-notice-success .las-notice-icon {
+        background: #f0fdf4;
+        color: #166534;
+        border-color: #bbf7d0;
+    }
+
+    .las-notice-error .las-notice-icon {
+        background: #fef2f2;
+        color: #b91c1c;
+        border-color: #fecaca;
+    }
+
+    .las-notice-warning .las-notice-icon {
+        background: #fffbeb;
+        color: #92400e;
+        border-color: #fde68a;
+    }
+
+    .dark .las-notice-icon {
+        background: #1e3152;
+        color: #bfdbfe;
+        border-color: #334155;
+    }
+
+    .dark .las-notice-success .las-notice-icon {
+        background: #052e16;
+        color: #86efac;
+        border-color: #166534;
+    }
+
+    .dark .las-notice-error .las-notice-icon {
+        background: #450a0a;
+        color: #fca5a5;
+        border-color: #991b1b;
+    }
+
+    .dark .las-notice-warning .las-notice-icon {
+        background: #451a03;
+        color: #fcd34d;
+        border-color: #92400e;
+    }
+
+    .las-notice-heading-wrap {
+        min-width: 0;
+        flex: 1;
+        padding-top: 2px;
+    }
+
+    .las-notice-heading-wrap h2 {
+        margin: 0;
+        color: inherit;
+        font-size: 16px;
+        font-weight: 850;
+        line-height: 1.45;
+    }
+
+    .las-notice-heading-wrap p {
+        margin: 4px 0 0;
+        color: #64748b;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .dark .las-notice-heading-wrap p {
+        color: #94a3b8;
+    }
+
+    .las-notice-x {
+        display: flex;
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #dbe3ef;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #64748b;
+        font-size: 21px;
+        line-height: 1;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .las-notice-x:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+
+    .dark .las-notice-x {
+        background: #17243a;
+        border-color: #334155;
+        color: #94a3b8;
+    }
+
+    .dark .las-notice-x:hover {
+        background: #26354b;
         color: #e2e8f0;
     }
 
-    .dark .guarantor-profile .lr-status-select option {
-        background: #111c2e;
-        color: #e2e8f0;
+    .las-notice-body {
+        padding: 20px;
+    }
+
+    .las-notice-messages {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .las-notice-messages li {
+        position: relative;
+        padding: 11px 12px 11px 30px;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 550;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    .las-notice-messages li::before {
+        content: "•";
+        position: absolute;
+        left: 13px;
+        top: 10px;
+        color: #1e3a8a;
+        font-size: 16px;
+        font-weight: 900;
+    }
+
+    .dark .las-notice-messages li {
+        background: #17243a;
+        border-color: #334155;
+        color: #cbd5e1;
+    }
+
+    .dark .las-notice-messages li::before {
+        color: #93b4f4;
+    }
+
+    .las-notice-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 14px 20px 20px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .dark .las-notice-footer {
+        border-color: #334155;
+    }
+
+    .las-notice-button {
+        display: inline-flex;
+        min-width: 95px;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 16px;
+        border: 1px solid #1e3a8a;
+        border-radius: 6px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .las-notice-button:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .las-notice-button:focus-visible,
+    .las-notice-x:focus-visible {
+        outline: 2px solid #60a5fa;
+        outline-offset: 3px;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Celebration animation for successful actions only
+    |--------------------------------------------------------------------------
+    */
+
+    .las-notice-success .las-notice-icon {
+        position: relative;
+        animation: lasCelebrationIconPop .65s cubic-bezier(.2, 1.6, .4, 1) both;
+    }
+
+    .las-notice-success .las-notice-icon i,
+    .las-notice-success .las-notice-icon svg {
+        animation: lasCelebrationCheck .55s ease-out .18s both;
+    }
+
+    .las-notice-success .las-notice-icon::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        border: 2px solid rgba(34, 197, 94, .45);
+        border-radius: 12px;
+        animation: lasCelebrationRing .8s ease-out .12s both;
+        pointer-events: none;
+    }
+
+    .las-notice-success .las-notice-heading-wrap h2 {
+        animation: lasCelebrationText .45s ease-out .12s both;
+    }
+
+    .las-notice-success .las-notice-messages li {
+        animation: lasCelebrationMessage .4s ease-out both;
+    }
+
+    .las-notice-success .las-notice-messages li:nth-child(2) {
+        animation-delay: .08s;
+    }
+
+    .las-notice-success .las-notice-messages li:nth-child(3) {
+        animation-delay: .14s;
+    }
+
+    .las-notice-success .las-notice-messages li:nth-child(4) {
+        animation-delay: .2s;
+    }
+
+    .las-notice-celebration {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .las-notice-celebration span {
+        position: absolute;
+        top: 42%;
+        left: 50%;
+        width: 8px;
+        height: 13px;
+        border-radius: 2px;
+        opacity: 0;
+        animation: lasConfettiBurst 1.1s ease-out both;
+    }
+
+    .las-notice-celebration span:nth-child(1) {
+        background: #22c55e;
+        --confetti-x: -180px;
+        --confetti-y: -130px;
+        --confetti-rotate: 220deg;
+        animation-delay: .05s;
+    }
+
+    .las-notice-celebration span:nth-child(2) {
+        background: #60a5fa;
+        --confetti-x: 150px;
+        --confetti-y: -145px;
+        --confetti-rotate: -250deg;
+        animation-delay: .08s;
+    }
+
+    .las-notice-celebration span:nth-child(3) {
+        background: #facc15;
+        --confetti-x: -220px;
+        --confetti-y: 15px;
+        --confetti-rotate: 320deg;
+        animation-delay: .12s;
+    }
+
+    .las-notice-celebration span:nth-child(4) {
+        background: #a78bfa;
+        --confetti-x: 210px;
+        --confetti-y: 25px;
+        --confetti-rotate: -300deg;
+        animation-delay: .15s;
+    }
+
+    .las-notice-celebration span:nth-child(5) {
+        background: #fb7185;
+        --confetti-x: -120px;
+        --confetti-y: -190px;
+        --confetti-rotate: 270deg;
+        animation-delay: .18s;
+    }
+
+    .las-notice-celebration span:nth-child(6) {
+        background: #34d399;
+        --confetti-x: 120px;
+        --confetti-y: -200px;
+        --confetti-rotate: -240deg;
+        animation-delay: .2s;
+    }
+
+    .las-notice-celebration span:nth-child(7) {
+        background: #fbbf24;
+        --confetti-x: -260px;
+        --confetti-y: -70px;
+        --confetti-rotate: 360deg;
+        animation-delay: .22s;
+    }
+
+    .las-notice-celebration span:nth-child(8) {
+        background: #38bdf8;
+        --confetti-x: 260px;
+        --confetti-y: -85px;
+        --confetti-rotate: -360deg;
+        animation-delay: .25s;
+    }
+
+    .las-notice-celebration span:nth-child(9) {
+        background: #86efac;
+        --confetti-x: -80px;
+        --confetti-y: 100px;
+        --confetti-rotate: 240deg;
+        animation-delay: .28s;
+    }
+
+    .las-notice-celebration span:nth-child(10) {
+        background: #c4b5fd;
+        --confetti-x: 80px;
+        --confetti-y: 110px;
+        --confetti-rotate: -280deg;
+        animation-delay: .3s;
+    }
+
+    @keyframes lasCelebrationIconPop {
+        0% {
+            opacity: 0;
+            transform: scale(.45) rotate(-18deg);
+        }
+        65% {
+            opacity: 1;
+            transform: scale(1.16) rotate(5deg);
+        }
+        100% {
+            opacity: 1;
+            transform: scale(1) rotate(0);
+        }
+    }
+
+    @keyframes lasCelebrationCheck {
+        0% {
+            opacity: 0;
+            transform: scale(.5);
+        }
+        65% {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    @keyframes lasCelebrationRing {
+        0% {
+            opacity: .8;
+            transform: scale(.7);
+        }
+        100% {
+            opacity: 0;
+            transform: scale(1.5);
+        }
+    }
+
+    @keyframes lasCelebrationText {
+        0% {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes lasCelebrationMessage {
+        0% {
+            opacity: 0;
+            transform: translateY(7px);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes lasConfettiBurst {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.3) rotate(0);
+        }
+        12% {
+            opacity: 1;
+        }
+        75% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+            transform:
+                translate(
+                    calc(-50% + var(--confetti-x)),
+                    calc(-50% + var(--confetti-y))
+                )
+                scale(1)
+                rotate(var(--confetti-rotate));
+        }
+    }
+
+    @keyframes lasNoticeFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes lasNoticeSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .las-notice-overlay,
+        .las-notice-dialog,
+        .las-notice-success .las-notice-icon,
+        .las-notice-success .las-notice-icon i,
+        .las-notice-success .las-notice-icon svg,
+        .las-notice-success .las-notice-icon::after,
+        .las-notice-success .las-notice-heading-wrap h2,
+        .las-notice-success .las-notice-messages li,
+        .las-notice-celebration span {
+            animation: none !important;
+            transition: none !important;
+        }
+
+        .las-notice-celebration {
+            display: none;
+        }
     }
 
     @media (max-width: 768px) {
@@ -537,43 +1216,31 @@
             width: 100%;
         }
 
-        .guarantor-profile .lr-status-select {
+        .guarantor-profile .lr-dropdown {
             flex: 1;
             min-width: 0;
+        }
+
+        .guarantor-profile .lr-dropdown-menu {
+            min-width: 100%;
+        }
+
+        .las-notice-overlay {
+            padding: 12px;
+        }
+
+        .las-notice-header,
+        .las-notice-body {
+            padding: 16px;
+        }
+
+        .las-notice-footer {
+            padding: 12px 16px 16px;
         }
     }
 </style>
 
 <div class="guarantor-profile mx-auto max-w-7xl space-y-5">
-
-    {{-- FLASH MESSAGES --}}
-
-    @if(session('success'))
-        <div class="lr-alert">
-            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="lr-alert lr-alert-error">
-            <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <span>{{ session('error') }}</span>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="lr-alert lr-alert-error">
-            <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <div>
-                <ul class="list-disc space-y-1 pl-4">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        </div>
-    @endif
 
     {{-- CUSTOMER SUMMARY --}}
 
@@ -747,7 +1414,7 @@
                 </a>
             </div>
         @endcan
-</section>
+    </section>
 
     {{-- FINANCIAL SUMMARY --}}
 
@@ -797,14 +1464,72 @@
                     @csrf
                     @method('PATCH')
 
-                    <select name="status" class="lr-status-select" required>
-                        @foreach(['pending', 'active', 'rejected', 'released'] as $status)
-                            <option value="{{ $status }}"
-                                @selected($guarantor->status === $status)>
-                                {{ ucfirst($status) }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <div class="lr-dropdown" data-lr-dropdown>
+                        <select name="status"
+                                class="lr-native-select"
+                                data-lr-native-select
+                                required
+                                aria-label="Guarantor status">
+
+                            @foreach(['pending', 'active', 'rejected', 'released'] as $status)
+                                <option value="{{ $status }}"
+                                    @selected($guarantor->status === $status)>
+                                    {{ ucfirst($status) }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <button type="button"
+                                class="lr-dropdown-trigger"
+                                data-lr-dropdown-trigger
+                                aria-haspopup="listbox"
+                                aria-expanded="false">
+
+                            <span data-lr-dropdown-label>
+                                {{ ucfirst($guarantor->status ?? 'Pending') }}
+                            </span>
+
+                            <svg class="lr-dropdown-chevron"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="2"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+                                <path d="m6 9 6 6 6-6"></path>
+                            </svg>
+                        </button>
+
+                        <div class="lr-dropdown-menu"
+                             data-lr-dropdown-menu
+                             role="listbox"
+                             aria-label="Choose guarantor status">
+
+                            @foreach(['pending', 'active', 'rejected', 'released'] as $status)
+                                <button type="button"
+                                        class="lr-dropdown-option"
+                                        data-lr-dropdown-option
+                                        data-option-value="{{ $status }}"
+                                        role="option"
+                                        aria-selected="{{ $guarantor->status === $status ? 'true' : 'false' }}">
+
+                                    <span>{{ ucfirst($status) }}</span>
+
+                                    <svg class="lr-dropdown-check"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2.5"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round"
+                                         aria-hidden="true">
+                                        <path d="m5 12 4 4L19 6"></path>
+                                    </svg>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
 
                     <button type="submit" class="lr-btn lr-btn-primary">
                         <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
@@ -829,15 +1554,16 @@
                     Guarantor identification and contact details.
                 </p>
             </div>
-             @can('edit guarantors')
-            <div class="flex w-full justify-end sm:w-auto sm:ml-auto">
-                <a href="{{ route('guarantors.edit', $guarantor) }}"
-                   class="lr-btn lr-btn-primary">
-                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
-                    Edit guarantor
-                </a>
-            </div>
-        @endcan
+
+            @can('edit guarantors')
+                <div class="flex w-full justify-end sm:w-auto sm:ml-auto">
+                    <a href="{{ route('guarantors.edit', $guarantor) }}"
+                       class="lr-btn lr-btn-primary">
+                        <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                        Edit guarantor
+                    </a>
+                </div>
+            @endcan
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -963,4 +1689,449 @@
 
 </div>
 
+{{-- NOTIFICATION MODAL --}}
+
+@if($lasModalOpen)
+    <div class="las-notice-overlay"
+         id="las_notice_overlay"
+         data-las-notice-overlay>
+
+        @if($lasModalType === 'success')
+            <div class="las-notice-celebration" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        @endif
+
+        <section class="las-notice-dialog las-notice-{{ $lasModalType }}"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="las_notice_title"
+                 aria-describedby="las_notice_description"
+                 tabindex="-1"
+                 data-las-notice-dialog>
+
+            <div class="las-notice-header">
+                <span class="las-notice-icon" aria-hidden="true">
+                    @if($lasModalType === 'success')
+                        <i data-lucide="check-circle"></i>
+                    @elseif($lasModalType === 'error')
+                        <i data-lucide="alert-circle"></i>
+                    @elseif($lasModalType === 'warning')
+                        <i data-lucide="alert-triangle"></i>
+                    @else
+                        <i data-lucide="info"></i>
+                    @endif
+                </span>
+
+                <div class="las-notice-heading-wrap">
+                    <h2 id="las_notice_title">{{ $lasModalTitle }}</h2>
+
+                    <p id="las_notice_description">
+                        @if($lasModalType === 'success')
+                            Great news! Your action has been completed.
+                        @elseif($lasModalType === 'error')
+                            Please review the details and try again.
+                        @elseif($lasModalType === 'warning')
+                            Please review the message below.
+                        @else
+                            Review the information below.
+                        @endif
+                    </p>
+                </div>
+
+                <button type="button"
+                        id="las_notice_close"
+                        class="las-notice-x"
+                        aria-label="Close notification"
+                        data-las-notice-close>
+                    &times;
+                </button>
+            </div>
+
+            <div class="las-notice-body">
+                <ul class="las-notice-messages">
+                    @foreach($lasModalMessages as $message)
+                        <li>{{ $message['message'] }}</li>
+                    @endforeach
+                </ul>
+            </div>
+
+            <div class="las-notice-footer">
+                <button type="button"
+                        id="las_notice_ok"
+                        class="las-notice-button"
+                        data-las-notice-close>
+                    Okay
+                </button>
+            </div>
+        </section>
+    </div>
+@endif
+
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | Custom Status Dropdown
+    |--------------------------------------------------------------------------
+    */
+
+    const dropdowns = document.querySelectorAll('[data-lr-dropdown]');
+
+    function closeDropdown(dropdown, returnFocus = false) {
+        const trigger = dropdown.querySelector('[data-lr-dropdown-trigger]');
+        const menu = dropdown.querySelector('[data-lr-dropdown-menu]');
+
+        dropdown.classList.remove('is-open');
+
+        if (trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        if (menu) {
+            menu.querySelectorAll('[data-lr-dropdown-option]').forEach(option => {
+                option.setAttribute('tabindex', '-1');
+            });
+        }
+
+        if (returnFocus && trigger) {
+            trigger.focus();
+        }
+    }
+
+    function closeAllDropdowns(except = null) {
+        dropdowns.forEach(dropdown => {
+            if (dropdown !== except) {
+                closeDropdown(dropdown);
+            }
+        });
+    }
+
+    dropdowns.forEach(dropdown => {
+        const nativeSelect = dropdown.querySelector('[data-lr-native-select]');
+        const trigger = dropdown.querySelector('[data-lr-dropdown-trigger]');
+        const label = dropdown.querySelector('[data-lr-dropdown-label]');
+        const menu = dropdown.querySelector('[data-lr-dropdown-menu]');
+        const options = Array.from(dropdown.querySelectorAll('[data-lr-dropdown-option]'));
+
+        if (!nativeSelect || !trigger || !label || !menu || !options.length) {
+            return;
+        }
+
+        function syncDropdown() {
+            const selectedOption = nativeSelect.options[nativeSelect.selectedIndex];
+
+            label.textContent = selectedOption
+                ? selectedOption.textContent.trim()
+                : 'Select status';
+
+            options.forEach(option => {
+                const selected = option.dataset.optionValue === nativeSelect.value;
+
+                option.classList.toggle('is-selected', selected);
+                option.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+        }
+
+        function openDropdown(focusSelected = false) {
+            closeAllDropdowns(dropdown);
+
+            dropdown.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+
+            options.forEach(option => {
+                option.setAttribute('tabindex', '0');
+            });
+
+            if (focusSelected) {
+                const selected = options.find(option =>
+                    option.dataset.optionValue === nativeSelect.value
+                );
+
+                (selected || options[0])?.focus();
+            }
+        }
+
+        function chooseOption(option) {
+            const value = option.dataset.optionValue;
+
+            if (value === undefined) {
+                return;
+            }
+
+            nativeSelect.value = value;
+
+            nativeSelect.dispatchEvent(new Event('input', {
+                bubbles: true
+            }));
+
+            nativeSelect.dispatchEvent(new Event('change', {
+                bubbles: true
+            }));
+
+            syncDropdown();
+            closeDropdown(dropdown);
+            trigger.focus();
+        }
+
+        trigger.addEventListener('click', function () {
+            const isOpen = dropdown.classList.contains('is-open');
+
+            if (isOpen) {
+                closeDropdown(dropdown);
+            } else {
+                openDropdown();
+            }
+        });
+
+        trigger.addEventListener('keydown', function (event) {
+            if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+                event.preventDefault();
+                openDropdown(true);
+            }
+        });
+
+        options.forEach((option, index) => {
+            option.addEventListener('click', function () {
+                chooseOption(option);
+            });
+
+            option.addEventListener('keydown', function (event) {
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    options[(index + 1) % options.length].focus();
+                }
+
+                if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    options[(index - 1 + options.length) % options.length].focus();
+                }
+
+                if (event.key === 'Home') {
+                    event.preventDefault();
+                    options[0].focus();
+                }
+
+                if (event.key === 'End') {
+                    event.preventDefault();
+                    options[options.length - 1].focus();
+                }
+
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    chooseOption(option);
+                }
+
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeDropdown(dropdown, true);
+                }
+
+                if (event.key === 'Tab') {
+                    closeDropdown(dropdown);
+                }
+            });
+        });
+
+        nativeSelect.addEventListener('change', syncDropdown);
+
+        syncDropdown();
+    });
+
+    document.addEventListener('click', function (event) {
+        dropdowns.forEach(dropdown => {
+            if (!dropdown.contains(event.target)) {
+                closeDropdown(dropdown);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeAllDropdowns();
+        }
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification Modal
+    |--------------------------------------------------------------------------
+    */
+
+    const overlay = document.querySelector('[data-las-notice-overlay]');
+
+    if (!overlay) {
+        return;
+    }
+
+    const dialog = overlay.querySelector('[data-las-notice-dialog]');
+    const closeButtons = overlay.querySelectorAll('[data-las-notice-close]');
+
+    if (!dialog) {
+        return;
+    }
+
+    let noticeClosed = false;
+    let previouslyFocusedElement = document.activeElement;
+    let previousBodyOverflow = document.body.style.overflow;
+
+    /*
+     * Prevent the page behind the notification from scrolling.
+     */
+
+    document.body.classList.add('las-notice-open');
+    document.body.style.overflow = 'hidden';
+
+    /*
+     * Find all controls that can receive keyboard focus inside the modal.
+     */
+
+    function getFocusableElements() {
+        return Array.from(dialog.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), ' +
+            'select:not([disabled]), textarea:not([disabled]), ' +
+            '[tabindex]:not([tabindex="-1"])'
+        )).filter(element => {
+            return element.offsetWidth > 0 ||
+                element.offsetHeight > 0 ||
+                element === document.activeElement;
+        });
+    }
+
+    /*
+     * Close modal safely and restore page state and keyboard focus.
+     */
+
+    function closeNotice() {
+        if (noticeClosed) {
+            return;
+        }
+
+        noticeClosed = true;
+
+        overlay.remove();
+
+        document.body.classList.remove('las-notice-open');
+        document.body.style.overflow = previousBodyOverflow;
+
+        if (
+            previouslyFocusedElement &&
+            previouslyFocusedElement.isConnected &&
+            typeof previouslyFocusedElement.focus === 'function'
+        ) {
+            previouslyFocusedElement.focus();
+        }
+    }
+
+    /*
+     * Attach close events to both the X and Okay buttons.
+     */
+
+    closeButtons.forEach(button => {
+        button.addEventListener('click', closeNotice);
+    });
+
+    /*
+     * Clicking the dark backdrop closes the modal.
+     * Clicking inside the dialog does not.
+     */
+
+    overlay.addEventListener('click', function (event) {
+        if (event.target === overlay) {
+            closeNotice();
+        }
+    });
+
+    /*
+     * Keyboard accessibility:
+     * - Escape closes the modal.
+     * - Tab stays inside the modal.
+     * - Shift + Tab cycles backwards.
+     */
+
+    document.addEventListener('keydown', function (event) {
+        if (noticeClosed || !overlay.isConnected) {
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeNotice();
+            return;
+        }
+
+        if (event.key !== 'Tab') {
+            return;
+        }
+
+        const focusableElements = getFocusableElements();
+
+        if (!focusableElements.length) {
+            event.preventDefault();
+            dialog.focus();
+            return;
+        }
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (event.shiftKey) {
+            if (
+                document.activeElement === firstElement ||
+                document.activeElement === dialog
+            ) {
+                event.preventDefault();
+                lastElement.focus();
+            }
+        } else {
+            if (document.activeElement === lastElement) {
+                event.preventDefault();
+                firstElement.focus();
+            }
+        }
+    });
+
+    /*
+     * Keep keyboard focus inside the modal while it is open.
+     */
+
+    document.addEventListener('focusin', function (event) {
+        if (
+            noticeClosed ||
+            !overlay.isConnected ||
+            dialog.contains(event.target)
+        ) {
+            return;
+        }
+
+        dialog.focus();
+    });
+
+    /*
+     * Initial focus:
+     * Focus the Okay button first, falling back to the dialog.
+     */
+
+    const initialFocus = overlay.querySelector('#las_notice_ok');
+
+    if (initialFocus) {
+        initialFocus.focus();
+    } else {
+        dialog.focus();
+    }
+});
+</script>
+@endpush

@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', $staff ? 'Edit Staff' : 'Add Staff')
@@ -16,6 +15,14 @@
     $selectedRegionLabel = $regions->firstWhere('id', $selectedRegion)?->name ?? '';
     $selectedAreaLabel = $areas->firstWhere('id', $selectedArea)?->name ?? '';
     $selectedBranchLabel = $branches->firstWhere('id', $selectedBranch)?->name ?? '';
+
+    $sfModalSuccess = session('success') ?: session('status');
+    $sfModalError = session('error') ?: session('danger');
+    $sfModalValidationErrors = $errors->all();
+
+    $sfModalHasFeedback = filled($sfModalSuccess)
+        || filled($sfModalError)
+        || count($sfModalValidationErrors) > 0;
 @endphp
 
 <style>
@@ -35,7 +42,6 @@
         color: var(--sf-text);
     }
 
-    /* CARDS */
     .staff-form .sf-card {
         padding: 22px;
         background: var(--sf-surface);
@@ -44,7 +50,6 @@
         box-shadow: none;
     }
 
-    /* SECTION HEADINGS */
     .staff-form .sf-section-heading {
         display: flex;
         align-items: center;
@@ -79,7 +84,6 @@
         line-height: 1.5;
     }
 
-    /* FIELD GRID */
     .staff-form .sf-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -107,7 +111,6 @@
         font-weight: 800;
     }
 
-    /* TEXT INPUTS */
     .staff-form .sf-input {
         display: block;
         width: 100%;
@@ -144,7 +147,6 @@
         box-shadow: none;
     }
 
-    /* CUSTOM DROPDOWN */
     .staff-form .sf-dropdown {
         position: relative;
         width: 100%;
@@ -216,7 +218,6 @@
         transform: rotate(180deg);
     }
 
-    /* ACTUAL OPEN DROPDOWN MENU */
     .staff-form .sf-dropdown-menu {
         position: absolute;
         z-index: 100;
@@ -285,7 +286,6 @@
         font-size: 11px;
     }
 
-    /* INFORMATION NOTE */
     .staff-form .sf-note {
         display: flex;
         align-items: flex-start;
@@ -305,7 +305,6 @@
         color: var(--sf-primary);
     }
 
-    /* VALIDATION ERRORS */
     .staff-form .sf-error-box {
         padding: 15px;
         border: 1px solid #fca5a5;
@@ -322,7 +321,6 @@
         line-height: 1.8;
     }
 
-    /* BUTTONS */
     .staff-form .sf-button {
         display: inline-flex;
         align-items: center;
@@ -358,7 +356,6 @@
         background: var(--sf-soft);
     }
 
-    /* CANCEL BUTTON RED INTERACTION */
     .staff-form .sf-button-cancel:hover {
         border-color: #dc2626;
         background: #fef2f2;
@@ -377,7 +374,6 @@
         outline-offset: 2px;
     }
 
-    /* PAGE HEADING */
     .staff-form .sf-page-heading {
         color: var(--sf-text);
         font-size: 19px;
@@ -392,7 +388,6 @@
         line-height: 1.5;
     }
 
-    /* DARK MODE */
     .dark .staff-form,
     [data-theme="dark"] .staff-form {
         --sf-text: #dbe5f4;
@@ -528,7 +523,6 @@
         display: none !important;
     }
 
-    /* RESPONSIVE */
     @media (max-width: 767px) {
         .staff-form .sf-card {
             padding: 17px;
@@ -551,7 +545,6 @@
         }
     }
 
-    /* SMALL PHONE BUTTON ALIGNMENT */
     @media (max-width: 480px) {
         .staff-form .sf-actions {
             display: flex;
@@ -589,6 +582,415 @@
             padding-right: 5px;
             padding-left: 5px;
             font-size: 9px;
+        }
+    }
+
+    /* =========================================================
+       STAFF FORM MODALS
+    ========================================================= */
+
+    .sf-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(7px);
+        -webkit-backdrop-filter: blur(7px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .22s ease, visibility .22s ease;
+    }
+
+    .sf-modal-overlay.is-visible {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .sf-modal-box {
+        position: relative;
+        width: 100%;
+        max-width: 420px;
+        max-height: min(88vh, 700px);
+        overflow-y: auto;
+        padding: 30px 28px 26px;
+        border: 1px solid #dbe4f3;
+        border-radius: 15px;
+        background: #ffffff;
+        color: #243653;
+        text-align: center;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .25);
+        transform: translateY(18px) scale(.96);
+        transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .sf-modal-overlay.is-visible .sf-modal-box {
+        transform: translateY(0) scale(1);
+    }
+
+    .sf-modal-title {
+        margin: 18px 0 8px;
+        color: #1e293b;
+        font-size: 19px;
+        font-weight: 900;
+        line-height: 1.4;
+    }
+
+    .sf-modal-message {
+        margin: 0 auto;
+        max-width: 340px;
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.8;
+        overflow-wrap: anywhere;
+    }
+
+    .sf-modal-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 24px;
+    }
+
+    .sf-modal-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 112px;
+        min-height: 41px;
+        padding: 10px 17px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, transform .12s ease, border-color .15s ease;
+    }
+
+    .sf-modal-button:active {
+        transform: translateY(1px);
+    }
+
+    .sf-modal-button-primary {
+        background: #1e3a8a;
+        color: #ffffff;
+    }
+
+    .sf-modal-button-primary:hover {
+        background: #172f70;
+    }
+
+    .sf-modal-button-secondary {
+        border-color: #cbd5e8;
+        background: #ffffff;
+        color: #334155;
+    }
+
+    .sf-modal-button-secondary:hover {
+        border-color: #dc2626;
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .sf-modal-icon-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 76px;
+        height: 76px;
+        margin: 0 auto;
+        border-radius: 50%;
+    }
+
+    .sf-modal-icon-wrap svg {
+        width: 36px;
+        height: 36px;
+    }
+
+    /* CONFIRM ICON */
+    .sf-modal-confirm-icon {
+        background: #e8eefb;
+        color: #1e3a8a;
+        animation: sfConfirmPop .42s ease both;
+    }
+
+    .sf-modal-confirm-icon::before {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        border: 1px solid rgba(30, 58, 138, .18);
+        border-radius: 50%;
+    }
+
+    /* SUCCESS ICON */
+    .sf-modal-success-icon {
+        background: #dcfce7;
+        color: #16a34a;
+        animation: sfSuccessPop .55s cubic-bezier(.2, .8, .2, 1) both;
+        box-shadow: 0 0 0 8px rgba(34, 197, 94, .08);
+    }
+
+    .sf-modal-success-icon::before {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        border: 2px solid rgba(34, 197, 94, .25);
+        border-radius: 50%;
+        animation: sfSuccessRing .7s ease-out both;
+    }
+
+    .sf-modal-success-icon svg {
+        animation: sfCheckDraw .55s .12s ease both;
+    }
+
+    /* ERROR ICON */
+    .sf-modal-error-icon {
+        background: #fee2e2;
+        color: #dc2626;
+        animation: sfErrorPop .42s ease both;
+    }
+
+    /* INFO ICON */
+    .sf-modal-info-icon {
+        background: #dbeafe;
+        color: #2563eb;
+        animation: sfConfirmPop .42s ease both;
+    }
+
+    .sf-modal-validation-list {
+        max-height: 170px;
+        overflow-y: auto;
+        margin: 17px 0 0;
+        padding: 12px 14px 12px 30px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fff7f7;
+        color: #b91c1c;
+        font-size: 11px;
+        line-height: 1.7;
+        text-align: left;
+        list-style: disc;
+    }
+
+    .sf-modal-validation-list li + li {
+        margin-top: 4px;
+    }
+
+    /* SUCCESS CONFETTI PARTICLES */
+    .sf-modal-particles {
+        position: absolute;
+        inset: -25px;
+        overflow: visible;
+        pointer-events: none;
+    }
+
+    .sf-modal-particles span {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 6px;
+        height: 9px;
+        border-radius: 2px;
+        background: #22c55e;
+        opacity: 0;
+        animation: sfParticleBurst .85s ease-out forwards;
+    }
+
+    .sf-modal-particles span:nth-child(1) {
+        --sf-px: -38px; --sf-py: -37px; --sf-pr: -30deg;
+        background: #22c55e; animation-delay: .08s;
+    }
+
+    .sf-modal-particles span:nth-child(2) {
+        --sf-px: 37px; --sf-py: -35px; --sf-pr: 45deg;
+        background: #86efac; animation-delay: .12s;
+    }
+
+    .sf-modal-particles span:nth-child(3) {
+        --sf-px: -45px; --sf-py: 12px; --sf-pr: 65deg;
+        background: #16a34a; animation-delay: .16s;
+    }
+
+    .sf-modal-particles span:nth-child(4) {
+        --sf-px: 45px; --sf-py: 14px; --sf-pr: -55deg;
+        background: #4ade80; animation-delay: .2s;
+    }
+
+    .sf-modal-particles span:nth-child(5) {
+        --sf-px: -23px; --sf-py: 43px; --sf-pr: 80deg;
+        background: #15803d; animation-delay: .24s;
+    }
+
+    .sf-modal-particles span:nth-child(6) {
+        --sf-px: 24px; --sf-py: 43px; --sf-pr: -80deg;
+        background: #86efac; animation-delay: .28s;
+    }
+
+    .sf-modal-particles span:nth-child(7) {
+        --sf-px: 0px; --sf-py: -49px; --sf-pr: 35deg;
+        background: #16a34a; animation-delay: .1s;
+    }
+
+    .sf-modal-particles span:nth-child(8) {
+        --sf-px: 0px; --sf-py: 48px; --sf-pr: -25deg;
+        background: #22c55e; animation-delay: .22s;
+    }
+
+    /* DARK MODAL */
+    .dark .sf-modal-box,
+    [data-theme="dark"] .sf-modal-box {
+        border-color: #354761;
+        background: #1e293b;
+        color: #dbe5f4;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+    }
+
+    .dark .sf-modal-title,
+    [data-theme="dark"] .sf-modal-title {
+        color: #f1f5f9;
+    }
+
+    .dark .sf-modal-message,
+    [data-theme="dark"] .sf-modal-message {
+        color: #a8b7cc;
+    }
+
+    .dark .sf-modal-confirm-icon,
+    [data-theme="dark"] .sf-modal-confirm-icon {
+        background: #172b50;
+        color: #93c5fd;
+    }
+
+    .dark .sf-modal-success-icon,
+    [data-theme="dark"] .sf-modal-success-icon {
+        background: #123522;
+        color: #4ade80;
+        box-shadow: 0 0 0 8px rgba(34, 197, 94, .06);
+    }
+
+    .dark .sf-modal-error-icon,
+    [data-theme="dark"] .sf-modal-error-icon {
+        background: #451a1a;
+        color: #f87171;
+    }
+
+    .dark .sf-modal-info-icon,
+    [data-theme="dark"] .sf-modal-info-icon {
+        background: #172b50;
+        color: #93c5fd;
+    }
+
+    .dark .sf-modal-button-secondary,
+    [data-theme="dark"] .sf-modal-button-secondary {
+        border-color: #40516b;
+        background: #17243a;
+        color: #dbe5f4;
+    }
+
+    .dark .sf-modal-button-secondary:hover,
+    [data-theme="dark"] .sf-modal-button-secondary:hover {
+        border-color: #ef4444;
+        background: #451a1a;
+        color: #fecaca;
+    }
+
+    .dark .sf-modal-validation-list,
+    [data-theme="dark"] .sf-modal-validation-list {
+        border-color: #7f1d1d;
+        background: #450a0a55;
+        color: #fca5a5;
+    }
+
+    @keyframes sfConfirmPop {
+        0% { opacity: 0; transform: scale(.65) rotate(-8deg); }
+        70% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+        100% { opacity: 1; transform: scale(1) rotate(0); }
+    }
+
+    @keyframes sfSuccessPop {
+        0% { opacity: 0; transform: scale(.35); }
+        65% { opacity: 1; transform: scale(1.15); }
+        100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes sfSuccessRing {
+        0% { opacity: 0; transform: scale(.65); }
+        65% { opacity: .8; transform: scale(1.12); }
+        100% { opacity: .25; transform: scale(1); }
+    }
+
+    @keyframes sfCheckDraw {
+        0% { opacity: 0; transform: scale(.5) rotate(-25deg); }
+        100% { opacity: 1; transform: scale(1) rotate(0); }
+    }
+
+    @keyframes sfErrorPop {
+        0% { opacity: 0; transform: scale(.7) translateX(-8px); }
+        35% { transform: scale(1.04) translateX(7px); }
+        70% { transform: scale(1) translateX(-3px); }
+        100% { opacity: 1; transform: scale(1) translateX(0); }
+    }
+
+    @keyframes sfParticleBurst {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.4) rotate(0);
+        }
+        18% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+            transform: translate(calc(-50% + var(--sf-px)), calc(-50% + var(--sf-py))) scale(1) rotate(var(--sf-pr));
+        }
+    }
+
+    @media (max-width: 480px) {
+        .sf-modal-overlay {
+            padding: 14px;
+        }
+
+        .sf-modal-box {
+            padding: 26px 20px 22px;
+            border-radius: 13px;
+        }
+
+        .sf-modal-title {
+            font-size: 17px;
+        }
+
+        .sf-modal-actions {
+            gap: 8px;
+        }
+
+        .sf-modal-button {
+            flex: 1;
+            min-width: 0;
+            padding: 10px 12px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sf-modal-overlay,
+        .sf-modal-box,
+        .sf-modal-icon-wrap,
+        .sf-modal-icon-wrap svg,
+        .sf-modal-particles span {
+            animation: none !important;
+            transition: none !important;
+        }
+
+        .sf-modal-overlay.is-visible .sf-modal-box {
+            transform: none;
         }
     }
 </style>
@@ -1008,20 +1410,275 @@
     </form>
 </div>
 
+{{-- =========================================================
+     CONFIRMATION MODAL
+========================================================= --}}
+<div id="sfConfirmModal"
+     class="sf-modal-overlay"
+     aria-hidden="true">
+
+    <div class="sf-modal-box"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="sfConfirmTitle"
+         aria-describedby="sfConfirmMessage"
+         tabindex="-1">
+
+        <div class="sf-modal-icon-wrap sf-modal-confirm-icon">
+            <i data-lucide="{{ $staff ? 'save' : 'user-plus' }}"></i>
+        </div>
+
+        <h2 id="sfConfirmTitle" class="sf-modal-title">
+            {{ $staff ? 'Save Staff Changes?' : 'Create Staff Account?' }}
+        </h2>
+
+        <p id="sfConfirmMessage" class="sf-modal-message">
+            {{ $staff
+                ? 'Are you sure you want to save the changes to this staff member?'
+                : 'Are you sure you want to create this staff account with the details provided?' }}
+        </p>
+
+        <div class="sf-modal-actions">
+            <button type="button"
+                    id="sfConfirmCancel"
+                    class="sf-modal-button sf-modal-button-secondary">
+                Cancel
+            </button>
+
+            <button type="button"
+                    id="sfConfirmProceed"
+                    class="sf-modal-button sf-modal-button-primary">
+                <i data-lucide="{{ $staff ? 'save' : 'user-plus' }}" class="h-3.5 w-3.5"></i>
+                {{ $staff ? 'Save Changes' : 'Create Account' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+{{-- =========================================================
+     FEEDBACK MODAL: SUCCESS / ERROR / VALIDATION
+========================================================= --}}
+<div id="sfFeedbackModal"
+     class="sf-modal-overlay"
+     aria-hidden="true">
+
+    <div class="sf-modal-box"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="sfFeedbackTitle"
+         aria-describedby="sfFeedbackMessage"
+         tabindex="-1">
+
+        <div id="sfFeedbackIcon"
+             class="sf-modal-icon-wrap sf-modal-info-icon">
+
+            <i data-lucide="info" id="sfFeedbackIconSvg"></i>
+
+            <div id="sfSuccessParticles"
+                 class="sf-modal-particles"
+                 aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+
+        <h2 id="sfFeedbackTitle" class="sf-modal-title">
+            Notification
+        </h2>
+
+        <p id="sfFeedbackMessage" class="sf-modal-message"></p>
+
+        <ul id="sfFeedbackErrors"
+            class="sf-modal-validation-list"
+            hidden></ul>
+
+        <div class="sf-modal-actions">
+            <button type="button"
+                    id="sfFeedbackOkay"
+                    class="sf-modal-button sf-modal-button-primary">
+                Okay
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('staffForm');
 
-    const role = document.querySelector('#staffForm [name="role"]');
-    const region = document.querySelector('#staffForm [name="region_id"]');
-    const area = document.querySelector('#staffForm [name="area_id"]');
-    const branch = document.querySelector('#staffForm [name="branch_id"]');
+    if (!form) return;
+
+    const role = form.querySelector('[name="role"]');
+    const region = form.querySelector('[name="region_id"]');
+    const area = form.querySelector('[name="area_id"]');
+    const branch = form.querySelector('[name="branch_id"]');
 
     const regionField = document.getElementById('regionField');
     const areaField = document.getElementById('areaField');
     const branchField = document.getElementById('branchField');
 
     const dropdowns = [...form.querySelectorAll('[data-sf-dropdown]')];
+
+    /* =====================================================
+       MODAL ELEMENTS AND STATE
+    ===================================================== */
+
+    const confirmModal = document.getElementById('sfConfirmModal');
+    const feedbackModal = document.getElementById('sfFeedbackModal');
+
+    const confirmBox = confirmModal.querySelector('.sf-modal-box');
+    const feedbackBox = feedbackModal.querySelector('.sf-modal-box');
+
+    const confirmCancel = document.getElementById('sfConfirmCancel');
+    const confirmProceed = document.getElementById('sfConfirmProceed');
+    const feedbackOkay = document.getElementById('sfFeedbackOkay');
+
+    const feedbackTitle = document.getElementById('sfFeedbackTitle');
+    const feedbackMessage = document.getElementById('sfFeedbackMessage');
+    const feedbackErrors = document.getElementById('sfFeedbackErrors');
+    const feedbackIcon = document.getElementById('sfFeedbackIcon');
+    const feedbackIconSvg = document.getElementById('sfFeedbackIconSvg');
+
+    let activeModal = null;
+    let previousFocusedElement = null;
+    let bodyScrollPosition = 0;
+    let submissionConfirmed = false;
+    let isSubmitting = false;
+
+    const modalSuccessMessage = @json($sfModalSuccess);
+    const modalErrorMessage = @json($sfModalError);
+    const modalValidationErrors = @json($sfModalValidationErrors);
+    const modalHasFeedback = @json($sfModalHasFeedback);
+
+    function lockBodyScroll() {
+        bodyScrollPosition = window.scrollY || window.pageYOffset || 0;
+
+        document.body.dataset.sfModalScrollLocked = 'true';
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${bodyScrollPosition}px`;
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.width = '100%';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function unlockBodyScroll() {
+        if (document.body.dataset.sfModalScrollLocked !== 'true') {
+            return;
+        }
+
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.left = '';
+        document.body.style.right = '';
+        document.body.style.width = '';
+        document.body.style.overflow = '';
+
+        delete document.body.dataset.sfModalScrollLocked;
+
+        window.scrollTo(0, bodyScrollPosition);
+    }
+
+    function openModal(modal, focusTarget = null) {
+        if (activeModal && activeModal !== modal) {
+            closeModal(activeModal, false);
+        }
+
+        previousFocusedElement = document.activeElement;
+        activeModal = modal;
+
+        lockBodyScroll();
+
+        modal.classList.add('is-visible');
+        modal.setAttribute('aria-hidden', 'false');
+
+        requestAnimationFrame(() => {
+            const target = focusTarget || modal.querySelector('button') || modal.querySelector('.sf-modal-box');
+            target?.focus();
+        });
+    }
+
+    function closeModal(modal, restoreFocus = true) {
+        if (!modal) return;
+
+        modal.classList.remove('is-visible');
+        modal.setAttribute('aria-hidden', 'true');
+
+        if (activeModal === modal) {
+            activeModal = null;
+        }
+
+        unlockBodyScroll();
+
+        if (restoreFocus && previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
+            previousFocusedElement.focus();
+        }
+    }
+
+    function closeActiveModal() {
+        if (activeModal === confirmModal) {
+            closeModal(confirmModal);
+        } else if (activeModal === feedbackModal) {
+            closeModal(feedbackModal);
+        }
+    }
+
+    function setFeedbackIcon(type) {
+        feedbackIcon.classList.remove(
+            'sf-modal-confirm-icon',
+            'sf-modal-success-icon',
+            'sf-modal-error-icon',
+            'sf-modal-info-icon'
+        );
+
+        if (type === 'success') {
+            feedbackIcon.classList.add('sf-modal-success-icon');
+            feedbackIconSvg.setAttribute('data-lucide', 'check');
+        } else if (type === 'error') {
+            feedbackIcon.classList.add('sf-modal-error-icon');
+            feedbackIconSvg.setAttribute('data-lucide', 'alert-circle');
+        } else {
+            feedbackIcon.classList.add('sf-modal-info-icon');
+            feedbackIconSvg.setAttribute('data-lucide', 'info');
+        }
+
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
+    }
+
+    function showFeedback({
+        type = 'info',
+        title = 'Notification',
+        message = '',
+        errors = []
+    } = {}) {
+        feedbackTitle.textContent = title;
+        feedbackMessage.textContent = message || '';
+
+        feedbackErrors.innerHTML = '';
+        feedbackErrors.hidden = !errors.length;
+
+        errors.forEach(error => {
+            const li = document.createElement('li');
+            li.textContent = error;
+            feedbackErrors.appendChild(li);
+        });
+
+        setFeedbackIcon(type);
+
+        openModal(feedbackModal, feedbackOkay);
+    }
+
+    /* =====================================================
+       CUSTOM DROPDOWN FUNCTIONS
+    ===================================================== */
 
     function closeDropdown(dropdown) {
         const menu = dropdown.querySelector('.sf-dropdown-menu');
@@ -1057,6 +1714,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const options = [...dropdown.querySelectorAll('.sf-dropdown-option')];
 
         const selectedOption = options.find(option =>
+            option.dataset.value === String(value) && !option.hidden
+        ) || options.find(option =>
             option.dataset.value === String(value)
         );
 
@@ -1068,7 +1727,10 @@ document.addEventListener('DOMContentLoaded', function () {
             ? selectedOption.textContent.trim()
             : placeholder;
 
-        label.classList.toggle('is-placeholder', !selectedOption || !selectedOption.dataset.value);
+        label.classList.toggle(
+            'is-placeholder',
+            !selectedOption || !selectedOption.dataset.value
+        );
 
         options.forEach(option => {
             const selected = option === selectedOption && option.dataset.value !== '';
@@ -1088,7 +1750,10 @@ document.addEventListener('DOMContentLoaded', function () {
         return option.dataset.value || '';
     }
 
-    /* INITIALISE DROPDOWN EVENTS */
+    /* =====================================================
+       INITIALISE DROPDOWN EVENTS
+    ===================================================== */
+
     dropdowns.forEach(dropdown => {
         const trigger = dropdown.querySelector('.sf-dropdown-trigger');
         const menu = dropdown.querySelector('.sf-dropdown-menu');
@@ -1168,14 +1833,16 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /* CLOSE MENUS WHEN CLICKING OUTSIDE */
     document.addEventListener('click', function (event) {
         if (!event.target.closest('.staff-form [data-sf-dropdown]')) {
             closeAllDropdowns();
         }
     });
 
-    /* FILTER AREAS BY REGION */
+    /* =====================================================
+       FILTER AREAS BY REGION
+    ===================================================== */
+
     function filterAreas() {
         const selectedRegion = region.value;
         const areaDropdown = getDropdown(area);
@@ -1201,7 +1868,10 @@ document.addEventListener('DOMContentLoaded', function () {
         filterBranches();
     }
 
-    /* FILTER BRANCHES BY AREA */
+    /* =====================================================
+       FILTER BRANCHES BY AREA
+    ===================================================== */
+
     function filterBranches() {
         const selectedArea = area.value;
         const branchDropdown = getDropdown(branch);
@@ -1225,7 +1895,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ROLE-BASED LOCATION FIELDS */
+    /* =====================================================
+       ROLE-BASED LOCATION FIELDS
+    ===================================================== */
+
     function updateFields() {
         const selected = role.value;
 
@@ -1264,8 +1937,12 @@ document.addEventListener('DOMContentLoaded', function () {
         filterAreas();
     }
 
-    /* REQUIRED CUSTOM DROPDOWN VALIDATION */
-    form.addEventListener('submit', function (event) {
+    /* =====================================================
+       REQUIRED CUSTOM DROPDOWN VALIDATION
+       Runs before the confirmation modal.
+    ===================================================== */
+
+    function validateCustomDropdowns() {
         closeAllDropdowns();
 
         const requiredDropdowns = dropdowns.filter(dropdown => {
@@ -1279,21 +1956,174 @@ document.addEventListener('DOMContentLoaded', function () {
             return !dropdown.querySelector('[data-sf-value]').value;
         });
 
-        if (missingDropdown) {
+        if (!missingDropdown) {
+            return true;
+        }
+
+        const trigger = missingDropdown.querySelector('.sf-dropdown-trigger');
+
+        trigger.setAttribute('aria-invalid', 'true');
+        openDropdown(missingDropdown);
+        trigger.focus();
+
+        return false;
+    }
+
+    /* =====================================================
+       FORM SUBMISSION CONFIRMATION
+    ===================================================== */
+
+    form.addEventListener('submit', function (event) {
+        closeAllDropdowns();
+
+        /*
+         * The browser performs native required/email/minlength
+         * validation before this submit event.
+         *
+         * Custom dropdown validation must pass before the
+         * confirmation modal appears.
+         */
+        if (!validateCustomDropdowns()) {
             event.preventDefault();
+            return;
+        }
 
-            const trigger = missingDropdown.querySelector('.sf-dropdown-trigger');
+        /*
+         * Confirmation has already been accepted.
+         * Allow the actual form submission to proceed.
+         */
+        if (submissionConfirmed) {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
 
-            trigger.setAttribute('aria-invalid', 'true');
-            openDropdown(missingDropdown);
-            trigger.focus();
+            isSubmitting = true;
+
+            confirmProceed.disabled = true;
+            confirmProceed.innerHTML = '<i class="animate-spin" data-lucide="loader-circle"></i> Processing...';
 
             return;
         }
+
+        event.preventDefault();
+
+        openModal(confirmModal, confirmCancel);
     });
 
-    /* INITIAL STATE */
+    confirmCancel.addEventListener('click', function () {
+        closeModal(confirmModal);
+    });
+
+    confirmProceed.addEventListener('click', function () {
+        if (submissionConfirmed || isSubmitting) {
+            return;
+        }
+
+        /*
+         * Close confirmation, mark submission as approved,
+         * and invoke the browser's normal submit flow again.
+         */
+        closeModal(confirmModal, false);
+
+        submissionConfirmed = true;
+
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    });
+
+    /* =====================================================
+       FEEDBACK MODAL DISMISSAL
+    ===================================================== */
+
+    feedbackOkay.addEventListener('click', function () {
+        closeModal(feedbackModal);
+    });
+
+    confirmModal.addEventListener('click', function (event) {
+        if (event.target === confirmModal) {
+            closeModal(confirmModal);
+        }
+    });
+
+    feedbackModal.addEventListener('click', function (event) {
+        if (event.target === feedbackModal) {
+            closeModal(feedbackModal);
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && activeModal) {
+            closeActiveModal();
+        }
+
+        /*
+         * Keep keyboard focus within the currently active modal.
+         */
+        if (event.key === 'Tab' && activeModal) {
+            const focusable = [...activeModal.querySelectorAll(
+                'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )].filter(element => element.offsetParent !== null);
+
+            if (!focusable.length) {
+                event.preventDefault();
+                activeModal.querySelector('.sf-modal-box')?.focus();
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    /* =====================================================
+       INITIAL STATE
+    ===================================================== */
+
     updateFields();
+
+    /* =====================================================
+       AUTOMATIC FEEDBACK MODAL FROM LARAVEL
+    ===================================================== */
+
+    if (modalHasFeedback) {
+        if (modalSuccessMessage) {
+            showFeedback({
+                type: 'success',
+                title: 'Success',
+                message: modalSuccessMessage
+            });
+        } else if (modalErrorMessage) {
+            showFeedback({
+                type: 'error',
+                title: 'Something Went Wrong',
+                message: modalErrorMessage,
+                errors: modalValidationErrors
+            });
+        } else if (modalValidationErrors.length) {
+            showFeedback({
+                type: 'error',
+                title: 'Please Check Your Details',
+                message: 'The form could not be processed. Please correct the following issues and try again.',
+                errors: modalValidationErrors
+            });
+        }
+    }
+
+    if (window.lucide) {
+        window.lucide.createIcons();
+    }
 });
 </script>
 

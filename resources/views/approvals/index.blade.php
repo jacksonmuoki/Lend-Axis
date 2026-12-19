@@ -5,6 +5,52 @@
 
 @section('content')
 
+@php
+    /*
+    |--------------------------------------------------------------------------
+    | Flash Modal Configuration
+    |--------------------------------------------------------------------------
+    | Validation errors take priority over session messages.
+    | Error > Warning > Info > Success.
+    */
+
+    $laModalErrors = $errors->all();
+
+    $laModalType = 'success';
+    $laModalMessages = [];
+    $laModalTitle = 'Action completed successfully';
+    $laModalSubtitle = 'Your request has been processed successfully.';
+
+    if (count($laModalErrors)) {
+        $laModalType = 'error';
+        $laModalMessages = $laModalErrors;
+        $laModalTitle = 'Please review the errors';
+        $laModalSubtitle = 'We could not complete the request. Review the details below and try again.';
+    } elseif (session('error')) {
+        $laModalType = 'error';
+        $laModalMessages = [session('error')];
+        $laModalTitle = 'Action could not be completed';
+        $laModalSubtitle = 'Something prevented the request from being processed.';
+    } elseif (session('warning')) {
+        $laModalType = 'warning';
+        $laModalMessages = [session('warning')];
+        $laModalTitle = 'Please take note';
+        $laModalSubtitle = 'Review the information below.';
+    } elseif (session('info')) {
+        $laModalType = 'info';
+        $laModalMessages = [session('info')];
+        $laModalTitle = 'Information';
+        $laModalSubtitle = 'Please review the information below.';
+    } elseif (session('success')) {
+        $laModalType = 'success';
+        $laModalMessages = [session('success')];
+        $laModalTitle = 'Action completed successfully';
+        $laModalSubtitle = 'Your request has been processed successfully.';
+    }
+
+    $laModalOpen = count($laModalMessages) > 0;
+@endphp
+
 <style>
     /* =========================================
        LENDAXIS - LOAN APPROVALS
@@ -144,7 +190,7 @@
         white-space: nowrap;
     }
 
-    /* CUSTOMER DIRECTORY TABLE COLOURS */
+    /* TABLE */
 
     .loan-approvals-page .la-table-wrap {
         width: 100%;
@@ -386,6 +432,383 @@
             padding: 12px 13px;
         }
     }
+
+    /* =========================================
+       PROFESSIONAL FLASH MESSAGE MODAL
+    ========================================= */
+
+    .la-message-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .22s ease, visibility .22s ease;
+    }
+
+    .la-message-overlay.is-open {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .la-message-modal {
+        position: relative;
+        width: min(100%, 450px);
+        max-height: min(90vh, 700px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: #fff;
+        color: #1e293b;
+        border: 1px solid #dbe3ef;
+        border-radius: 14px;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .24);
+        transform: translateY(12px) scale(.98);
+        transition: transform .22s ease;
+        outline: none;
+    }
+
+    .la-message-overlay.is-open .la-message-modal {
+        transform: translateY(0) scale(1);
+    }
+
+    .dark .la-message-modal {
+        background: #111c31;
+        color: #e2e8f0;
+        border-color: #354761;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .4);
+    }
+
+    .la-message-top {
+        padding: 28px 26px 13px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+
+    .la-message-icon {
+        position: relative;
+        width: 66px;
+        height: 66px;
+        margin: 0 auto 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 1px solid;
+    }
+
+    /* SUCCESS ICON */
+
+    .la-message-success .la-message-icon {
+        background: #f0fdf4;
+        color: #15803d;
+        border-color: #bbf7d0;
+    }
+
+    .dark .la-message-success .la-message-icon {
+        background: #052e16;
+        color: #86efac;
+        border-color: #166534;
+    }
+
+    .la-success-check {
+        width: 31px;
+        height: 31px;
+        stroke-dasharray: 40;
+        stroke-dashoffset: 40;
+        animation: la-check-draw .55s ease .15s forwards;
+    }
+
+    @keyframes la-check-draw {
+        to {
+            stroke-dashoffset: 0;
+        }
+    }
+
+    /* CONFETTI */
+
+    .la-confetti {
+        position: absolute;
+        inset: -10px;
+        pointer-events: none;
+    }
+
+    .la-confetti span {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 6px;
+        height: 10px;
+        border-radius: 2px;
+        opacity: 0;
+        animation: la-confetti-burst .8s ease-out .1s forwards;
+    }
+
+    .la-confetti span:nth-child(1) {
+        background: #22c55e;
+        --la-x: -36px;
+        --la-y: -35px;
+        --la-r: -35deg;
+    }
+
+    .la-confetti span:nth-child(2) {
+        background: #3b82f6;
+        --la-x: 37px;
+        --la-y: -30px;
+        --la-r: 45deg;
+    }
+
+    .la-confetti span:nth-child(3) {
+        background: #f59e0b;
+        --la-x: -42px;
+        --la-y: 5px;
+        --la-r: 65deg;
+    }
+
+    .la-confetti span:nth-child(4) {
+        background: #a855f7;
+        --la-x: 40px;
+        --la-y: 10px;
+        --la-r: -50deg;
+    }
+
+    .la-confetti span:nth-child(5) {
+        background: #14b8a6;
+        --la-x: -22px;
+        --la-y: 40px;
+        --la-r: 20deg;
+    }
+
+    .la-confetti span:nth-child(6) {
+        background: #ec4899;
+        --la-x: 23px;
+        --la-y: 38px;
+        --la-r: -20deg;
+    }
+
+    @keyframes la-confetti-burst {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.2) rotate(0);
+        }
+
+        25% {
+            opacity: 1;
+        }
+
+        100% {
+            opacity: 0;
+            transform: translate(var(--la-x), var(--la-y)) scale(1) rotate(var(--la-r));
+        }
+    }
+
+    /* ERROR ICON */
+
+    .la-message-error .la-message-icon {
+        background: #fef2f2;
+        color: #dc2626;
+        border-color: #fecaca;
+    }
+
+    .dark .la-message-error .la-message-icon {
+        background: #450a0a;
+        color: #fca5a5;
+        border-color: #991b1b;
+    }
+
+    .la-error-icon {
+        width: 30px;
+        height: 30px;
+    }
+
+    /* WARNING ICON */
+
+    .la-message-warning .la-message-icon {
+        background: #fffbeb;
+        color: #b45309;
+        border-color: #fde68a;
+    }
+
+    .dark .la-message-warning .la-message-icon {
+        background: #451a03;
+        color: #fcd34d;
+        border-color: #92400e;
+    }
+
+    /* INFO ICON */
+
+    .la-message-info .la-message-icon {
+        background: #eff6ff;
+        color: #1e40af;
+        border-color: #bfdbfe;
+    }
+
+    .dark .la-message-info .la-message-icon {
+        background: #172554;
+        color: #bfdbfe;
+        border-color: #1e40af;
+    }
+
+    .la-message-title {
+        font-size: 19px;
+        line-height: 1.35;
+        font-weight: 850;
+        color: inherit;
+        overflow-wrap: anywhere;
+    }
+
+    .la-message-description {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #64748b;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .la-message-description {
+        color: #94a3b8;
+    }
+
+    .la-message-body {
+        max-height: 260px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 26px 20px;
+        text-align: center;
+    }
+
+    .la-message-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+    }
+
+    .la-message-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 10px 12px;
+        margin-top: 7px;
+        border: 1px solid #fecaca;
+        border-radius: 7px;
+        background: #fff7f7;
+        color: #991b1b;
+        font-size: 12px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+    }
+
+    .la-message-list li:first-child {
+        margin-top: 0;
+    }
+
+    .la-message-list li svg {
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+
+    .dark .la-message-list li {
+        background: #2b151d;
+        border-color: #7f1d1d;
+        color: #fecaca;
+    }
+
+    .la-message-footer {
+        padding: 15px 26px 22px;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .dark .la-message-footer {
+        border-color: #354761;
+    }
+
+    .la-message-okay {
+        min-width: 135px;
+        min-height: 40px;
+        padding: 9px 20px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease, transform .15s ease;
+    }
+
+    .la-message-okay:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .la-message-okay:active {
+        transform: scale(.98);
+    }
+
+    .la-message-okay:focus-visible {
+        outline: 3px solid rgba(59, 130, 246, .4);
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 480px) {
+        .la-message-overlay {
+            padding: 14px;
+        }
+
+        .la-message-modal {
+            border-radius: 12px;
+        }
+
+        .la-message-top {
+            padding: 24px 20px 10px;
+        }
+
+        .la-message-body {
+            padding: 0 20px 18px;
+        }
+
+        .la-message-footer {
+            padding: 14px 20px 20px;
+        }
+
+        .la-message-title {
+            font-size: 18px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .la-message-overlay,
+        .la-message-modal,
+        .la-message-okay {
+            transition: none !important;
+        }
+
+        .la-success-check,
+        .la-confetti span {
+            animation: none !important;
+        }
+
+        .la-success-check {
+            stroke-dashoffset: 0;
+        }
+
+        .la-confetti {
+            display: none;
+        }
+    }
 </style>
 
 <div class="loan-approvals-page space-y-5">
@@ -403,26 +826,155 @@
         </div>
     </div>
 
-    {{-- FLASH MESSAGES --}}
-    @if(session('success'))
-        <div class="la-alert la-alert-success flex items-start gap-2">
-            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
+    {{-- SUCCESS / ERROR / VALIDATION MODAL --}}
+    @if($laModalOpen)
+        <div
+            id="la-flash-message-modal"
+            class="la-message-overlay"
+            role="presentation"
+        >
+            <section
+                class="la-message-modal la-message-{{ $laModalType }}"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="la-message-title"
+                aria-describedby="la-message-description"
+                tabindex="-1"
+            >
+                <div class="la-message-top">
 
-    @if($errors->any())
-        <div class="la-alert la-alert-error">
-            <div class="mb-2 flex items-center gap-2 font-bold">
-                <i data-lucide="alert-circle" class="h-4 w-4"></i>
-                Please review the following errors:
-            </div>
+                    {{-- SUCCESS ICON WITH CONFETTI --}}
+                    @if($laModalType === 'success')
+                        <div class="la-message-icon" aria-hidden="true">
+                            <svg
+                                class="la-success-check"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <path
+                                    d="M5 12.5L10 17L19 7"
+                                    stroke="currentColor"
+                                    stroke-width="2.5"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
 
-            <ul class="list-inside list-disc space-y-1">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+                            <div class="la-confetti">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        </div>
+
+                    {{-- ERROR ICON --}}
+                    @elseif($laModalType === 'error')
+                        <div class="la-message-icon" aria-hidden="true">
+                            <svg
+                                class="la-error-icon"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="9"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                />
+                                <path
+                                    d="M12 7.5V12.5"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                />
+                                <circle
+                                    cx="12"
+                                    cy="16.2"
+                                    r="1"
+                                    fill="currentColor"
+                                />
+                            </svg>
+                        </div>
+
+                    {{-- WARNING ICON --}}
+                    @elseif($laModalType === 'warning')
+                        <div class="la-message-icon" aria-hidden="true">
+                            <i data-lucide="alert-triangle" class="h-7 w-7"></i>
+                        </div>
+
+                    {{-- INFO ICON --}}
+                    @else
+                        <div class="la-message-icon" aria-hidden="true">
+                            <i data-lucide="info" class="h-7 w-7"></i>
+                        </div>
+                    @endif
+
+                    <h2 id="la-message-title" class="la-message-title">
+                        {{ $laModalTitle }}
+                    </h2>
+
+                    <p id="la-message-description" class="la-message-description">
+                        {{ $laModalSubtitle }}
+                    </p>
+                </div>
+
+                <div class="la-message-body">
+                    @if($laModalType === 'error' && count($laModalMessages) > 1)
+                        <ul class="la-message-list">
+                            @foreach($laModalMessages as $message)
+                                <li>
+                                    <svg
+                                        width="15"
+                                        height="15"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        aria-hidden="true"
+                                    >
+                                        <circle
+                                            cx="12"
+                                            cy="12"
+                                            r="9"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                        />
+                                        <path
+                                            d="M12 7.5V12.5"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            stroke-linecap="round"
+                                        />
+                                    </svg>
+
+                                    <span>{{ $message }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @elseif(count($laModalMessages))
+                        <p class="text-sm font-semibold leading-6">
+                            {{ $laModalMessages[0] }}
+                        </p>
+                    @endif
+                </div>
+
+                {{-- SINGLE CENTERED BUTTON --}}
+                <div class="la-message-footer">
+                    <button
+                        type="button"
+                        class="la-message-okay"
+                        id="la-message-okay"
+                        data-message-close
+                    >
+                        Okay
+                    </button>
+                </div>
+            </section>
         </div>
     @endif
 
@@ -572,8 +1124,10 @@
                     <i data-lucide="clipboard-check" class="h-6 w-6"></i>
                 </div>
 
-                <h3 class="mt-4 text-sm font-extrabold"
-                    style="color: var(--la-text);">
+                <h3
+                    class="mt-4 text-sm font-extrabold"
+                    style="color: var(--la-text);"
+                >
                     No pending applications
                 </h3>
 
@@ -587,5 +1141,131 @@
     </div>
 
 </div>
+
+<script>
+(function () {
+    'use strict';
+
+    function setupMessageModal(overlayId) {
+        const overlay = document.getElementById(overlayId);
+
+        if (!overlay) {
+            return;
+        }
+
+        const modal = overlay.querySelector('[role="dialog"]');
+        const okayButton = overlay.querySelector('[data-message-close]');
+
+        if (!modal || !okayButton) {
+            return;
+        }
+
+        let previousFocus = null;
+        let previousBodyOverflow = '';
+        let isOpen = false;
+
+        const focusableSelector = [
+            'button:not([disabled])',
+            '[href]',
+            'input:not([disabled])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])'
+        ].join(',');
+
+        function getFocusableElements() {
+            return Array.from(modal.querySelectorAll(focusableSelector))
+                .filter(element => element.offsetParent !== null);
+        }
+
+        function openModal() {
+            if (isOpen) {
+                return;
+            }
+
+            isOpen = true;
+            previousFocus = document.activeElement;
+            previousBodyOverflow = document.body.style.overflow;
+
+            document.body.style.overflow = 'hidden';
+
+            overlay.classList.add('is-open');
+
+            requestAnimationFrame(() => {
+                okayButton.focus();
+            });
+        }
+
+        function closeModal() {
+            if (!isOpen) {
+                return;
+            }
+
+            isOpen = false;
+            overlay.classList.remove('is-open');
+            document.body.style.overflow = previousBodyOverflow;
+
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+            }
+        }
+
+        okayButton.addEventListener('click', closeModal);
+
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (!isOpen) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeModal();
+                return;
+            }
+
+            if (event.key !== 'Tab') {
+                return;
+            }
+
+            const focusableElements = getFocusableElements();
+
+            if (!focusableElements.length) {
+                event.preventDefault();
+                modal.focus();
+                return;
+            }
+
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+
+            if (event.shiftKey && document.activeElement === firstElement) {
+                event.preventDefault();
+                lastElement.focus();
+            } else if (!event.shiftKey && document.activeElement === lastElement) {
+                event.preventDefault();
+                firstElement.focus();
+            }
+        });
+
+        openModal();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            setupMessageModal('la-flash-message-modal');
+            setupMessageModal('lr-flash-message-modal');
+        });
+    } else {
+        setupMessageModal('la-flash-message-modal');
+        setupMessageModal('lr-flash-message-modal');
+    }
+})();
+</script>
 
 @endsection

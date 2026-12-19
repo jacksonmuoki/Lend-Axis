@@ -6,21 +6,6 @@
 @section('content')
 
 @php
-    $currentStatus = (string) request('status', '');
-
-    $statusOptions = [
-        '' => 'All statuses',
-        'draft' => 'Draft',
-        'returned' => 'Returned',
-        'submitted' => 'Submitted',
-        'pending_branch_approval' => 'Branch Approval',
-        'pending_regional_approval' => 'Regional Approval',
-        'pending_super_admin_approval' => 'Final Approval',
-        'approved' => 'Approved',
-        'rejected' => 'Rejected',
-        'disbursed' => 'Disbursed',
-    ];
-
     $statusStyles = [
         'draft' => 'draft',
         'returned' => 'returned',
@@ -40,6 +25,102 @@
     ];
 
     $money = fn ($value) => 'KES ' . number_format((float) ($value ?? 0), 2);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification modal data
+    |--------------------------------------------------------------------------
+    | Validation errors take priority over flashed messages.
+    | Error messages take priority over success messages.
+    */
+
+    $maModalMessages = [];
+    $maModalType = 'info';
+    $maModalTitle = 'Notification';
+    $maModalSubtitle = 'Here is an update regarding your loan applications.';
+    $maModalEyebrow = 'INFORMATION';
+
+    if (session('success')) {
+        $maModalMessages[] = [
+            'type' => 'success',
+            'message' => (string) session('success'),
+        ];
+
+        $maModalType = 'success';
+        $maModalTitle = 'Action completed successfully';
+        $maModalSubtitle = 'Your request has been processed successfully.';
+        $maModalEyebrow = 'SUCCESS';
+    }
+
+    if (session('status') && !session('success')) {
+        $maModalMessages[] = [
+            'type' => 'success',
+            'message' => (string) session('status'),
+        ];
+
+        $maModalType = 'success';
+        $maModalTitle = 'Action completed successfully';
+        $maModalSubtitle = 'Your request has been processed successfully.';
+        $maModalEyebrow = 'SUCCESS';
+    }
+
+    if (session('error') || session('danger')) {
+        $maModalMessages = [[
+            'type' => 'error',
+            'message' => (string) (session('error') ?: session('danger')),
+        ]];
+
+        $maModalType = 'error';
+        $maModalTitle = 'Action could not be completed';
+        $maModalSubtitle = 'Something prevented your request from being processed.';
+        $maModalEyebrow = 'ERROR';
+    }
+
+    if (session('warning')) {
+        $maModalMessages[] = [
+            'type' => 'warning',
+            'message' => (string) session('warning'),
+        ];
+
+        if ($maModalType !== 'error') {
+            $maModalType = 'warning';
+            $maModalTitle = 'Please review this message';
+            $maModalSubtitle = 'Your attention may be required before proceeding.';
+            $maModalEyebrow = 'ATTENTION';
+        }
+    }
+
+    if (session('info')) {
+        $maModalMessages[] = [
+            'type' => 'info',
+            'message' => (string) session('info'),
+        ];
+
+        if (!in_array($maModalType, ['error', 'warning', 'success'], true)) {
+            $maModalType = 'info';
+            $maModalTitle = 'Information';
+            $maModalSubtitle = 'Here is an update regarding your loan applications.';
+            $maModalEyebrow = 'INFORMATION';
+        }
+    }
+
+    if ($errors->any()) {
+        $maModalMessages = [];
+
+        foreach ($errors->all() as $error) {
+            $maModalMessages[] = [
+                'type' => 'error',
+                'message' => (string) $error,
+            ];
+        }
+
+        $maModalType = 'error';
+        $maModalTitle = 'Please review the following errors';
+        $maModalSubtitle = 'Check the details below and correct any issues.';
+        $maModalEyebrow = 'VALIDATION ERROR';
+    }
+
+    $maModalOpen = count($maModalMessages) > 0;
 @endphp
 
 <style>
@@ -150,28 +231,6 @@
     .my-applications-page .ma-view-btn:focus-visible {
         outline: 2px solid var(--ma-focus);
         outline-offset: 2px;
-    }
-
-    /* Alerts */
-
-    .my-applications-page .ma-alert {
-        padding: 13px 15px;
-        border: 1px solid;
-        border-radius: var(--ma-radius);
-        font-size: 12px;
-        line-height: 1.6;
-    }
-
-    .my-applications-page .ma-alert-success {
-        background: #eff8f2;
-        border-color: #bbd9c6;
-        color: #245c38;
-    }
-
-    .my-applications-page .ma-alert-error {
-        background: #fcf1f1;
-        border-color: #e8c4c4;
-        color: #8c3030;
     }
 
     /* Statistics */
@@ -572,18 +631,6 @@
         background: #25499e;
     }
 
-    .dark .my-applications-page .ma-alert-success {
-        background: #153b32;
-        border-color: #245b49;
-        color: #6ee7b7;
-    }
-
-    .dark .my-applications-page .ma-alert-error {
-        background: #482632;
-        border-color: #713448;
-        color: #fda4af;
-    }
-
     .dark .my-applications-page .ma-stat-icon {
         background: #243552;
         border-color: #344b70;
@@ -751,35 +798,664 @@
             width: 100%;
         }
     }
+
+    /* =========================================================
+       SAVINGS ACCOUNT STYLE FEEDBACK MODAL
+       ========================================================= */
+
+    .ma-notice-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(8, 17, 35, .68);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        animation: ma-notice-overlay-in .2s ease-out;
+    }
+
+    .ma-notice-dialog {
+        position: relative;
+        width: 100%;
+        max-width: 460px;
+        max-height: min(88vh, 700px);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        color: #243653;
+        border: 1px solid #d6dfed;
+        border-radius: 13px;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .24) !important;
+        outline: none;
+        animation: ma-notice-dialog-in .28s cubic-bezier(.2, .7, .2, 1);
+    }
+
+    .ma-notice-topline {
+        height: 4px;
+        width: 100%;
+        flex-shrink: 0;
+        background: #1e3a8a;
+    }
+
+    .ma-notice-dialog.ma-notice-success .ma-notice-topline {
+        background: #059669;
+    }
+
+    .ma-notice-dialog.ma-notice-error .ma-notice-topline {
+        background: #e11d48;
+    }
+
+    .ma-notice-dialog.ma-notice-warning .ma-notice-topline {
+        background: #d97706;
+    }
+
+    .ma-notice-dialog.ma-notice-info .ma-notice-topline {
+        background: #2563eb;
+    }
+
+    .ma-notice-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 14px;
+        padding: 24px 23px 20px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .ma-notice-heading-wrap {
+        flex: 1;
+        min-width: 0;
+        padding-top: 1px;
+    }
+
+    .ma-notice-eyebrow {
+        margin-bottom: 5px;
+        color: #1e3a8a;
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+    }
+
+    .ma-notice-title {
+        margin: 0;
+        color: #243653;
+        font-size: 17px;
+        font-weight: 850;
+        line-height: 1.4;
+        letter-spacing: -.35px;
+        overflow-wrap: anywhere;
+    }
+
+    .ma-notice-subtitle {
+        margin-top: 5px;
+        color: #64748b;
+        font-size: 11px;
+        line-height: 1.55;
+    }
+
+    .ma-notice-body {
+        padding: 20px 23px 23px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .ma-notice-message-list {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .ma-notice-message {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 11px 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 12px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+
+    .ma-notice-message-icon {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+        margin-top: 2px;
+        color: #64748b;
+    }
+
+    .ma-notice-message-icon svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .ma-notice-dialog.ma-notice-success .ma-notice-message {
+        background: #f0fdf4;
+        border-color: #dcfce7;
+    }
+
+    .ma-notice-dialog.ma-notice-success .ma-notice-message-icon {
+        color: #059669;
+    }
+
+    .ma-notice-dialog.ma-notice-error .ma-notice-message {
+        background: #fff1f2;
+        border-color: #ffe4e6;
+    }
+
+    .ma-notice-dialog.ma-notice-error .ma-notice-message-icon {
+        color: #e11d48;
+    }
+
+    .ma-notice-dialog.ma-notice-warning .ma-notice-message {
+        background: #fffbeb;
+        border-color: #fef3c7;
+    }
+
+    .ma-notice-dialog.ma-notice-warning .ma-notice-message-icon {
+        color: #d97706;
+    }
+
+    .ma-notice-dialog.ma-notice-info .ma-notice-message {
+        background: #eff6ff;
+        border-color: #dbeafe;
+    }
+
+    .ma-notice-dialog.ma-notice-info .ma-notice-message-icon {
+        color: #2563eb;
+    }
+
+    .ma-notice-footer {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 16px 23px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+        flex-shrink: 0;
+    }
+
+    .ma-notice-button {
+        display: inline-flex;
+        min-width: 125px;
+        min-height: 39px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 19px;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        background: #1e3a8a;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease, transform .15s ease;
+    }
+
+    .ma-notice-button:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .ma-notice-button:active {
+        transform: translateY(1px);
+    }
+
+    .ma-notice-button:focus-visible {
+        outline: 2px solid #1e3a8a;
+        outline-offset: 3px;
+    }
+
+    /* Success icon */
+
+    .ma-notice-success-icon {
+        position: relative;
+        display: flex;
+        width: 76px;
+        height: 76px;
+        flex: 0 0 76px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 14px;
+        border: 1px solid #bbf7d0;
+        border-radius: 50%;
+        background: #ecfdf5;
+        color: #059669;
+        animation: ma-success-pop .45s cubic-bezier(.2, .7, .2, 1);
+    }
+
+    .ma-notice-success-icon svg {
+        width: 38px;
+        height: 38px;
+        stroke-width: 2.5;
+        animation: ma-success-check .5s ease-out .1s both;
+    }
+
+    .ma-notice-success-header {
+        display: block;
+        text-align: center;
+    }
+
+    .ma-notice-success-header .ma-notice-heading-wrap {
+        width: 100%;
+    }
+
+    .ma-notice-success-header .ma-notice-eyebrow {
+        color: #059669;
+    }
+
+    /* Success confetti */
+
+    .ma-notice-confetti {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+    }
+
+    .ma-notice-confetti span {
+        position: absolute;
+        top: 12%;
+        left: 50%;
+        width: 7px;
+        height: 11px;
+        border-radius: 2px;
+        opacity: 0;
+        animation: ma-confetti-burst .85s ease-out forwards;
+    }
+
+    .ma-notice-confetti span:nth-child(1) {
+        background: #10b981;
+        --ma-confetti-x: -46px;
+        --ma-confetti-y: -30px;
+        transform: rotate(20deg);
+    }
+
+    .ma-notice-confetti span:nth-child(2) {
+        background: #60a5fa;
+        --ma-confetti-x: 42px;
+        --ma-confetti-y: -35px;
+        animation-delay: .03s;
+        transform: rotate(55deg);
+    }
+
+    .ma-notice-confetti span:nth-child(3) {
+        background: #fbbf24;
+        --ma-confetti-x: -58px;
+        --ma-confetti-y: 18px;
+        animation-delay: .07s;
+        transform: rotate(75deg);
+    }
+
+    .ma-notice-confetti span:nth-child(4) {
+        background: #34d399;
+        --ma-confetti-x: 55px;
+        --ma-confetti-y: 16px;
+        animation-delay: .02s;
+        transform: rotate(35deg);
+    }
+
+    .ma-notice-confetti span:nth-child(5) {
+        background: #818cf8;
+        --ma-confetti-x: -22px;
+        --ma-confetti-y: -50px;
+        animation-delay: .05s;
+        transform: rotate(90deg);
+    }
+
+    .ma-notice-confetti span:nth-child(6) {
+        background: #fb7185;
+        --ma-confetti-x: 24px;
+        --ma-confetti-y: -48px;
+        animation-delay: .08s;
+        transform: rotate(10deg);
+    }
+
+    .ma-notice-confetti span:nth-child(7) {
+        background: #f59e0b;
+        --ma-confetti-x: -65px;
+        --ma-confetti-y: -5px;
+        animation-delay: .04s;
+        transform: rotate(50deg);
+    }
+
+    .ma-notice-confetti span:nth-child(8) {
+        background: #38bdf8;
+        --ma-confetti-x: 65px;
+        --ma-confetti-y: -7px;
+        animation-delay: .06s;
+        transform: rotate(80deg);
+    }
+
+    /* Error icon */
+
+    .ma-notice-error-icon {
+        display: flex;
+        width: 76px;
+        height: 76px;
+        flex: 0 0 76px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 14px;
+        border: 1px solid #fecdd3;
+        border-radius: 50%;
+        background: #fff1f2;
+        color: #e11d48;
+        animation: ma-error-pop .35s ease-out;
+    }
+
+    .ma-notice-error-icon svg {
+        width: 36px;
+        height: 36px;
+        stroke-width: 2.3;
+    }
+
+    .ma-notice-error-header {
+        display: block;
+        text-align: center;
+    }
+
+    .ma-notice-error-header .ma-notice-heading-wrap {
+        width: 100%;
+    }
+
+    .ma-notice-error-header .ma-notice-eyebrow {
+        color: #e11d48;
+    }
+
+    /* Warning and info icons */
+
+    .ma-notice-general-icon {
+        display: flex;
+        width: 60px;
+        height: 60px;
+        flex: 0 0 60px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 13px;
+        border: 1px solid #bfdbfe;
+        border-radius: 50%;
+        background: #eff6ff;
+        color: #1e3a8a;
+    }
+
+    .ma-notice-general-icon svg {
+        width: 29px;
+        height: 29px;
+    }
+
+    .ma-notice-warning .ma-notice-general-icon {
+        background: #fffbeb;
+        border-color: #fde68a;
+        color: #b45309;
+    }
+
+    /* Dark mode modal */
+
+    .dark .ma-notice-dialog {
+        background: #17243a;
+        color: #e2eaf6;
+        border-color: #34445e;
+        box-shadow: 0 22px 65px rgba(0, 0, 0, .4) !important;
+    }
+
+    .dark .ma-notice-header {
+        border-color: #34445e;
+    }
+
+    .dark .ma-notice-eyebrow {
+        color: #93b4f5;
+    }
+
+    .dark .ma-notice-title {
+        color: #e2eaf6;
+    }
+
+    .dark .ma-notice-subtitle {
+        color: #a8b8d0;
+    }
+
+    .dark .ma-notice-message {
+        background: #1e293b;
+        border-color: #34445e;
+        color: #dbe5f4;
+    }
+
+    .dark .ma-notice-message-icon {
+        color: #94a3b8;
+    }
+
+    .dark .ma-notice-footer {
+        background: #111c2e;
+        border-color: #34445e;
+    }
+
+    .dark .ma-notice-button {
+        background: #1e3a8a;
+        border-color: #3659a5;
+        color: #fff;
+    }
+
+    .dark .ma-notice-button:hover {
+        background: #25499e;
+        border-color: #25499e;
+    }
+
+    .dark .ma-notice-success-icon {
+        background: #153b32;
+        border-color: #245b49;
+        color: #6ee7b7;
+    }
+
+    .dark .ma-notice-success-header .ma-notice-eyebrow {
+        color: #6ee7b7;
+    }
+
+    .dark .ma-notice-error-icon {
+        background: #482632;
+        border-color: #713448;
+        color: #fda4af;
+    }
+
+    .dark .ma-notice-error-header .ma-notice-eyebrow {
+        color: #fda4af;
+    }
+
+    .dark .ma-notice-general-icon {
+        background: #1d3557;
+        border-color: #31527d;
+        color: #93c5fd;
+    }
+
+    .dark .ma-notice-warning .ma-notice-general-icon {
+        background: #45351e;
+        border-color: #6b4b24;
+        color: #fcd34d;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-success .ma-notice-message {
+        background: #153b32;
+        border-color: #245b49;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-success .ma-notice-message-icon {
+        color: #6ee7b7;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-error .ma-notice-message {
+        background: #482632;
+        border-color: #713448;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-error .ma-notice-message-icon {
+        color: #fda4af;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-warning .ma-notice-message {
+        background: #45351e;
+        border-color: #6b4b24;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-warning .ma-notice-message-icon {
+        color: #fcd34d;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-info .ma-notice-message {
+        background: #1d3557;
+        border-color: #31527d;
+    }
+
+    .dark .ma-notice-dialog.ma-notice-info .ma-notice-message-icon {
+        color: #93c5fd;
+    }
+
+    /* Animations */
+
+    @keyframes ma-notice-overlay-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes ma-notice-dialog-in {
+        from {
+            opacity: 0;
+            transform: translateY(14px) scale(.98);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes ma-success-pop {
+        0% {
+            opacity: 0;
+            transform: scale(.55);
+        }
+        70% {
+            opacity: 1;
+            transform: scale(1.08);
+        }
+        100% {
+            transform: scale(1);
+        }
+    }
+
+    @keyframes ma-success-check {
+        from {
+            opacity: 0;
+            transform: scale(.5) rotate(-25deg);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) rotate(0);
+        }
+    }
+
+    @keyframes ma-error-pop {
+        0% {
+            opacity: 0;
+            transform: scale(.7);
+        }
+        70% {
+            opacity: 1;
+            transform: scale(1.06);
+        }
+        100% {
+            transform: scale(1);
+        }
+    }
+
+    @keyframes ma-confetti-burst {
+        0% {
+            opacity: 0;
+            transform: translate(0, 0) rotate(0) scale(.4);
+        }
+        20% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+            transform: translate(var(--ma-confetti-x), var(--ma-confetti-y)) rotate(180deg) scale(1);
+        }
+    }
+
+    @media (max-width: 480px) {
+        .ma-notice-overlay {
+            padding: 12px;
+        }
+
+        .ma-notice-dialog {
+            max-height: 90vh;
+            border-radius: 10px;
+        }
+
+        .ma-notice-header {
+            padding: 19px 17px 16px;
+        }
+
+        .ma-notice-body {
+            padding: 16px 17px 18px;
+        }
+
+        .ma-notice-footer {
+            padding: 13px 17px;
+        }
+
+        .ma-notice-title {
+            font-size: 15px;
+        }
+
+        .ma-notice-button {
+            width: 100%;
+        }
+
+        .ma-notice-success-icon,
+        .ma-notice-error-icon {
+            width: 68px;
+            height: 68px;
+            flex-basis: 68px;
+        }
+
+        .ma-notice-success-icon svg,
+        .ma-notice-error-icon svg {
+            width: 32px;
+            height: 32px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ma-notice-overlay,
+        .ma-notice-dialog,
+        .ma-notice-success-icon,
+        .ma-notice-success-icon svg,
+        .ma-notice-error-icon,
+        .ma-notice-confetti span {
+            animation: none !important;
+        }
+
+        .ma-notice-button {
+            transition: none !important;
+        }
+    }
 </style>
 
 <div class="my-applications-page space-y-5">
-
-    {{-- SUCCESS MESSAGE --}}
-
-    @if(session('success'))
-        <div class="ma-alert ma-alert-success flex items-start gap-2">
-            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    {{-- VALIDATION ERRORS --}}
-
-    @if($errors->any())
-        <div class="ma-alert ma-alert-error">
-            <div class="mb-2 flex items-center gap-2 font-extrabold">
-                <i data-lucide="alert-circle" class="h-4 w-4"></i>
-                Please review the following errors.
-            </div>
-
-            <div class="space-y-1">
-                @foreach($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
-        </div>
-    @endif
 
     {{-- APPLICATION REGISTER --}}
 
@@ -874,10 +1550,7 @@
                             $label = $statusLabels[$application->status]
                                 ?? ucfirst(str_replace('_', ' ', $application->status));
 
-                            $customer = $application->customer;
-
-                            $firstName = $customer?->first_name ?? '—';
-                            $otherNames = $customer?->other_names ?? '—';
+                            $firstName = $application->customer?->first_name ?? '—';
                         @endphp
 
                         <tr>
@@ -1026,4 +1699,306 @@
 
 </div>
 
+{{-- =========================================================
+     ENHANCED FEEDBACK MODAL
+     ========================================================= --}}
+
+@if($maModalOpen)
+    <div
+        class="ma-notice-overlay"
+        id="ma_notice_overlay"
+        role="presentation"
+    >
+        <section
+            class="ma-notice-dialog ma-notice-{{ $maModalType }}"
+            id="ma_notice_dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ma_notice_title"
+            aria-describedby="ma_notice_description"
+            tabindex="-1"
+        >
+
+            <div class="ma-notice-topline"></div>
+
+            <div class="ma-notice-header
+                @if($maModalType === 'success') ma-notice-success-header
+                @elseif($maModalType === 'error') ma-notice-error-header
+                @endif
+            ">
+
+                @if($maModalType === 'success')
+
+                    <div class="ma-notice-success-icon" aria-hidden="true">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M20 6 9 17l-5-5"></path>
+                        </svg>
+
+                        <div class="ma-notice-confetti" aria-hidden="true">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                    </div>
+
+                @elseif($maModalType === 'error')
+
+                    <div class="ma-notice-error-icon" aria-hidden="true">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M12 8v4"></path>
+                            <path d="M12 16h.01"></path>
+                        </svg>
+                    </div>
+
+                @else
+
+                    <div class="ma-notice-general-icon" aria-hidden="true">
+                        @if($maModalType === 'warning')
+                            <i data-lucide="alert-triangle"></i>
+                        @else
+                            <i data-lucide="info"></i>
+                        @endif
+                    </div>
+
+                @endif
+
+                <div class="ma-notice-heading-wrap">
+
+                    <div class="ma-notice-eyebrow">
+                        {{ $maModalEyebrow }}
+                    </div>
+
+                    <h2 class="ma-notice-title" id="ma_notice_title">
+                        {{ $maModalTitle }}
+                    </h2>
+
+                    <p class="ma-notice-subtitle">
+                        {{ $maModalSubtitle }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="ma-notice-body" id="ma_notice_description">
+
+                <ul class="ma-notice-message-list">
+
+                    @foreach($maModalMessages as $message)
+
+                        <li class="ma-notice-message">
+
+                            @if($message['type'] === 'success')
+                                <i data-lucide="check-circle" class="ma-notice-message-icon"></i>
+                            @elseif($message['type'] === 'error')
+                                <i data-lucide="alert-circle" class="ma-notice-message-icon"></i>
+                            @elseif($message['type'] === 'warning')
+                                <i data-lucide="alert-triangle" class="ma-notice-message-icon"></i>
+                            @else
+                                <i data-lucide="info" class="ma-notice-message-icon"></i>
+                            @endif
+
+                            <span>{{ $message['message'] }}</span>
+
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+            <div class="ma-notice-footer">
+
+                <button
+                    type="button"
+                    class="ma-notice-button"
+                    id="ma_notice_ok"
+                >
+                    Okay
+                    <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+                </button>
+
+            </div>
+
+        </section>
+    </div>
+@endif
+
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        /*
+         * Initialize Lucide icons on the page.
+         */
+        if (
+            typeof window.lucide !== 'undefined' &&
+            typeof window.lucide.createIcons === 'function'
+        ) {
+            window.lucide.createIcons();
+        }
+
+        const overlay = document.getElementById('ma_notice_overlay');
+
+        if (!overlay) {
+            return;
+        }
+
+        const dialog = document.getElementById('ma_notice_dialog');
+        const okayButton = document.getElementById('ma_notice_ok');
+
+        const previouslyFocusedElement = document.activeElement;
+        const previousBodyOverflow = document.body.style.overflow;
+
+        let modalClosed = false;
+
+        /*
+         * Lock background scrolling while the modal is displayed.
+         */
+        document.body.style.overflow = 'hidden';
+
+        /*
+         * Find all visible focusable elements inside the dialog.
+         */
+        const getFocusableElements = function () {
+            if (!dialog) {
+                return [];
+            }
+
+            return Array.from(
+                dialog.querySelectorAll(
+                    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                )
+            ).filter(function (element) {
+                return element.offsetWidth > 0 || element.offsetHeight > 0;
+            });
+        };
+
+        /*
+         * Close modal and restore previous focus and page scrolling.
+         */
+        const closeModal = function () {
+            if (modalClosed || !overlay.isConnected) {
+                return;
+            }
+
+            modalClosed = true;
+
+            overlay.remove();
+
+            document.body.style.overflow = previousBodyOverflow;
+
+            if (
+                previouslyFocusedElement &&
+                typeof previouslyFocusedElement.focus === 'function' &&
+                previouslyFocusedElement.isConnected
+            ) {
+                previouslyFocusedElement.focus();
+            }
+        };
+
+        /*
+         * Focus Okay immediately so the notification can be dismissed
+         * quickly with Enter or Space.
+         */
+        if (okayButton) {
+            okayButton.focus();
+        } else if (dialog) {
+            dialog.focus();
+        }
+
+        okayButton?.addEventListener('click', closeModal);
+
+        /*
+         * Clicking the shaded background closes the modal.
+         * Clicking the dialog itself does not.
+         */
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) {
+                closeModal();
+            }
+        });
+
+        /*
+         * Keyboard accessibility:
+         * Escape closes the modal.
+         * Tab and Shift+Tab stay within the dialog.
+         */
+        document.addEventListener('keydown', function (event) {
+            if (modalClosed || !overlay.isConnected) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeModal();
+                return;
+            }
+
+            if (event.key !== 'Tab' || !dialog) {
+                return;
+            }
+
+            const focusableElements = getFocusableElements();
+
+            if (!focusableElements.length) {
+                event.preventDefault();
+                dialog.focus();
+                return;
+            }
+
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+
+            if (
+                event.shiftKey &&
+                (
+                    document.activeElement === firstElement ||
+                    document.activeElement === dialog
+                )
+            ) {
+                event.preventDefault();
+                lastElement.focus();
+            } else if (
+                !event.shiftKey &&
+                document.activeElement === lastElement
+            ) {
+                event.preventDefault();
+                firstElement.focus();
+            }
+        });
+
+        /*
+         * Render Lucide icons after the modal has been added to the DOM.
+         */
+        if (
+            typeof window.lucide !== 'undefined' &&
+            typeof window.lucide.createIcons === 'function'
+        ) {
+            window.lucide.createIcons();
+        }
+    });
+</script>
+@endpush

@@ -1,4 +1,4 @@
-```blade
+
 @extends('layouts.app')
 
 @section('title', 'Review Loan Disbursement')
@@ -8,7 +8,6 @@
     $customer = $application->customer;
     $product = $application->product;
     $frequency = ucfirst($application->repayment_frequency ?? '');
-
     $user = auth()->user();
 
     $canDisburse = $user
@@ -44,7 +43,7 @@
     $credentialBlockedCodes = ['2001', '8006'];
 
     $retryablePayouts = $failedPayouts->filter(
-        fn ($tx) => ! in_array((string) $tx->result_code, $credentialBlockedCodes, true)
+        fn ($tx) => !in_array((string) $tx->result_code, $credentialBlockedCodes, true)
     );
 
     $credentialBlockedPayouts = $failedPayouts->filter(
@@ -56,15 +55,89 @@
         && $application->processing_fee_status === 'paid';
 
     $canStartDarajaPayout = $canUseDaraja
-        && ! $activePayout
+        && !$activePayout
         && $failedPayouts->isEmpty()
-        && ! $hasSuccessfulPayout;
+        && !$hasSuccessfulPayout;
 
     $canUseManual = $canDisburse
         && $application->processing_fee_status === 'paid'
-        && ! $activePayout
+        && !$activePayout
         && $failedPayouts->isEmpty()
-        && ! $hasSuccessfulPayout;
+        && !$hasSuccessfulPayout;
+
+    $drFlashMessages = [];
+    $drFlashType = 'info';
+
+    $drFlashPriority = [
+        'info' => 1,
+        'success' => 2,
+        'warning' => 3,
+        'error' => 4,
+    ];
+
+    foreach (['success', 'info', 'warning', 'error'] as $messageType) {
+        $message = session($messageType);
+
+        if (filled($message)) {
+            $messages = is_array($message) ? $message : [$message];
+
+            foreach ($messages as $singleMessage) {
+                if (filled($singleMessage)) {
+                    $drFlashMessages[] = [
+                        'type' => $messageType,
+                        'message' => is_scalar($singleMessage)
+                            ? (string) $singleMessage
+                            : json_encode($singleMessage),
+                    ];
+                }
+            }
+
+            if (
+                ($drFlashPriority[$messageType] ?? 0)
+                > ($drFlashPriority[$drFlashType] ?? 0)
+            ) {
+                $drFlashType = $messageType;
+            }
+        }
+    }
+
+    if ($errors->any()) {
+        foreach ($errors->all() as $validationError) {
+            $drFlashMessages[] = [
+                'type' => 'error',
+                'message' => (string) $validationError,
+            ];
+        }
+
+        $drFlashType = 'error';
+    }
+
+    $drFlashTitle = match ($drFlashType) {
+        'success' => 'Action completed successfully',
+        'warning' => 'Action requires attention',
+        'error' => 'Action could not be completed',
+        default => 'Notification',
+    };
+
+    $drFlashSubtitle = match ($drFlashType) {
+        'success' => 'The system has processed your request.',
+        'warning' => 'Please review the information below.',
+        'error' => 'Please review the message and correct any issues.',
+        default => 'Please review the information below.',
+    };
+
+    $drFlashOpen = !empty($drFlashMessages);
+
+    $paymentMethods = [
+        'mpesa' => 'M-Pesa (external/manual)',
+        'bank' => 'Bank transfer',
+        'cash' => 'Cash',
+    ];
+
+    $selectedPaymentMethod = old('payment_method', '');
+
+    $selectedPaymentMethodLabel = $paymentMethods[$selectedPaymentMethod]
+        ?? 'Select disbursement method';
 @endphp
 
 <style>
@@ -78,24 +151,27 @@
         --dr-surface: #ffffff;
         --dr-soft: #f3f6fc;
         --dr-soft-hover: #eaf0fa;
-        --dr-heading: #e4eaf6;
         --dr-input: #ffffff;
+
         --dr-success-bg: #edf8f0;
         --dr-success-text: #166534;
         --dr-success-border: #bbdfc5;
+
         --dr-warning-bg: #fff8e9;
         --dr-warning-text: #925b0b;
         --dr-warning-border: #f0d69c;
+
         --dr-danger-bg: #fff0f0;
         --dr-danger-text: #b42318;
         --dr-danger-border: #f2c5c5;
+
         --dr-info-bg: #edf4ff;
         --dr-info-text: #1e40af;
         --dr-info-border: #c6d8f5;
 
-        color: var(--dr-text);
         width: calc(100% + 16px);
         margin: 0 0 0 -8px;
+        color: var(--dr-text);
         font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     }
 
@@ -107,30 +183,34 @@
         --dr-surface: #111c31;
         --dr-soft: #17243a;
         --dr-soft-hover: #1c2d49;
-        --dr-heading: #172b50;
         --dr-input: #101b2e;
+
         --dr-success-bg: #142d25;
         --dr-success-text: #86efac;
         --dr-success-border: #28533d;
+
         --dr-warning-bg: #302819;
         --dr-warning-text: #fcd34d;
         --dr-warning-border: #65502b;
+
         --dr-danger-bg: #321e25;
         --dr-danger-text: #fca5a5;
         --dr-danger-border: #71333d;
+
         --dr-info-bg: #172b4b;
         --dr-info-text: #bfdbfe;
         --dr-info-border: #304e78;
     }
 
     .disbursement-review .dr-card {
+        min-width: 0;
         background: var(--dr-surface);
         border: 1px solid var(--dr-border);
         border-radius: 8px;
-        min-width: 0;
     }
 
-    .disbursement-review .dr-section {
+    .disbursement-review .dr-section,
+    .disbursement-review .dr-summary-card {
         padding: 19px;
     }
 
@@ -143,20 +223,22 @@
         border-bottom: 1px solid var(--dr-border);
     }
 
-    .disbursement-review .dr-section-icon {
+    .disbursement-review .dr-section-icon,
+    .disbursement-review .dr-payment-icon {
         display: flex;
+        width: 35px;
+        height: 35px;
+        flex-shrink: 0;
         align-items: center;
         justify-content: center;
-        width: 34px;
-        height: 34px;
-        flex-shrink: 0;
         border: 1px solid var(--dr-border);
         border-radius: 7px;
         background: var(--dr-soft);
         color: var(--dr-primary);
     }
 
-    .dark .disbursement-review .dr-section-icon {
+    .dark .disbursement-review .dr-section-icon,
+    .dark .disbursement-review .dr-payment-icon {
         color: #93b4ff;
     }
 
@@ -179,7 +261,8 @@
         gap: 12px;
     }
 
-    .disbursement-review .dr-info-item {
+    .disbursement-review .dr-info-item,
+    .disbursement-review .dr-summary-item {
         min-width: 0;
         padding: 12px;
         border: 1px solid var(--dr-field-border);
@@ -272,50 +355,10 @@
         border-color: var(--dr-danger-border);
     }
 
-    .disbursement-review .dr-amount-panel {
-        padding: 15px;
-        border: 1px solid var(--dr-border);
-        border-radius: 7px;
-        background: var(--dr-soft);
-    }
-
-    .disbursement-review .dr-amount-label {
-        color: var(--dr-muted);
-        font-size: 10px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-    }
-
-    .disbursement-review .dr-amount-value {
-        margin-top: 7px;
-        color: var(--dr-primary);
-        font-size: 23px;
-        font-weight: 800;
-        letter-spacing: -.025em;
-        line-height: 1.3;
-    }
-
-    .dark .disbursement-review .dr-amount-value {
-        color: #93b4ff;
-    }
-
-    .disbursement-review .dr-summary-card {
-        padding: 19px;
-    }
-
     .disbursement-review .dr-summary-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 11px;
-    }
-
-    .disbursement-review .dr-summary-item {
-        min-width: 0;
-        padding: 12px;
-        border: 1px solid var(--dr-field-border);
-        border-radius: 7px;
-        background: var(--dr-soft);
     }
 
     .disbursement-review .dr-summary-item-highlight {
@@ -346,14 +389,40 @@
         border-top: 1px solid var(--dr-border);
     }
 
+    .disbursement-review .dr-amount-panel {
+        padding: 15px;
+        border: 1px solid var(--dr-border);
+        border-radius: 7px;
+        background: var(--dr-soft);
+    }
+
+    .disbursement-review .dr-amount-label {
+        color: var(--dr-muted);
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+    }
+
+    .disbursement-review .dr-amount-value {
+        margin-top: 7px;
+        color: var(--dr-primary);
+        font-size: 23px;
+        font-weight: 800;
+        letter-spacing: -.025em;
+        line-height: 1.3;
+    }
+
+    .dark .disbursement-review .dr-amount-value {
+        color: #93b4ff;
+    }
+
     .disbursement-review .dr-history-list {
         display: flex;
         flex-direction: column;
-        gap: 0;
     }
 
     .disbursement-review .dr-history-entry {
-        position: relative;
         display: grid;
         grid-template-columns: 34px minmax(0, 1fr);
         column-gap: 13px;
@@ -367,7 +436,6 @@
     .disbursement-review .dr-history-marker {
         position: relative;
         display: flex;
-        align-items: flex-start;
         justify-content: center;
     }
 
@@ -392,7 +460,6 @@
         display: flex;
         width: 34px;
         height: 34px;
-        flex-shrink: 0;
         align-items: center;
         justify-content: center;
         border: 1px solid var(--dr-border);
@@ -445,7 +512,6 @@
     .disbursement-review .dr-history-decision {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
         gap: 5px;
         padding: 4px 8px;
         border: 1px solid var(--dr-border);
@@ -455,7 +521,6 @@
         font-size: 9px;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: .035em;
         white-space: nowrap;
     }
 
@@ -480,7 +545,6 @@
     .disbursement-review .dr-history-meta {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
         gap: 7px 14px;
         margin-top: 9px;
         color: var(--dr-muted);
@@ -492,13 +556,6 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        min-width: 0;
-    }
-
-    .disbursement-review .dr-history-meta-item i {
-        width: 12px;
-        height: 12px;
-        flex-shrink: 0;
     }
 
     .disbursement-review .dr-history-comment {
@@ -517,25 +574,11 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
         padding: 25px 15px;
         border: 1px dashed var(--dr-field-border);
         border-radius: 7px;
         background: var(--dr-soft);
         text-align: center;
-    }
-
-    .disbursement-review .dr-history-empty-icon {
-        display: flex;
-        width: 38px;
-        height: 38px;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 10px;
-        border: 1px solid var(--dr-border);
-        border-radius: 50%;
-        background: var(--dr-surface);
-        color: var(--dr-muted);
     }
 
     .disbursement-review .dr-field-label {
@@ -582,6 +625,116 @@
         opacity: .8;
     }
 
+    /* Custom payment method dropdown */
+
+    .disbursement-review .dr-dropdown {
+        position: relative;
+        width: 100%;
+    }
+
+    .disbursement-review .dr-dropdown-trigger {
+        display: flex;
+        width: 100%;
+        min-height: 42px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--dr-field-border);
+        border-radius: 6px;
+        background: var(--dr-input);
+        color: var(--dr-text);
+        text-align: left;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: border-color .15s ease;
+    }
+
+    .disbursement-review .dr-dropdown-trigger:hover,
+    .disbursement-review .dr-dropdown-trigger:focus-visible,
+    .disbursement-review .dr-dropdown.is-open .dr-dropdown-trigger {
+        border-color: var(--dr-primary);
+        outline: none;
+    }
+
+    .disbursement-review .dr-dropdown-trigger-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .disbursement-review .dr-dropdown-chevron {
+        flex-shrink: 0;
+        color: var(--dr-muted);
+        transition: transform .15s ease;
+    }
+
+    .disbursement-review .dr-dropdown.is-open .dr-dropdown-chevron {
+        transform: rotate(180deg);
+    }
+
+    .disbursement-review .dr-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        z-index: 100;
+        max-height: 240px;
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid var(--dr-border);
+        border-radius: 7px;
+        background: var(--dr-surface);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, .12);
+    }
+
+    .dark .disbursement-review .dr-dropdown-menu {
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .25);
+    }
+
+    .disbursement-review .dr-dropdown-option {
+        display: flex;
+        width: 100%;
+        min-height: 38px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 10px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--dr-text);
+        text-align: left;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .disbursement-review .dr-dropdown-option:hover,
+    .disbursement-review .dr-dropdown-option:focus-visible {
+        background: var(--dr-soft-hover);
+        outline: none;
+    }
+
+    .disbursement-review .dr-dropdown-option.is-selected {
+        background: var(--dr-info-bg);
+        color: var(--dr-info-text);
+        font-weight: 800;
+    }
+
+    .disbursement-review .dr-dropdown-option-check {
+        flex-shrink: 0;
+        color: var(--dr-primary);
+    }
+
+    .dark .disbursement-review .dr-dropdown-option-check {
+        color: #93b4ff;
+    }
+
     .disbursement-review .dr-button {
         display: inline-flex;
         width: 100%;
@@ -594,8 +747,8 @@
         border-radius: 6px;
         font-size: 12px;
         font-weight: 800;
-        transition: background .15s ease, border-color .15s ease;
         cursor: pointer;
+        transition: background .15s ease;
     }
 
     .disbursement-review .dr-button-primary {
@@ -652,18 +805,6 @@
         border-top: 1px solid var(--dr-border);
     }
 
-    .disbursement-review .dr-card-heading {
-        color: var(--dr-text);
-        font-size: 13px;
-        font-weight: 800;
-    }
-
-    .disbursement-review .dr-card-description {
-        color: var(--dr-muted);
-        font-size: 11px;
-        line-height: 1.5;
-    }
-
     .disbursement-review .dr-back-link {
         display: inline-flex;
         align-items: center;
@@ -671,19 +812,10 @@
         color: var(--dr-muted);
         font-size: 11px;
         font-weight: 700;
-        transition: color .15s ease;
     }
 
     .disbursement-review .dr-back-link:hover {
         color: var(--dr-primary);
-    }
-
-    .dark .disbursement-review .dr-back-link:hover {
-        color: #93b4ff;
-    }
-
-    .disbursement-review .dr-payment-card {
-        border-color: var(--dr-border);
     }
 
     .disbursement-review .dr-payment-header {
@@ -693,29 +825,268 @@
         margin-bottom: 17px;
     }
 
-    .disbursement-review .dr-payment-icon {
-        display: flex;
-        width: 35px;
-        height: 35px;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid var(--dr-border);
-        border-radius: 7px;
-        background: var(--dr-soft);
-        color: var(--dr-primary);
-    }
-
     .disbursement-review .dr-payment-title {
         color: var(--dr-text);
         font-size: 15px;
         font-weight: 800;
     }
 
-    @media (min-width: 768px) {
-        .disbursement-review .dr-info-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
+    /* Notification modal */
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    .dr-popup-root {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .dr-popup-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(2px);
+    }
+
+    .dr-popup-dialog {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 480px;
+        max-height: min(85vh, 700px);
+        overflow-y: auto;
+        border: 1px solid #d6dfed;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #243653;
+    }
+
+    .dark .dr-popup-dialog {
+        background: #111c31;
+        color: #e2e8f0;
+        border-color: #334155;
+    }
+
+    .dr-popup-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding: 20px 20px 16px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .dark .dr-popup-header,
+    .dark .dr-popup-footer {
+        border-color: #334155;
+    }
+
+    .dr-popup-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        flex-shrink: 0;
+        border: 1px solid;
+        border-radius: 8px;
+    }
+
+    .dr-popup-success .dr-popup-icon {
+        color: #166534;
+        background: #edf8f0;
+        border-color: #bbdfc5;
+    }
+
+    .dr-popup-error .dr-popup-icon {
+        color: #b42318;
+        background: #fff0f0;
+        border-color: #f2c5c5;
+    }
+
+    .dr-popup-warning .dr-popup-icon {
+        color: #925b0b;
+        background: #fff8e9;
+        border-color: #f0d69c;
+    }
+
+    .dr-popup-info .dr-popup-icon {
+        color: #1e40af;
+        background: #edf4ff;
+        border-color: #c6d8f5;
+    }
+
+    .dark .dr-popup-success .dr-popup-icon {
+        color: #86efac;
+        background: #142d25;
+        border-color: #28533d;
+    }
+
+    .dark .dr-popup-error .dr-popup-icon {
+        color: #fca5a5;
+        background: #321e25;
+        border-color: #71333d;
+    }
+
+    .dark .dr-popup-warning .dr-popup-icon {
+        color: #fcd34d;
+        background: #302819;
+        border-color: #65502b;
+    }
+
+    .dark .dr-popup-info .dr-popup-icon {
+        color: #bfdbfe;
+        background: #172b4b;
+        border-color: #304e78;
+    }
+
+    .dr-popup-heading {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .dr-popup-title {
+        color: #243653;
+        font-size: 15px;
+        font-weight: 800;
+        line-height: 1.45;
+    }
+
+    .dark .dr-popup-title {
+        color: #e2e8f0;
+    }
+
+    .dr-popup-subtitle {
+        margin-top: 4px;
+        color: #64748b;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .dark .dr-popup-subtitle {
+        color: #94a3b8;
+    }
+
+    .dr-popup-close-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0;
+        border: 1px solid #d6dfed;
+        border-radius: 6px;
+        background: #f3f6fc;
+        color: #526987;
+        cursor: pointer;
+    }
+
+    .dr-popup-close-icon:hover {
+        background: #eaf0fa;
+    }
+
+    .dark .dr-popup-close-icon {
+        background: #17243a;
+        border-color: #334155;
+        color: #94a3b8;
+    }
+
+    .dr-popup-body {
+        padding: 18px 20px;
+    }
+
+    .dr-popup-message-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .dr-popup-message {
+        padding: 11px 12px;
+        border: 1px solid #d6dfed;
+        border-radius: 6px;
+        background: #f3f6fc;
+        color: #243653;
+        font-size: 12px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .dr-popup-message {
+        background: #17243a;
+        border-color: #334155;
+        color: #e2e8f0;
+    }
+
+    .dr-popup-error .dr-popup-message {
+        background: #fff0f0;
+        border-color: #f2c5c5;
+        color: #b42318;
+    }
+
+    .dr-popup-warning .dr-popup-message {
+        background: #fff8e9;
+        border-color: #f0d69c;
+        color: #925b0b;
+    }
+
+    .dr-popup-success .dr-popup-message {
+        background: #edf8f0;
+        border-color: #bbdfc5;
+        color: #166534;
+    }
+
+    .dark .dr-popup-error .dr-popup-message {
+        background: #321e25;
+        border-color: #71333d;
+        color: #fca5a5;
+    }
+
+    .dark .dr-popup-warning .dr-popup-message {
+        background: #302819;
+        border-color: #65502b;
+        color: #fcd34d;
+    }
+
+    .dark .dr-popup-success .dr-popup-message {
+        background: #142d25;
+        border-color: #28533d;
+        color: #86efac;
+    }
+
+    .dr-popup-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 14px 20px 20px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .dr-popup-button {
+        display: inline-flex;
+        min-width: 100px;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border: 1px solid #1e3a8a;
+        border-radius: 6px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .dr-popup-button:hover {
+        background: #172f70;
+        border-color: #172f70;
     }
 
     @media (max-width: 1024px) {
@@ -739,11 +1110,7 @@
             font-size: 19px;
         }
 
-        .disbursement-review .dr-info-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 9px;
-        }
-
+        .disbursement-review .dr-info-grid,
         .disbursement-review .dr-summary-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 9px;
@@ -799,6 +1166,22 @@
             flex-direction: column;
             align-items: flex-start;
         }
+
+        .dr-popup-root {
+            padding: 12px;
+        }
+
+        .dr-popup-header {
+            padding: 16px;
+        }
+
+        .dr-popup-body {
+            padding: 15px 16px;
+        }
+
+        .dr-popup-footer {
+            padding: 12px 16px 16px;
+        }
     }
 
     @media (max-width: 360px) {
@@ -822,22 +1205,6 @@
 
 <div class="disbursement-review mx-auto max-w-7xl space-y-5">
 
-    {{-- Page heading --}}
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <a href="{{ route('disbursements.index') }}" class="dr-back-link">
-                <i data-lucide="arrow-left" class="h-4 w-4"></i>
-                Back to disbursements
-            </a>
-
-            <h1 class="dr-page-title mt-2">Review loan disbursement</h1>
-
-            <p class="dr-muted mt-1 text-xs">
-                Review the approved loan, payment status and disbursement history.
-            </p>
-        </div>
-    </div>
-
     {{-- Loan application summary --}}
     <section class="dr-card dr-summary-card">
         <div class="dr-section-header">
@@ -859,30 +1226,22 @@
         <div class="dr-summary-grid">
             <div class="dr-summary-item">
                 <p class="dr-info-label">Application number</p>
-                <p class="dr-info-value">
-                    {{ $application->application_number ?? '—' }}
-                </p>
+                <p class="dr-info-value">{{ $application->application_number ?? '—' }}</p>
             </div>
 
             <div class="dr-summary-item">
                 <p class="dr-info-label">Customer name</p>
-                <p class="dr-info-value">
-                    {{ $customerName ?: '—' }}
-                </p>
+                <p class="dr-info-value">{{ $customerName ?: '—' }}</p>
             </div>
 
             <div class="dr-summary-item">
                 <p class="dr-info-label">Customer number</p>
-                <p class="dr-info-value">
-                    {{ $customer?->customer_number ?? '—' }}
-                </p>
+                <p class="dr-info-value">{{ $customer?->customer_number ?? '—' }}</p>
             </div>
 
             <div class="dr-summary-item">
                 <p class="dr-info-label">Loan product</p>
-                <p class="dr-info-value">
-                    {{ $product?->name ?? '—' }}
-                </p>
+                <p class="dr-info-value">{{ $product?->name ?? '—' }}</p>
             </div>
 
             <div class="dr-summary-item">
@@ -908,9 +1267,7 @@
 
             <div class="dr-summary-item">
                 <p class="dr-info-label">Repayment frequency</p>
-                <p class="dr-info-value">
-                    {{ $frequency }}
-                </p>
+                <p class="dr-info-value">{{ $frequency }}</p>
             </div>
         </div>
 
@@ -939,36 +1296,6 @@
             @endif
         </div>
     </section>
-
-    {{-- Messages --}}
-    @foreach (['success', 'info', 'warning', 'error'] as $messageType)
-        @if(session($messageType))
-            @php
-                $messageClasses = [
-                    'success' => 'dr-alert-success',
-                    'info' => 'dr-alert-info',
-                    'warning' => 'dr-alert-warning',
-                    'error' => 'dr-alert-danger',
-                ];
-            @endphp
-
-            <div class="dr-alert {{ $messageClasses[$messageType] }}">
-                {{ session($messageType) }}
-            </div>
-        @endif
-    @endforeach
-
-    {{-- Validation errors --}}
-    @if($errors->any())
-        <div class="dr-alert dr-alert-danger">
-            <p class="font-extrabold">Please correct the following:</p>
-            <ul class="mt-2 list-inside list-disc space-y-1">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
 
     <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
 
@@ -1032,7 +1359,6 @@
 
                     <div>
                         <h2 class="dr-section-title">Approved loan details</h2>
-                        <p class="dr-section-subtitle">Terms authorized by the approval process</p>
                     </div>
                 </div>
 
@@ -1095,9 +1421,6 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="dr-section-title">Processing fee verification</h2>
-                        <p class="dr-section-subtitle mt-1">
-                            The processing fee must be settled before disbursement.
-                        </p>
                     </div>
 
                     @if($application->processing_fee_status === 'paid')
@@ -1115,7 +1438,7 @@
                 </div>
             </section>
 
-            {{-- Daraja payout review and retry --}}
+            {{-- Daraja payout review --}}
             <section class="dr-card dr-section">
                 <div class="dr-section-header">
                     <div class="dr-section-icon">
@@ -1124,9 +1447,6 @@
 
                     <div>
                         <h2 class="dr-section-title">M-Pesa payout review</h2>
-                        <p class="dr-section-subtitle">
-                            Previous Safaricom B2C requests and retry eligibility
-                        </p>
                     </div>
                 </div>
 
@@ -1189,8 +1509,7 @@
 
                                 <div class="flex flex-wrap items-start justify-between gap-3">
                                     <div class="min-w-0">
-                                        <p class="text-xs font-extrabold"
-                                           style="color:var(--dr-text)">
+                                        <p class="text-xs font-extrabold" style="color:var(--dr-text)">
                                             {{ $payout->local_reference ?? 'Reference unavailable' }}
                                         </p>
 
@@ -1217,9 +1536,7 @@
 
                                     <div>
                                         <p class="dr-info-label">Phone number</p>
-                                        <p class="dr-info-value">
-                                            {{ $payout->phone_number ?? '—' }}
-                                        </p>
+                                        <p class="dr-info-value">{{ $payout->phone_number ?? '—' }}</p>
                                     </div>
 
                                     <div>
@@ -1250,9 +1567,9 @@
                                 @if(
                                     $payoutStatus === 'failed'
                                     && $canDisburse
-                                    && ! $activePayout
-                                    && ! $hasSuccessfulPayout
-                                    && ! in_array((string) $payout->result_code, $credentialBlockedCodes, true)
+                                    && !$activePayout
+                                    && !$hasSuccessfulPayout
+                                    && !in_array((string) $payout->result_code, $credentialBlockedCodes, true)
                                 )
                                     <form method="POST"
                                           action="{{ route('disbursements.retry', $payout) }}"
@@ -1261,8 +1578,7 @@
                                         @csrf
 
                                         <div>
-                                            <label for="retry_date_{{ $payout->id }}"
-                                                   class="dr-field-label">
+                                            <label for="retry_date_{{ $payout->id }}" class="dr-field-label">
                                                 First repayment date
                                             </label>
 
@@ -1275,8 +1591,7 @@
                                                    class="dr-input">
                                         </div>
 
-                                        <button type="submit"
-                                                class="dr-button dr-button-primary">
+                                        <button type="submit" class="dr-button dr-button-primary">
                                             <i data-lucide="refresh-cw" class="h-4 w-4"></i>
                                             Retry failed payout
                                         </button>
@@ -1312,9 +1627,6 @@
 
                     <div>
                         <h2 class="dr-section-title">Approval history</h2>
-                        <p class="dr-section-subtitle">
-                            Timeline of recorded loan approval decisions
-                        </p>
                     </div>
                 </div>
 
@@ -1390,7 +1702,8 @@
                         </div>
                     @empty
                         <div class="dr-history-empty">
-                            <div class="dr-history-empty-icon">
+                            <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-full border"
+                                 style="border-color:var(--dr-border);background:var(--dr-surface);color:var(--dr-muted)">
                                 <i data-lucide="history" class="h-5 w-5"></i>
                             </div>
 
@@ -1499,7 +1812,7 @@
                         review section instead of creating a new payout request.
                     </div>
 
-                @elseif(! $canDisburse)
+                @elseif(!$canDisburse)
 
                     <div class="dr-alert dr-alert-warning">
                         You can view this application, but you do not have permission
@@ -1569,26 +1882,81 @@
                                    class="dr-input">
                         </div>
 
-                        <div>
-                            <label for="payment_method" class="dr-field-label">
+                        {{-- Custom Alpine dropdown --}}
+                        <div
+                            class="dr-dropdown"
+                            x-data="{
+                                open: false,
+                                selected: @js($selectedPaymentMethod),
+                                options: @js($paymentMethods),
+                                choose(value) {
+                                    this.selected = value;
+                                    this.open = false;
+                                },
+                                get label() {
+                                    return this.options[this.selected] || 'Select disbursement method';
+                                }
+                            }"
+                            x-on:click.outside="open = false"
+                            x-on:keydown.escape.stop="open = false"
+                        >
+                            <label class="dr-field-label" id="payment_method_label">
                                 Disbursement method <span class="text-red-500">*</span>
                             </label>
 
-                            <select id="payment_method"
-                                    name="payment_method"
-                                    required
-                                    class="dr-select">
-                                <option value="">Select method</option>
-                                <option value="mpesa" @selected(old('payment_method') === 'mpesa')>
-                                    M-Pesa (external/manual)
-                                </option>
-                                <option value="bank" @selected(old('payment_method') === 'bank')>
-                                    Bank transfer
-                                </option>
-                                <option value="cash" @selected(old('payment_method') === 'cash')>
-                                    Cash
-                                </option>
-                            </select>
+                            <input
+                                type="hidden"
+                                name="payment_method"
+                                x-bind:value="selected"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="dr-dropdown-trigger"
+                                aria-labelledby="payment_method_label"
+                                aria-haspopup="listbox"
+                                x-bind:aria-expanded="open.toString()"
+                                x-on:click="open = !open"
+                                x-on:keydown.arrow-down.prevent="open = true"
+                            >
+                                <span class="dr-dropdown-trigger-label" x-text="label"></span>
+
+                                <i
+                                    data-lucide="chevron-down"
+                                    class="dr-dropdown-chevron h-4 w-4"
+                                ></i>
+                            </button>
+
+                            <div
+                                class="dr-dropdown-menu"
+                                x-cloak
+                                x-show="open"
+                                x-transition.origin.top
+                                role="listbox"
+                                aria-labelledby="payment_method_label"
+                            >
+                                <template x-for="(optionLabel, optionValue) in options" :key="optionValue">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        class="dr-dropdown-option"
+                                        x-bind:class="{ 'is-selected': selected === optionValue }"
+                                        x-bind:aria-selected="(selected === optionValue).toString()"
+                                        x-on:click="choose(optionValue)"
+                                        x-on:keydown.arrow-down.prevent="$el.nextElementSibling?.focus()"
+                                        x-on:keydown.arrow-up.prevent="$el.previousElementSibling?.focus()"
+                                    >
+                                        <span x-text="optionLabel"></span>
+
+                                        <i
+                                            data-lucide="check"
+                                            class="dr-dropdown-option-check h-4 w-4"
+                                            x-show="selected === optionValue"
+                                        ></i>
+                                    </button>
+                                </template>
+                            </div>
                         </div>
 
                         <div>
@@ -1651,7 +2019,7 @@
                         before using manual disbursement.
                     </div>
 
-                @elseif(! $canDisburse)
+                @elseif(!$canDisburse)
 
                     <div class="dr-alert dr-alert-warning">
                         You do not have permission to perform a disbursement.
@@ -1669,5 +2037,102 @@
         </aside>
     </div>
 </div>
+
+{{-- Flash / validation popup --}}
+@if($drFlashOpen)
+    <div
+        class="dr-popup-root"
+        x-data="{
+            open: true,
+            close() {
+                this.open = false;
+            }
+        }"
+        x-cloak
+        x-show="open"
+        x-transition.opacity
+        x-on:keydown.escape.window="close()"
+    >
+        {{-- Backdrop --}}
+        <div
+            class="dr-popup-backdrop"
+            x-show="open"
+            x-transition.opacity
+            x-on:click="close()"
+        ></div>
+
+        {{-- Modal --}}
+        <section
+            class="dr-popup-dialog dr-popup-{{ $drFlashType }}"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dr-popup-title"
+            aria-describedby="dr-popup-subtitle"
+            tabindex="-1"
+            x-show="open"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-3 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+        >
+            <div class="dr-popup-header">
+                <div class="dr-popup-icon">
+                    @if($drFlashType === 'success')
+                        <i data-lucide="check-circle-2" class="h-5 w-5"></i>
+                    @elseif($drFlashType === 'error')
+                        <i data-lucide="x-circle" class="h-5 w-5"></i>
+                    @elseif($drFlashType === 'warning')
+                        <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+                    @else
+                        <i data-lucide="info" class="h-5 w-5"></i>
+                    @endif
+                </div>
+
+                <div class="dr-popup-heading">
+                    <h2 id="dr-popup-title" class="dr-popup-title">
+                        {{ $drFlashTitle }}
+                    </h2>
+
+                    <p id="dr-popup-subtitle" class="dr-popup-subtitle">
+                        {{ $drFlashSubtitle }}
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="dr-popup-close-icon"
+                    aria-label="Close notification"
+                    title="Close notification"
+                    x-on:click="close()"
+                >
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+
+            <div class="dr-popup-body">
+                <div class="dr-popup-message-list">
+                    @foreach($drFlashMessages as $flashMessage)
+                        <div class="dr-popup-message">
+                            {{ $flashMessage['message'] }}
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="dr-popup-footer">
+                <button
+                    type="button"
+                    class="dr-popup-button"
+                    x-on:click="close()"
+                >
+                    <i data-lucide="check" class="h-4 w-4"></i>
+                    Close
+                </button>
+            </div>
+        </section>
+    </div>
+@endif
+
 @endsection
-```

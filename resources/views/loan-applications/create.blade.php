@@ -4,6 +4,58 @@
 @section('title', 'Book Loan')
 
 @section('content')
+@php
+    $lbModalMessages = [];
+    $lbModalType = 'success';
+    $lbModalTitle = 'Notification';
+    $lbModalSubtitle = 'Your request has been processed.';
+
+    foreach (['success', 'error', 'warning', 'info'] as $messageType) {
+        if (session($messageType)) {
+            $lbModalMessages[] = [
+                'type' => $messageType,
+                'message' => (string) session($messageType),
+            ];
+
+            if ($messageType === 'error') {
+                $lbModalType = 'error';
+                $lbModalTitle = 'Action could not be completed';
+                $lbModalSubtitle = 'Please review the message below.';
+            } elseif ($messageType === 'warning' && $lbModalType !== 'error') {
+                $lbModalType = 'warning';
+                $lbModalTitle = 'Attention required';
+                $lbModalSubtitle = 'Please review the message below.';
+            } elseif ($messageType === 'info' && $lbModalType === 'success') {
+                $lbModalType = 'info';
+                $lbModalTitle = 'Information';
+                $lbModalSubtitle = 'Please review the message below.';
+            }
+        }
+    }
+
+    if ($errors->any()) {
+        $lbModalType = 'error';
+        $lbModalTitle = 'Please correct the following';
+        $lbModalSubtitle = 'The form could not be submitted because some information needs attention.';
+
+        foreach ($errors->all() as $error) {
+            $lbModalMessages[] = [
+                'type' => 'error',
+                'message' => (string) $error,
+            ];
+        }
+    }
+
+    if (session('created_application_number')) {
+        $lbModalMessages[] = [
+            'type' => 'success',
+            'message' => 'Application number: ' . session('created_application_number'),
+        ];
+    }
+
+    $lbModalOpen = count($lbModalMessages) > 0;
+@endphp
+
 <style>
     .loan-booking-page {
         --lb-primary: #1e3a8a;
@@ -69,7 +121,6 @@
         color: var(--lb-input-text);
     }
 
-    /* Custom dropdown */
     .loan-booking-page .lb-select-wrap {
         position: relative;
         width: 100%;
@@ -590,32 +641,403 @@
             max-height: 200px;
         }
     }
+
+    /* Lend-Axis notification modal */
+    .lb-notification-root {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        isolation: isolate;
+    }
+
+    .lb-notification-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(9, 18, 35, .62);
+        backdrop-filter: blur(4px);
+        opacity: 1;
+        transition: opacity .22s ease;
+    }
+
+    .lb-notification-dialog {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 470px;
+        max-height: min(86vh, 650px);
+        overflow-y: auto;
+        border: 1px solid #d6dfed;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #243653;
+        padding: 25px;
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        transition: opacity .22s ease, transform .22s ease;
+        outline: none;
+    }
+
+    .lb-notification-dialog.lb-notification-success {
+        border-top: 3px solid #15803d;
+    }
+
+    .lb-notification-dialog.lb-notification-error {
+        border-top: 3px solid #b42318;
+    }
+
+    .lb-notification-dialog.lb-notification-warning {
+        border-top: 3px solid #b7791f;
+    }
+
+    .lb-notification-dialog.lb-notification-info {
+        border-top: 3px solid #1e3a8a;
+    }
+
+    .lb-notification-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .lb-notification-icon {
+        position: relative;
+        display: flex;
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #c6d8f5;
+        border-radius: 10px;
+        background: #edf4ff;
+        color: #1e40af;
+    }
+
+    .lb-notification-success .lb-notification-icon {
+        border-color: #bbdfc5;
+        background: #edf8f0;
+        color: #166534;
+    }
+
+    .lb-notification-error .lb-notification-icon {
+        border-color: #f2c5c5;
+        background: #fff0f0;
+        color: #b42318;
+    }
+
+    .lb-notification-warning .lb-notification-icon {
+        border-color: #f0d69c;
+        background: #fff8e9;
+        color: #925b0b;
+    }
+
+    .lb-notification-icon svg,
+    .lb-notification-icon i {
+        width: 22px;
+        height: 22px;
+    }
+
+    .lb-notification-title {
+        color: #1e2f4a;
+        font-size: 17px;
+        font-weight: 850;
+        line-height: 1.4;
+        letter-spacing: -.025em;
+    }
+
+    .lb-notification-subtitle {
+        margin-top: 5px;
+        color: #647791;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .lb-notification-close {
+        display: flex;
+        width: 31px;
+        height: 31px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        margin-left: auto;
+        border: 1px solid #d6dfed;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #647791;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .lb-notification-close:hover {
+        background: #f3f6fc;
+        color: #1e2f4a;
+    }
+
+    .lb-notification-messages {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        margin-top: 21px;
+    }
+
+    .lb-notification-message {
+        border: 1px solid #d6dfed;
+        border-radius: 8px;
+        background: #f5f7fc;
+        padding: 13px 14px;
+        color: #243653;
+        font-size: 12px;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    .lb-notification-success .lb-notification-message {
+        border-color: #c8e3d0;
+        background: #f1f9f3;
+        color: #245c38;
+    }
+
+    .lb-notification-error .lb-notification-message {
+        border-color: #f2c5c5;
+        background: #fff5f5;
+        color: #8c3030;
+    }
+
+    .lb-notification-warning .lb-notification-message {
+        border-color: #e8d9ad;
+        background: #fbf7e9;
+        color: #795c1d;
+    }
+
+    .lb-notification-footer {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 22px;
+        padding-top: 17px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .lb-notification-dismiss {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        background: #1e3a8a;
+        padding: 0 19px;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, transform .15s ease;
+    }
+
+    .lb-notification-dismiss:hover {
+        border-color: #172f70;
+        background: #172f70;
+    }
+
+    .lb-notification-dismiss:active {
+        transform: translateY(1px);
+    }
+
+    .lb-notification-dismiss:focus-visible,
+    .lb-notification-close:focus-visible {
+        outline: 2px solid #1e3a8a;
+        outline-offset: 3px;
+    }
+
+    /* Success confirmation animation */
+    .lb-notification-success .lb-notification-icon {
+        animation: lbSuccessIconIn .42s cubic-bezier(.2, .8, .2, 1) both;
+    }
+
+    .lb-notification-success .lb-notification-icon::after {
+        content: "";
+        position: absolute;
+        inset: -5px;
+        border: 1px solid rgba(21, 128, 61, .25);
+        border-radius: 13px;
+        animation: lbSuccessRing .8s ease-out .15s both;
+    }
+
+    .lb-notification-success .lb-notification-icon i,
+    .lb-notification-success .lb-notification-icon svg {
+        animation: lbSuccessCheck .35s ease-out .15s both;
+    }
+
+    .lb-notification-success .lb-notification-message {
+        animation: lbSuccessMessage .35s ease-out both;
+    }
+
+    .lb-notification-success .lb-notification-message:nth-child(2) {
+        animation-delay: .08s;
+    }
+
+    .lb-notification-success .lb-notification-message:nth-child(3) {
+        animation-delay: .14s;
+    }
+
+    @keyframes lbSuccessIconIn {
+        0% { opacity: 0; transform: scale(.65) rotate(-10deg); }
+        70% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+        100% { opacity: 1; transform: scale(1) rotate(0); }
+    }
+
+    @keyframes lbSuccessCheck {
+        0% { opacity: 0; transform: scale(.65); }
+        100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes lbSuccessRing {
+        0% { opacity: .7; transform: scale(.85); }
+        100% { opacity: 0; transform: scale(1.18); }
+    }
+
+    @keyframes lbSuccessMessage {
+        0% { opacity: 0; transform: translateY(6px); }
+        100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .lb-notification-root.is-closing .lb-notification-backdrop {
+        opacity: 0;
+    }
+
+    .lb-notification-root.is-closing .lb-notification-dialog {
+        opacity: 0;
+        transform: translateY(10px) scale(.98);
+    }
+
+    .dark .lb-notification-dialog {
+        border-color: #34445e;
+        background: #17243a;
+        color: #e2eaf6;
+    }
+
+    .dark .lb-notification-title {
+        color: #e2eaf6;
+    }
+
+    .dark .lb-notification-subtitle {
+        color: #a8b8d0;
+    }
+
+    .dark .lb-notification-icon {
+        border-color: #344b78;
+        background: #1b3157;
+        color: #b2c9ff;
+    }
+
+    .dark .lb-notification-success .lb-notification-icon {
+        border-color: #285b43;
+        background: #123323;
+        color: #a7e0bd;
+    }
+
+    .dark .lb-notification-error .lb-notification-icon {
+        border-color: #713b43;
+        background: #3b1d27;
+        color: #f3b9c0;
+    }
+
+    .dark .lb-notification-warning .lb-notification-icon {
+        border-color: #70572e;
+        background: #392d19;
+        color: #f0d69b;
+    }
+
+    .dark .lb-notification-success .lb-notification-icon::after {
+        border-color: rgba(167, 224, 189, .3);
+    }
+
+    .dark .lb-notification-close {
+        border-color: #34445e;
+        background: #111c31;
+        color: #a8b8d0;
+    }
+
+    .dark .lb-notification-close:hover {
+        background: #24344f;
+        color: #e2eaf6;
+    }
+
+    .dark .lb-notification-message {
+        border-color: #34445e;
+        background: #1b2940;
+        color: #e2eaf6;
+    }
+
+    .dark .lb-notification-success .lb-notification-message {
+        border-color: #285b43;
+        background: #123323;
+        color: #a7e0bd;
+    }
+
+    .dark .lb-notification-error .lb-notification-message {
+        border-color: #713b43;
+        background: #3b1d27;
+        color: #f3b9c0;
+    }
+
+    .dark .lb-notification-warning .lb-notification-message {
+        border-color: #70572e;
+        background: #392d19;
+        color: #f0d69b;
+    }
+
+    .dark .lb-notification-footer {
+        border-color: #34445e;
+    }
+
+    .dark .lb-notification-dismiss {
+        border-color: #31538e;
+        background: #244477;
+    }
+
+    .dark .lb-notification-dismiss:hover {
+        background: #31538e;
+    }
+
+    @media (max-width: 480px) {
+        .lb-notification-root {
+            padding: 12px;
+        }
+
+        .lb-notification-dialog {
+            padding: 18px;
+            border-radius: 10px;
+        }
+
+        .lb-notification-title {
+            font-size: 15px;
+        }
+
+        .lb-notification-dismiss {
+            width: 100%;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lb-notification-dialog,
+        .lb-notification-backdrop,
+        .lb-notification-success .lb-notification-icon,
+        .lb-notification-success .lb-notification-icon::after,
+        .lb-notification-success .lb-notification-icon i,
+        .lb-notification-success .lb-notification-icon svg,
+        .lb-notification-success .lb-notification-message {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
 </style>
 
 <div class="loan-booking-page mx-auto max-w-7xl space-y-5">
-
-    @if(session('success'))
-        <div class="lb-alert lb-alert-success">
-            <div class="font-bold">{{ session('success') }}</div>
-            @if(session('created_application_number'))
-                <div class="mt-1">
-                    Application number:
-                    <strong>{{ session('created_application_number') }}</strong>
-                </div>
-            @endif
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="lb-alert lb-alert-error">
-            <div class="mb-2 font-extrabold">Please correct the following:</div>
-            <ul class="list-inside list-disc space-y-1">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
 
     {{-- STEP 1: CUSTOMER LOOKUP --}}
     <section class="lb-card p-5 sm:p-6">
@@ -648,11 +1070,7 @@
             </div>
 
             <div class="flex items-end">
-                <button
-                    type="button"
-                    id="lookup_button"
-                    class="lb-primary w-full md:w-auto"
-                >
+                <button type="button" id="lookup_button" class="lb-primary w-full md:w-auto">
                     <i data-lucide="search" class="h-4 w-4"></i>
                     Find Customer
                 </button>
@@ -682,85 +1100,32 @@
             </div>
 
             <div class="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3">
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Customer Name</p>
-                    <p id="customer_name" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Customer Number</p>
-                    <p id="customer_number" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">National ID</p>
-                    <p id="customer_national_id" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Phone Number</p>
-                    <p id="customer_phone" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Email</p>
-                    <p id="customer_email" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Gender / Date of Birth</p>
-                    <p id="customer_gender_dob" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">County / Sub-county</p>
-                    <p id="customer_location" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Employment</p>
-                    <p id="customer_employment" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Employer / Business</p>
-                    <p id="customer_employer" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Monthly Income</p>
-                    <p id="customer_income" class="lb-info-value">KES 0.00</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Monthly Expenses</p>
-                    <p id="customer_expenses" class="lb-info-value">KES 0.00</p>
-                </div>
-
-                <div class="lb-info-tile lb-limit-tile">
-                    <p class="lb-info-label">Approved Loan Limit</p>
-                    <p id="customer_loan_limit" class="lb-info-value">KES 0.00</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Branch</p>
-                    <p id="customer_branch" class="lb-info-value">—</p>
-                </div>
-
-                <div class="lb-info-tile">
-                    <p class="lb-info-label">Assigned Loan Officer</p>
-                    <p id="customer_officer" class="lb-info-value">—</p>
-                </div>
+                @foreach([
+                    ['Customer Name', 'customer_name', '—'],
+                    ['Customer Number', 'customer_number', '—'],
+                    ['National ID', 'customer_national_id', '—'],
+                    ['Phone Number', 'customer_phone', '—'],
+                    ['Email', 'customer_email', '—'],
+                    ['Gender / Date of Birth', 'customer_gender_dob', '—'],
+                    ['County / Sub-county', 'customer_location', '—'],
+                    ['Employment', 'customer_employment', '—'],
+                    ['Employer / Business', 'customer_employer', '—'],
+                    ['Monthly Income', 'customer_income', 'KES 0.00'],
+                    ['Monthly Expenses', 'customer_expenses', 'KES 0.00'],
+                    ['Approved Loan Limit', 'customer_loan_limit', 'KES 0.00'],
+                    ['Branch', 'customer_branch', '—'],
+                    ['Assigned Loan Officer', 'customer_officer', '—'],
+                ] as [$label, $id, $default])
+                    <div class="lb-info-tile {{ $id === 'customer_loan_limit' ? 'lb-limit-tile' : '' }}">
+                        <p class="lb-info-label">{{ $label }}</p>
+                        <p id="{{ $id }}" class="lb-info-value">{{ $default }}</p>
+                    </div>
+                @endforeach
             </div>
         </section>
 
         {{-- LOAN BOOKING FORM --}}
-        <form
-            method="POST"
-            action="{{ route('loan-applications.store') }}"
-            id="loan_booking_form"
-            class="space-y-5"
-        >
+        <form method="POST" action="{{ route('loan-applications.store') }}" id="loan_booking_form" class="space-y-5">
             @csrf
 
             <input type="hidden" name="customer_id" id="customer_id">
@@ -780,12 +1145,7 @@
                         </label>
 
                         <div class="lb-select-wrap" data-custom-select>
-                            <select
-                                name="loan_product_id"
-                                id="loan_product_id"
-                                class="lb-input lb-native-select"
-                                required
-                            >
+                            <select name="loan_product_id" id="loan_product_id" class="lb-input lb-native-select" required>
                                 <option value="">Select loan product</option>
                                 @foreach($products as $product)
                                     <option value="{{ $product->id }}">
@@ -794,12 +1154,7 @@
                                 @endforeach
                             </select>
 
-                            <button
-                                type="button"
-                                class="lb-custom-trigger"
-                                aria-haspopup="listbox"
-                                aria-expanded="false"
-                            >
+                            <button type="button" class="lb-custom-trigger" aria-haspopup="listbox" aria-expanded="false">
                                 <span class="lb-select-value">Select loan product</span>
                                 <svg class="lb-select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                     <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -815,16 +1170,7 @@
                             Requested Amount (KES) <span class="text-red-500">*</span>
                         </label>
 
-                        <input
-                            type="number"
-                            name="requested_amount"
-                            id="requested_amount"
-                            class="lb-input"
-                            min="0.01"
-                            step="0.01"
-                            placeholder="Enter amount"
-                            required
-                        >
+                        <input type="number" name="requested_amount" id="requested_amount" class="lb-input" min="0.01" step="0.01" placeholder="Enter amount" required>
 
                         <p id="amount_limits" class="lb-muted mt-2">
                             Select a product to see its amount limits.
@@ -836,16 +1182,7 @@
                             Repayment Term <span class="text-red-500">*</span>
                         </label>
 
-                        <input
-                            type="number"
-                            name="repayment_term"
-                            id="repayment_term"
-                            class="lb-input"
-                            min="1"
-                            step="1"
-                            placeholder="Enter number of periods"
-                            required
-                        >
+                        <input type="number" name="repayment_term" id="repayment_term" class="lb-input" min="1" step="1" placeholder="Enter number of periods" required>
 
                         <p id="term_limits" class="lb-muted mt-2">
                             Select a product to see its repayment term limits.
@@ -857,13 +1194,7 @@
                             Loan Officer Notes
                         </label>
 
-                        <textarea
-                            name="loan_officer_notes"
-                            id="loan_officer_notes"
-                            rows="3"
-                            class="lb-input"
-                            placeholder="Enter purpose of the loan and any relevant observations..."
-                        ></textarea>
+                        <textarea name="loan_officer_notes" id="loan_officer_notes" rows="3" class="lb-input" placeholder="Enter purpose of the loan and any relevant observations..."></textarea>
                     </div>
                 </div>
             </section>
@@ -878,9 +1209,7 @@
                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                     <div class="lb-info-tile">
                         <p class="lb-info-label">Fee Calculation</p>
-                        <p id="fee_description" class="mt-2 text-sm font-extrabold">
-                            Select a product
-                        </p>
+                        <p id="fee_description" class="mt-2 text-sm font-extrabold">Select a product</p>
                     </div>
 
                     <div class="lb-fee-tile">
@@ -911,11 +1240,7 @@
             </section>
 
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <button
-                    type="button"
-                    id="change_customer"
-                    class="lb-secondary"
-                >
+                <button type="button" id="change_customer" class="lb-secondary">
                     <i data-lucide="user-round-search" class="h-4 w-4"></i>
                     Change Customer
                 </button>
@@ -928,6 +1253,66 @@
         </form>
     </div>
 </div>
+
+{{-- Lend-Axis notification modal --}}
+@if($lbModalOpen)
+    <div id="lb_notification_root" class="lb-notification-root" role="presentation">
+        <div class="lb-notification-backdrop" data-lb-modal-close></div>
+
+        <section
+            id="lb_notification_dialog"
+            class="lb-notification-dialog lb-notification-{{ $lbModalType }}"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lb_notification_title"
+            aria-describedby="lb_notification_subtitle"
+            tabindex="-1"
+        >
+            <div class="lb-notification-header">
+                <div class="lb-notification-icon">
+                    @if($lbModalType === 'error')
+                        <i data-lucide="x-circle"></i>
+                    @elseif($lbModalType === 'warning')
+                        <i data-lucide="alert-triangle"></i>
+                    @elseif($lbModalType === 'info')
+                        <i data-lucide="info"></i>
+                    @else
+                        <i data-lucide="check-circle-2"></i>
+                    @endif
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h2 id="lb_notification_title" class="lb-notification-title">
+                        {{ $lbModalTitle }}
+                    </h2>
+
+                    <p id="lb_notification_subtitle" class="lb-notification-subtitle">
+                        {{ $lbModalSubtitle }}
+                    </p>
+                </div>
+
+                <button type="button" class="lb-notification-close" data-lb-modal-close aria-label="Close notification">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+
+            <div class="lb-notification-messages">
+                @foreach($lbModalMessages as $modalMessage)
+                    <div class="lb-notification-message">
+                        {{ $modalMessage['message'] }}
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="lb-notification-footer">
+                <button type="button" class="lb-notification-dismiss" data-lb-modal-close>
+                    <i data-lucide="check" class="h-4 w-4"></i>
+                    Got it
+                </button>
+            </div>
+        </section>
+    </div>
+@endif
 @endsection
 
 @push('scripts')
@@ -949,10 +1334,59 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentCustomer = null;
 
     /*
+     * Modal close behavior, Escape support, focus restoration,
+     * and a short transition before removing the popup.
+     */
+    const notificationRoot = document.getElementById('lb_notification_root');
+    const notificationDialog = document.getElementById('lb_notification_dialog');
+    let notificationPreviousFocus = null;
+
+    function closeNotification() {
+        if (!notificationRoot || notificationRoot.classList.contains('is-closing')) {
+            return;
+        }
+
+        notificationRoot.classList.add('is-closing');
+
+        window.setTimeout(function () {
+            notificationRoot.remove();
+
+            if (
+                notificationPreviousFocus &&
+                typeof notificationPreviousFocus.focus === 'function'
+            ) {
+                notificationPreviousFocus.focus();
+            }
+        }, 220);
+    }
+
+    if (notificationRoot && notificationDialog) {
+        notificationPreviousFocus = document.activeElement;
+
+        notificationRoot.querySelectorAll('[data-lb-modal-close]').forEach(function (element) {
+            element.addEventListener('click', function (event) {
+                event.preventDefault();
+                closeNotification();
+            });
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && notificationRoot.isConnected) {
+                closeNotification();
+            }
+        });
+
+        notificationDialog.focus();
+
+        if (window.createIcons) {
+            window.createIcons();
+        }
+    }
+
+    /*
      * Custom select:
-     * - Keeps the native select as the submitted form control.
-     * - Provides custom menu styling and selected-state feedback.
-     * - Supports keyboard navigation and outside-click closing.
+     * Keeps the native select as the submitted form control.
+     * Provides custom styling, keyboard navigation and selection feedback.
      */
     function initCustomSelect(wrapper) {
         const select = wrapper.querySelector('select');
@@ -1111,6 +1545,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     openMenu();
                 } else {
                     const option = select.options[activeIndex];
+
                     if (option && !option.disabled) {
                         select.value = option.value;
                         select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1152,11 +1587,16 @@ document.addEventListener('DOMContentLoaded', function () {
         lookupMessage.classList.remove(
             'hidden',
             'lb-alert-success',
-            'lb-alert-error'
+            'lb-alert-error',
+            'lb-alert-warning'
         );
 
         lookupMessage.classList.add(
-            type === 'success' ? 'lb-alert-success' : 'lb-alert-error'
+            type === 'success'
+                ? 'lb-alert-success'
+                : type === 'warning'
+                    ? 'lb-alert-warning'
+                    : 'lb-alert-error'
         );
 
         lookupMessage.textContent = message;

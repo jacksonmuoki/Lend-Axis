@@ -1,8 +1,10 @@
+
 @extends('layouts.app')
 
 @section('title', 'Repayment Details')
 
 @section('content')
+
 @php
     $loan = $repayment->loan;
     $customer = $repayment->customer ?? $loan?->customer;
@@ -15,6 +17,50 @@
     ];
 
     $statusClass = $statusStyles[$repayment->status] ?? 'default';
+
+    /*
+    |--------------------------------------------------------------------------
+    | Flash Modal Configuration
+    |--------------------------------------------------------------------------
+    | Priority:
+    | Validation Errors > Session Error > Warning > Info > Success
+    */
+
+    $rdModalErrors = $errors->all();
+
+    $rdModalType = 'success';
+    $rdModalMessages = [];
+    $rdModalTitle = 'Action completed successfully';
+    $rdModalSubtitle = 'Your request has been processed successfully.';
+
+    if (count($rdModalErrors)) {
+        $rdModalType = 'error';
+        $rdModalMessages = $rdModalErrors;
+        $rdModalTitle = 'Please review the errors';
+        $rdModalSubtitle = 'We could not complete the request. Review the details below and try again.';
+    } elseif (session('error')) {
+        $rdModalType = 'error';
+        $rdModalMessages = [session('error')];
+        $rdModalTitle = 'Action could not be completed';
+        $rdModalSubtitle = 'Something prevented the request from being processed.';
+    } elseif (session('warning')) {
+        $rdModalType = 'warning';
+        $rdModalMessages = [session('warning')];
+        $rdModalTitle = 'Please take note';
+        $rdModalSubtitle = 'Review the information below.';
+    } elseif (session('info')) {
+        $rdModalType = 'info';
+        $rdModalMessages = [session('info')];
+        $rdModalTitle = 'Information';
+        $rdModalSubtitle = 'Please review the information below.';
+    } elseif (session('success')) {
+        $rdModalType = 'success';
+        $rdModalMessages = [session('success')];
+        $rdModalTitle = 'Action completed successfully';
+        $rdModalSubtitle = 'Your request has been processed successfully.';
+    }
+
+    $rdModalOpen = count($rdModalMessages) > 0;
 @endphp
 
 <style>
@@ -65,7 +111,8 @@
         color: var(--rd-primary);
     }
 
-    /* Payment amount section */
+    /* PAYMENT AMOUNT SECTION */
+
     .repayment-details .rd-amount-card {
         display: flex;
         align-items: center;
@@ -80,7 +127,8 @@
         min-width: 0;
     }
 
-    /* Status badge */
+    /* STATUS BADGE */
+
     .repayment-details .rd-status {
         display: inline-flex;
         align-items: center;
@@ -134,7 +182,8 @@
         color: #d1d5db;
     }
 
-    /* Information rows */
+    /* INFORMATION ROWS */
+
     .repayment-details .rd-info-list {
         display: flex;
         flex-direction: column;
@@ -173,7 +222,8 @@
         overflow-wrap: anywhere;
     }
 
-    /* Allocation table */
+    /* ALLOCATION TABLE */
+
     .repayment-details .rd-table-wrap {
         width: 100%;
         overflow-x: auto;
@@ -212,22 +262,13 @@
         vertical-align: middle;
     }
 
-    /* Keep each heading aligned with its corresponding values */
     .repayment-details .rd-table .rd-col-date {
         width: 25%;
         text-align: left;
     }
 
-    .repayment-details .rd-table .rd-col-principal {
-        width: 25%;
-        text-align: right;
-    }
-
-    .repayment-details .rd-table .rd-col-interest {
-        width: 25%;
-        text-align: right;
-    }
-
+    .repayment-details .rd-table .rd-col-principal,
+    .repayment-details .rd-table .rd-col-interest,
     .repayment-details .rd-table .rd-col-total {
         width: 25%;
         text-align: right;
@@ -291,10 +332,540 @@
             align-items: flex-start;
         }
     }
+
+    /* =========================================
+       PROFESSIONAL FLASH MESSAGE MODAL
+    ========================================= */
+
+    .rd-message-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .22s ease, visibility .22s ease;
+    }
+
+    .rd-message-overlay.is-open {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .rd-message-modal {
+        position: relative;
+        width: min(100%, 450px);
+        max-height: min(90vh, 700px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: #fff;
+        color: #1e293b;
+        border: 1px solid #dbe3ef;
+        border-radius: 14px;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .24);
+        transform: translateY(12px) scale(.98);
+        transition: transform .22s ease;
+        outline: none;
+    }
+
+    .rd-message-overlay.is-open .rd-message-modal {
+        transform: translateY(0) scale(1);
+    }
+
+    .dark .rd-message-modal {
+        background: #111c31;
+        color: #e2e8f0;
+        border-color: #354761;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .4);
+    }
+
+    .rd-message-top {
+        padding: 28px 26px 13px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+
+    .rd-message-icon {
+        position: relative;
+        width: 66px;
+        height: 66px;
+        margin: 0 auto 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 1px solid;
+    }
+
+    /* SUCCESS ICON */
+
+    .rd-message-success .rd-message-icon {
+        background: #f0fdf4;
+        color: #15803d;
+        border-color: #bbf7d0;
+    }
+
+    .dark .rd-message-success .rd-message-icon {
+        background: #052e16;
+        color: #86efac;
+        border-color: #166534;
+    }
+
+    .rd-success-check {
+        width: 31px;
+        height: 31px;
+        stroke-dasharray: 40;
+        stroke-dashoffset: 40;
+        animation: rd-check-draw .55s ease .15s forwards;
+    }
+
+    @keyframes rd-check-draw {
+        to {
+            stroke-dashoffset: 0;
+        }
+    }
+
+    /* CONFETTI */
+
+    .rd-confetti {
+        position: absolute;
+        inset: -10px;
+        pointer-events: none;
+    }
+
+    .rd-confetti span {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 6px;
+        height: 10px;
+        border-radius: 2px;
+        opacity: 0;
+        animation: rd-confetti-burst .8s ease-out .1s forwards;
+    }
+
+    .rd-confetti span:nth-child(1) {
+        background: #22c55e;
+        --rd-x: -36px;
+        --rd-y: -35px;
+        --rd-r: -35deg;
+    }
+
+    .rd-confetti span:nth-child(2) {
+        background: #3b82f6;
+        --rd-x: 37px;
+        --rd-y: -30px;
+        --rd-r: 45deg;
+    }
+
+    .rd-confetti span:nth-child(3) {
+        background: #f59e0b;
+        --rd-x: -42px;
+        --rd-y: 5px;
+        --rd-r: 65deg;
+    }
+
+    .rd-confetti span:nth-child(4) {
+        background: #a855f7;
+        --rd-x: 40px;
+        --rd-y: 10px;
+        --rd-r: -50deg;
+    }
+
+    .rd-confetti span:nth-child(5) {
+        background: #14b8a6;
+        --rd-x: -22px;
+        --rd-y: 40px;
+        --rd-r: 20deg;
+    }
+
+    .rd-confetti span:nth-child(6) {
+        background: #ec4899;
+        --rd-x: 23px;
+        --rd-y: 38px;
+        --rd-r: -20deg;
+    }
+
+    @keyframes rd-confetti-burst {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.2) rotate(0);
+        }
+
+        25% {
+            opacity: 1;
+        }
+
+        100% {
+            opacity: 0;
+            transform: translate(var(--rd-x), var(--rd-y)) scale(1) rotate(var(--rd-r));
+        }
+    }
+
+    /* ERROR ICON */
+
+    .rd-message-error .rd-message-icon {
+        background: #fef2f2;
+        color: #dc2626;
+        border-color: #fecaca;
+    }
+
+    .dark .rd-message-error .rd-message-icon {
+        background: #450a0a;
+        color: #fca5a5;
+        border-color: #991b1b;
+    }
+
+    .rd-error-icon {
+        width: 30px;
+        height: 30px;
+    }
+
+    /* WARNING ICON */
+
+    .rd-message-warning .rd-message-icon {
+        background: #fffbeb;
+        color: #b45309;
+        border-color: #fde68a;
+    }
+
+    .dark .rd-message-warning .rd-message-icon {
+        background: #451a03;
+        color: #fcd34d;
+        border-color: #92400e;
+    }
+
+    /* INFO ICON */
+
+    .rd-message-info .rd-message-icon {
+        background: #eff6ff;
+        color: #1e40af;
+        border-color: #bfdbfe;
+    }
+
+    .dark .rd-message-info .rd-message-icon {
+        background: #172554;
+        color: #bfdbfe;
+        border-color: #1e40af;
+    }
+
+    .rd-message-title {
+        font-size: 19px;
+        line-height: 1.35;
+        font-weight: 850;
+        color: inherit;
+        overflow-wrap: anywhere;
+    }
+
+    .rd-message-description {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #64748b;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .rd-message-description {
+        color: #94a3b8;
+    }
+
+    .rd-message-body {
+        max-height: 260px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 26px 20px;
+        text-align: center;
+    }
+
+    .rd-message-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+    }
+
+    .rd-message-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 10px 12px;
+        margin-top: 7px;
+        border: 1px solid #fecaca;
+        border-radius: 7px;
+        background: #fff7f7;
+        color: #991b1b;
+        font-size: 12px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+    }
+
+    .rd-message-list li:first-child {
+        margin-top: 0;
+    }
+
+    .rd-message-list li svg {
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+
+    .dark .rd-message-list li {
+        background: #2b151d;
+        border-color: #7f1d1d;
+        color: #fecaca;
+    }
+
+    .rd-message-footer {
+        padding: 15px 26px 22px;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .dark .rd-message-footer {
+        border-color: #354761;
+    }
+
+    .rd-message-okay {
+        min-width: 135px;
+        min-height: 40px;
+        padding: 9px 20px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease, transform .15s ease;
+    }
+
+    .rd-message-okay:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .rd-message-okay:active {
+        transform: scale(.98);
+    }
+
+    .rd-message-okay:focus-visible {
+        outline: 3px solid rgba(59, 130, 246, .4);
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 480px) {
+        .rd-message-overlay {
+            padding: 14px;
+        }
+
+        .rd-message-modal {
+            border-radius: 12px;
+        }
+
+        .rd-message-top {
+            padding: 24px 20px 10px;
+        }
+
+        .rd-message-body {
+            padding: 0 20px 18px;
+        }
+
+        .rd-message-footer {
+            padding: 14px 20px 20px;
+        }
+
+        .rd-message-title {
+            font-size: 18px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rd-message-overlay,
+        .rd-message-modal,
+        .rd-message-okay {
+            transition: none !important;
+        }
+
+        .rd-success-check,
+        .rd-confetti span {
+            animation: none !important;
+        }
+
+        .rd-success-check {
+            stroke-dashoffset: 0;
+        }
+
+        .rd-confetti {
+            display: none;
+        }
+    }
 </style>
 
 <div class="repayment-details mx-auto max-w-5xl space-y-5">
-    {{-- Payment Amount and Status --}}
+
+    {{-- SUCCESS / ERROR / VALIDATION MODAL --}}
+    @if($rdModalOpen)
+        <div
+            id="rd-flash-message-modal"
+            class="rd-message-overlay"
+            role="presentation"
+        >
+            <section
+                class="rd-message-modal rd-message-{{ $rdModalType }}"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="rd-message-title"
+                aria-describedby="rd-message-description"
+                tabindex="-1"
+            >
+                <div class="rd-message-top">
+
+                    {{-- SUCCESS ICON WITH CONFETTI --}}
+                    @if($rdModalType === 'success')
+                        <div class="rd-message-icon" aria-hidden="true">
+                            <svg
+                                class="rd-success-check"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <path
+                                    d="M5 12.5L10 17L19 7"
+                                    stroke="currentColor"
+                                    stroke-width="2.5"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+
+                            <div class="rd-confetti">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        </div>
+
+                    {{-- ERROR ICON --}}
+                    @elseif($rdModalType === 'error')
+                        <div class="rd-message-icon" aria-hidden="true">
+                            <svg
+                                class="rd-error-icon"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="9"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                />
+                                <path
+                                    d="M12 7.5V12.5"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                />
+                                <circle
+                                    cx="12"
+                                    cy="16.2"
+                                    r="1"
+                                    fill="currentColor"
+                                />
+                            </svg>
+                        </div>
+
+                    {{-- WARNING ICON --}}
+                    @elseif($rdModalType === 'warning')
+                        <div class="rd-message-icon" aria-hidden="true">
+                            <i data-lucide="alert-triangle" class="h-7 w-7"></i>
+                        </div>
+
+                    {{-- INFO ICON --}}
+                    @else
+                        <div class="rd-message-icon" aria-hidden="true">
+                            <i data-lucide="info" class="h-7 w-7"></i>
+                        </div>
+                    @endif
+
+                    <h2 id="rd-message-title" class="rd-message-title">
+                        {{ $rdModalTitle }}
+                    </h2>
+
+                    <p id="rd-message-description" class="rd-message-description">
+                        {{ $rdModalSubtitle }}
+                    </p>
+                </div>
+
+                <div class="rd-message-body">
+                    @if($rdModalType === 'error' && count($rdModalMessages) > 1)
+                        <ul class="rd-message-list">
+                            @foreach($rdModalMessages as $message)
+                                <li>
+                                    <svg
+                                        width="15"
+                                        height="15"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        aria-hidden="true"
+                                    >
+                                        <circle
+                                            cx="12"
+                                            cy="12"
+                                            r="9"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                        />
+                                        <path
+                                            d="M12 7.5V12.5"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            stroke-linecap="round"
+                                        />
+                                    </svg>
+
+                                    <span>{{ $message }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @elseif(count($rdModalMessages))
+                        <p class="text-sm font-semibold leading-6">
+                            {{ $rdModalMessages[0] }}
+                        </p>
+                    @endif
+                </div>
+
+                {{-- SINGLE CENTERED BUTTON --}}
+                <div class="rd-message-footer">
+                    <button
+                        type="button"
+                        class="rd-message-okay"
+                        data-message-close
+                        id="rd-message-okay"
+                    >
+                        Okay
+                    </button>
+                </div>
+            </section>
+        </div>
+    @endif
+
+    {{-- PAYMENT AMOUNT AND STATUS --}}
     <div class="rd-amount-card p-5 sm:p-6">
 
         <div class="rd-amount-content">
@@ -322,14 +893,16 @@
 
     </div>
 
-    {{-- Payment and Customer Information --}}
+    {{-- PAYMENT AND CUSTOMER INFORMATION --}}
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-        {{-- Payment Information --}}
+        {{-- PAYMENT INFORMATION --}}
         <div class="rd-card p-4 sm:p-5">
             <div class="mb-5 flex items-center gap-2">
-                <div class="flex h-8 w-8 items-center justify-center rounded-md"
-                     style="background:var(--rd-header);color:var(--rd-primary);">
+                <div
+                    class="flex h-8 w-8 items-center justify-center rounded-md"
+                    style="background:var(--rd-header);color:var(--rd-primary);"
+                >
                     <i data-lucide="wallet" class="h-4 w-4"></i>
                 </div>
 
@@ -376,11 +949,13 @@
             </dl>
         </div>
 
-        {{-- Customer Information --}}
+        {{-- CUSTOMER INFORMATION --}}
         <div class="rd-card p-4 sm:p-5">
             <div class="mb-5 flex items-center gap-2">
-                <div class="flex h-8 w-8 items-center justify-center rounded-md"
-                     style="background:var(--rd-header);color:var(--rd-primary);">
+                <div
+                    class="flex h-8 w-8 items-center justify-center rounded-md"
+                    style="background:var(--rd-header);color:var(--rd-primary);"
+                >
                     <i data-lucide="user-round" class="h-4 w-4"></i>
                 </div>
 
@@ -421,12 +996,14 @@
         </div>
     </div>
 
-    {{-- Repayment Allocation --}}
+    {{-- REPAYMENT ALLOCATION --}}
     <div class="rd-card overflow-hidden p-4 sm:p-5">
 
         <div class="mb-4 flex items-center gap-2">
-            <div class="flex h-8 w-8 items-center justify-center rounded-md"
-                 style="background:var(--rd-header);color:var(--rd-primary);">
+            <div
+                class="flex h-8 w-8 items-center justify-center rounded-md"
+                style="background:var(--rd-header);color:var(--rd-primary);"
+            >
                 <i data-lucide="list-checks" class="h-4 w-4"></i>
             </div>
 
@@ -489,12 +1066,14 @@
         @endif
     </div>
 
-    {{-- Notes --}}
+    {{-- NOTES --}}
     @if($repayment->notes)
         <div class="rd-card p-4 sm:p-5">
             <div class="mb-3 flex items-center gap-2">
-                <div class="flex h-8 w-8 items-center justify-center rounded-md"
-                     style="background:var(--rd-header);color:var(--rd-primary);">
+                <div
+                    class="flex h-8 w-8 items-center justify-center rounded-md"
+                    style="background:var(--rd-header);color:var(--rd-primary);"
+                >
                     <i data-lucide="notebook-text" class="h-4 w-4"></i>
                 </div>
 
@@ -510,4 +1089,129 @@
     @endif
 
 </div>
+
+<script>
+(function () {
+    'use strict';
+
+    function setupMessageModal(overlayId) {
+        const overlay = document.getElementById(overlayId);
+
+        if (!overlay) {
+            return;
+        }
+
+        const modal = overlay.querySelector('[role="dialog"]');
+        const okayButton = overlay.querySelector('[data-message-close]');
+
+        if (!modal || !okayButton) {
+            return;
+        }
+
+        let previousFocus = null;
+        let previousBodyOverflow = '';
+        let isOpen = false;
+
+        const focusableSelector = [
+            'button:not([disabled])',
+            '[href]',
+            'input:not([disabled])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])'
+        ].join(',');
+
+        function getFocusableElements() {
+            return Array.from(modal.querySelectorAll(focusableSelector))
+                .filter(element => element.offsetParent !== null);
+        }
+
+        function openModal() {
+            if (isOpen) {
+                return;
+            }
+
+            isOpen = true;
+            previousFocus = document.activeElement;
+            previousBodyOverflow = document.body.style.overflow;
+
+            document.body.style.overflow = 'hidden';
+
+            overlay.classList.add('is-open');
+
+            requestAnimationFrame(function () {
+                okayButton.focus();
+            });
+        }
+
+        function closeModal() {
+            if (!isOpen) {
+                return;
+            }
+
+            isOpen = false;
+            overlay.classList.remove('is-open');
+            document.body.style.overflow = previousBodyOverflow;
+
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+            }
+        }
+
+        okayButton.addEventListener('click', closeModal);
+
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (!isOpen) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeModal();
+                return;
+            }
+
+            if (event.key !== 'Tab') {
+                return;
+            }
+
+            const focusableElements = getFocusableElements();
+
+            if (!focusableElements.length) {
+                event.preventDefault();
+                modal.focus();
+                return;
+            }
+
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+
+            if (event.shiftKey && document.activeElement === firstElement) {
+                event.preventDefault();
+                lastElement.focus();
+            } else if (!event.shiftKey && document.activeElement === lastElement) {
+                event.preventDefault();
+                firstElement.focus();
+            }
+        });
+
+        openModal();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            setupMessageModal('rd-flash-message-modal');
+        });
+    } else {
+        setupMessageModal('rd-flash-message-modal');
+    }
+})();
+</script>
+
 @endsection

@@ -11,6 +11,18 @@
     $action = $editing
         ? route('loan-products.update', $product)
         : route('loan-products.store');
+
+    $lpSuccessMessage = session('success') ?: session('status');
+    $lpErrorMessage = session('error') ?: session('danger');
+    $lpValidationErrors = $errors->all();
+
+    $lpShowErrorModal = !empty($lpErrorMessage) || count($lpValidationErrors) > 0;
+    $lpShowSuccessModal = !$lpShowErrorModal && !empty($lpSuccessMessage);
+
+    $lpModalMessage = $lpErrorMessage
+        ?: ($lpShowErrorModal
+            ? 'Please review the validation errors below and try again.'
+            : $lpSuccessMessage);
 @endphp
 
 <style>
@@ -161,9 +173,7 @@
         line-height: 1.5;
     }
 
-    /* =========================================================
-       LENDAXIS CUSTOM DROPDOWNS
-    ========================================================= */
+    /* CUSTOM DROPDOWNS */
 
     .lp-form-page .lp-select-wrap {
         position: relative;
@@ -172,7 +182,6 @@
         min-width: 0;
     }
 
-    /* Native select remains enabled and submitted with the form. */
     .lp-form-page .lp-native-select {
         position: absolute !important;
         width: 1px !important;
@@ -465,6 +474,170 @@
         outline-offset: 2px;
     }
 
+    /* SUCCESS / ERROR MODAL */
+
+    .lp-feedback-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .58);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+    }
+
+    .lp-feedback-modal {
+        position: relative;
+        width: 100%;
+        max-width: 440px;
+        padding: 30px;
+        border: 1px solid #dbe3ef;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #243653;
+        text-align: center;
+        animation: lp-modal-appear .18s ease-out;
+    }
+
+    .dark .lp-feedback-modal {
+        border-color: #34445e;
+        background: #17243a;
+        color: #e2eaf6;
+    }
+
+    .lp-feedback-icon {
+        display: flex;
+        width: 58px;
+        height: 58px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 18px;
+        border-radius: 50%;
+    }
+
+    .lp-feedback-icon svg {
+        width: 30px;
+        height: 30px;
+    }
+
+    .lp-feedback-icon.success {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .lp-feedback-icon.error {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .dark .lp-feedback-icon.success {
+        background: #183c2a;
+        color: #4ade80;
+    }
+
+    .dark .lp-feedback-icon.error {
+        background: #45242b;
+        color: #f87171;
+    }
+
+    .lp-feedback-title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -.02em;
+        color: #1e3a8a;
+    }
+
+    .dark .lp-feedback-title {
+        color: #93b4ff;
+    }
+
+    .lp-feedback-message {
+        margin-top: 10px;
+        color: #526987;
+        font-size: 13px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .lp-feedback-message {
+        color: #a8b8d0;
+    }
+
+    .lp-feedback-errors {
+        max-height: 220px;
+        overflow-y: auto;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fef2f2;
+        color: #b91c1c;
+        text-align: left;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .lp-feedback-errors ul {
+        margin: 0;
+        padding-left: 18px;
+        list-style: disc;
+    }
+
+    .lp-feedback-errors li + li {
+        margin-top: 5px;
+    }
+
+    .dark .lp-feedback-errors {
+        border-color: #7f3030;
+        background: #3a2027;
+        color: #fecaca;
+    }
+
+    .lp-feedback-close {
+        display: inline-flex;
+        width: 100%;
+        min-height: 43px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 22px;
+        padding: 11px 20px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease;
+    }
+
+    .lp-feedback-close:hover {
+        background: #172f70;
+    }
+
+    .lp-feedback-close:focus-visible {
+        outline: 2px solid #93b4ff;
+        outline-offset: 3px;
+    }
+
+    @keyframes lp-modal-appear {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(.98);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
     @media (max-width: 640px) {
         .lp-form-page .lp-card {
             padding: 16px;
@@ -478,19 +651,25 @@
         .lp-form-page .lp-form-actions > * {
             width: 100%;
         }
+
+        .lp-feedback-modal {
+            padding: 24px 20px;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {
         .lp-form-page .lp-select-trigger,
-        .lp-form-page .lp-select-chevron {
+        .lp-form-page .lp-select-chevron,
+        .lp-feedback-modal {
             transition: none;
+            animation: none;
         }
     }
 </style>
 
 <div class="lp-form-page mx-auto max-w-5xl space-y-5">
 
-    {{-- VALIDATION ERRORS --}}
+    {{-- INLINE VALIDATION FALLBACK --}}
     @if($errors->any())
         <div class="lp-error-box">
             <div class="mb-2 flex items-center gap-2 font-extrabold">
@@ -516,7 +695,6 @@
 
         {{-- PRODUCT INFORMATION --}}
         <section class="lp-card space-y-5 p-5">
-
             <div class="lp-section-heading">
                 <div class="lp-section-icon">
                     <i data-lucide="package" class="h-5 w-5"></i>
@@ -531,7 +709,6 @@
             </div>
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-
                 <div>
                     <label for="name" class="lp-label">
                         Product name <span class="lp-required">*</span>
@@ -579,13 +756,11 @@
                         placeholder="Describe the purpose and eligibility of this product"
                     >{{ old('description', $product->description) }}</textarea>
                 </div>
-
             </div>
         </section>
 
         {{-- LOAN AMOUNT LIMITS --}}
         <section class="lp-card space-y-5 p-5">
-
             <div class="lp-section-heading">
                 <div class="lp-section-icon">
                     <i data-lucide="wallet" class="h-5 w-5"></i>
@@ -600,7 +775,6 @@
             </div>
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-
                 <div>
                     <label for="minimum_amount" class="lp-label">
                         Minimum loan amount (KES) <span class="lp-required">*</span>
@@ -636,13 +810,11 @@
                         placeholder="0.00"
                     >
                 </div>
-
             </div>
         </section>
 
         {{-- INTEREST CONFIGURATION --}}
         <section class="lp-card space-y-5 p-5">
-
             <div class="lp-section-heading">
                 <div class="lp-section-icon">
                     <i data-lucide="percent" class="h-5 w-5"></i>
@@ -657,7 +829,6 @@
             </div>
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-
                 <div>
                     <label for="interest_rate" class="lp-label">
                         Interest rate (%) <span class="lp-required">*</span>
@@ -709,13 +880,11 @@
                         @endforeach
                     </select>
                 </div>
-
             </div>
         </section>
 
         {{-- REPAYMENT CONFIGURATION --}}
         <section class="lp-card space-y-5 p-5">
-
             <div class="lp-section-heading">
                 <div class="lp-section-icon">
                     <i data-lucide="calendar-clock" class="h-5 w-5"></i>
@@ -730,7 +899,6 @@
             </div>
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-
                 <div>
                     <label for="minimum_term" class="lp-label">
                         Minimum term <span class="lp-required">*</span>
@@ -777,13 +945,11 @@
                         @endforeach
                     </select>
                 </div>
-
             </div>
         </section>
 
         {{-- PROCESSING FEE --}}
         <section class="lp-card space-y-5 p-5">
-
             <div class="lp-section-heading">
                 <div class="lp-section-icon">
                     <i data-lucide="receipt" class="h-5 w-5"></i>
@@ -798,7 +964,6 @@
             </div>
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-
                 <div>
                     <label for="processing_fee_type" class="lp-label">
                         Fee type <span class="lp-required">*</span>
@@ -868,13 +1033,11 @@
                         placeholder="Optional"
                     >
                 </div>
-
             </div>
         </section>
 
         {{-- GUARANTOR REQUIREMENTS --}}
         <section class="lp-card space-y-5 p-5">
-
             <div class="lp-section-heading">
                 <div class="lp-section-icon">
                     <i data-lucide="users" class="h-5 w-5"></i>
@@ -889,7 +1052,6 @@
             </div>
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-
                 <div>
                     <label for="minimum_guarantors" class="lp-label">
                         Minimum guarantors <span class="lp-required">*</span>
@@ -926,13 +1088,11 @@
                         </label>
                     </div>
                 </div>
-
             </div>
         </section>
 
         {{-- PRODUCT STATUS --}}
         <section class="lp-card p-5">
-
             <div class="lp-checkbox-panel">
                 <input
                     type="checkbox"
@@ -950,7 +1110,6 @@
                     </span>
                 </label>
             </div>
-
         </section>
 
         {{-- FORM ACTIONS --}}
@@ -966,11 +1125,70 @@
                 <i data-lucide="{{ $editing ? 'save' : 'plus' }}" class="h-4 w-4"></i>
                 {{ $editing ? 'Save changes' : 'Create loan product' }}
             </button>
-
         </div>
-
     </form>
 </div>
+
+{{-- SUCCESS / ERROR MODAL --}}
+@if($lpShowSuccessModal || $lpShowErrorModal)
+    <div
+        class="lp-feedback-overlay"
+        id="lp-feedback-overlay"
+        role="presentation"
+    >
+        <div
+            class="lp-feedback-modal"
+            id="lp-feedback-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="lp-feedback-title"
+            aria-describedby="lp-feedback-message"
+            tabindex="-1"
+        >
+            <div class="lp-feedback-icon {{ $lpShowSuccessModal ? 'success' : 'error' }}">
+                @if($lpShowSuccessModal)
+                    <i data-lucide="check-circle"></i>
+                @else
+                    <i data-lucide="alert-circle"></i>
+                @endif
+            </div>
+
+            <h2 class="lp-feedback-title" id="lp-feedback-title">
+                @if($lpShowSuccessModal)
+                    Success
+                @elseif(count($lpValidationErrors))
+                    Please check your entries
+                @else
+                    Operation failed
+                @endif
+            </h2>
+
+            <div class="lp-feedback-message" id="lp-feedback-message">
+                {{ $lpModalMessage }}
+            </div>
+
+            @if($lpShowErrorModal && count($lpValidationErrors))
+                <div class="lp-feedback-errors">
+                    <ul>
+                        @foreach($lpValidationErrors as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <button
+                type="button"
+                class="lp-feedback-close"
+                id="lp-feedback-close"
+                autofocus
+            >
+                <i data-lucide="check" class="h-4 w-4"></i>
+                {{ $lpShowSuccessModal ? 'Continue' : 'Close and review' }}
+            </button>
+        </div>
+    </div>
+@endif
 
 <script>
 (() => {
@@ -1191,10 +1409,47 @@
         });
     };
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initLoanProductDropdowns);
-    } else {
+    const initFeedbackModal = () => {
+        const overlay = document.getElementById('lp-feedback-overlay');
+        const modal = document.getElementById('lp-feedback-modal');
+        const closeButton = document.getElementById('lp-feedback-close');
+
+        if (!overlay || !modal || !closeButton) return;
+
+        const closeModal = () => {
+            overlay.remove();
+        };
+
+        closeButton.addEventListener('click', closeModal);
+
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && document.getElementById('lp-feedback-overlay')) {
+                closeModal();
+            }
+        });
+
+        modal.focus();
+
+        if (typeof window.lucide !== 'undefined' && window.lucide.createIcons) {
+            window.lucide.createIcons();
+        }
+    };
+
+    const initialize = () => {
         initLoanProductDropdowns();
+        initFeedbackModal();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initialize);
+    } else {
+        initialize();
     }
 })();
 </script>

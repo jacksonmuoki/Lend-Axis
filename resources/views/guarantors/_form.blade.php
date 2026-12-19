@@ -8,6 +8,24 @@
             ? $guarantor->customer_id
             : ($selectedCustomer?->id ?? request('customer_id'))
     );
+
+    $gfSuccessMessage = session('success') ?: session('status');
+    $gfErrorMessage = session('error') ?: session('danger');
+    $gfValidationErrors = $errors->all();
+
+    $gfHasSuccess = filled($gfSuccessMessage);
+    $gfHasErrors = filled($gfErrorMessage) || count($gfValidationErrors) > 0;
+    $gfShowNotification = $gfHasSuccess || $gfHasErrors;
+
+    $gfNotificationType = $gfHasErrors ? 'error' : 'success';
+
+    $gfNotificationTitle = $gfHasErrors
+        ? 'Something went wrong'
+        : 'Action completed successfully';
+
+    $gfNotificationMessage = $gfHasErrors
+        ? ($gfErrorMessage ?: 'Please review the errors below and try again.')
+        : $gfSuccessMessage;
 @endphp
 
 <style>
@@ -73,9 +91,7 @@
         color: var(--text, inherit);
     }
 
-    /* =========================================================
-       CUSTOM DROPDOWNS
-    ========================================================= */
+    /* CUSTOM DROPDOWNS */
 
     .guarantor-form-page .gf-select {
         position: relative;
@@ -218,9 +234,12 @@
         display: inline-flex;
     }
 
-    /* =========================================================
-       CHECKBOX PANEL
-    ========================================================= */
+    .guarantor-form-page .gf-select.gf-select-disabled .gf-select-trigger {
+        opacity: .55;
+        cursor: not-allowed;
+    }
+
+    /* CHECKBOX PANEL */
 
     .guarantor-form-page #registered_guarantor {
         accent-color: var(--gf-navy);
@@ -233,9 +252,7 @@
         box-shadow: none;
     }
 
-    /* =========================================================
-       FORM ACTIONS
-    ========================================================= */
+    /* FORM ACTIONS */
 
     .guarantor-form-page .gf-form-actions {
         display: flex;
@@ -309,8 +326,175 @@
     }
 
     /* =========================================================
-       DARK MODE
+       SUCCESS / ERROR NOTIFICATION MODAL
     ========================================================= */
+
+    .gf-notification-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483646;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .55);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .2s ease, visibility .2s ease;
+    }
+
+    .gf-notification-overlay.gf-notification-open {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    .gf-notification-modal {
+        position: relative;
+        width: 100%;
+        max-width: 420px;
+        padding: 27px 25px 23px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #243653;
+        text-align: center;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .22);
+        transform: translateY(12px) scale(.98);
+        transition: transform .2s ease;
+    }
+
+    .gf-notification-open .gf-notification-modal {
+        transform: translateY(0) scale(1);
+    }
+
+    .gf-notification-close {
+        position: absolute;
+        top: 11px;
+        right: 11px;
+        display: inline-flex;
+        width: 30px;
+        height: 30px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #64748b;
+        cursor: pointer;
+    }
+
+    .gf-notification-close:hover {
+        background: #f1f5f9;
+        color: #1e3a8a;
+    }
+
+    .gf-notification-close svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .gf-notification-icon {
+        display: flex;
+        width: 58px;
+        height: 58px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 15px;
+        border: 1px solid;
+        border-radius: 50%;
+    }
+
+    .gf-notification-icon svg {
+        width: 29px;
+        height: 29px;
+    }
+
+    .gf-notification-success .gf-notification-icon {
+        color: #15803d;
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+
+    .gf-notification-error .gf-notification-icon {
+        color: #b91c1c;
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    .gf-notification-title {
+        margin: 0;
+        color: #172f70;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -.025em;
+    }
+
+    .gf-notification-message {
+        margin-top: 9px;
+        color: #526987;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    .gf-notification-errors {
+        margin-top: 13px;
+        padding: 11px 13px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fef2f2;
+        color: #991b1b;
+        font-size: 11px;
+        line-height: 1.6;
+        text-align: left;
+    }
+
+    .gf-notification-errors ul {
+        margin: 0;
+        padding-left: 17px;
+        list-style: disc;
+    }
+
+    .gf-notification-errors li + li {
+        margin-top: 4px;
+    }
+
+    .gf-notification-button {
+        display: inline-flex;
+        width: 100%;
+        min-height: 39px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-top: 21px;
+        padding: 9px 15px;
+        border: 1px solid #1e3a8a;
+        border-radius: 8px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+    }
+
+    .gf-notification-button:hover {
+        background: #172f70;
+        border-color: #172f70;
+    }
+
+    .gf-notification-button svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    /* DARK MODE */
 
     .dark .guarantor-form-page .gf-select-trigger {
         background: #1e293b;
@@ -375,9 +559,53 @@
         border-color: #8eaff0 !important;
     }
 
-    /* =========================================================
-       MOBILE ACTION LAYOUT
-    ========================================================= */
+    /* DARK MODE NOTIFICATION */
+
+    .dark .gf-notification-modal {
+        background: #17243b;
+        color: #dbe5f4;
+        border-color: #354761;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+    }
+
+    .dark .gf-notification-close {
+        background: #1b2940;
+        color: #a9bad2;
+        border-color: #354761;
+    }
+
+    .dark .gf-notification-close:hover {
+        background: #263852;
+        color: #dbeafe;
+    }
+
+    .dark .gf-notification-success .gf-notification-icon {
+        color: #bbf7d0;
+        background: #052e16;
+        border-color: #166534;
+    }
+
+    .dark .gf-notification-error .gf-notification-icon {
+        color: #fecaca;
+        background: #450a0a;
+        border-color: #991b1b;
+    }
+
+    .dark .gf-notification-title {
+        color: #dbeafe;
+    }
+
+    .dark .gf-notification-message {
+        color: #a9bad2;
+    }
+
+    .dark .gf-notification-errors {
+        color: #fecaca;
+        background: #450a0a;
+        border-color: #991b1b;
+    }
+
+    /* MOBILE ACTION LAYOUT */
 
     @media (max-width: 639px) {
         .guarantor-form-page .gf-form-actions {
@@ -408,6 +636,14 @@
         .guarantor-form-page .gf-select-menu {
             max-height: 220px;
         }
+
+        .gf-notification-overlay {
+            padding: 15px;
+        }
+
+        .gf-notification-modal {
+            padding: 25px 19px 20px;
+        }
     }
 
     @media (max-width: 360px) {
@@ -418,6 +654,13 @@
         .guarantor-form-page .gf-action-button {
             padding: 0 8px;
             font-size: 10px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .gf-notification-overlay,
+        .gf-notification-modal {
+            transition: none;
         }
     }
 </style>
@@ -858,6 +1101,73 @@
 
 </div>
 
+{{-- SUCCESS / ERROR NOTIFICATION MODAL --}}
+
+<div
+    id="gfNotificationOverlay"
+    class="gf-notification-overlay {{ $gfShowNotification ? 'gf-notification-open' : '' }}"
+    role="presentation"
+    aria-hidden="{{ $gfShowNotification ? 'false' : 'true' }}">
+
+    <div
+        class="gf-notification-modal gf-notification-{{ $gfNotificationType }}"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="gfNotificationTitle"
+        aria-describedby="gfNotificationMessage">
+
+        <button
+            type="button"
+            class="gf-notification-close"
+            id="gfNotificationClose"
+            aria-label="Close notification">
+
+            <i data-lucide="x"></i>
+
+        </button>
+
+        <div class="gf-notification-icon">
+
+            @if($gfNotificationType === 'success')
+                <i data-lucide="check-check"></i>
+            @else
+                <i data-lucide="alert-circle"></i>
+            @endif
+
+        </div>
+
+        <h3 id="gfNotificationTitle" class="gf-notification-title">
+            {{ $gfNotificationTitle }}
+        </h3>
+
+        <div id="gfNotificationMessage" class="gf-notification-message">
+            {{ $gfNotificationMessage }}
+        </div>
+
+        @if(count($gfValidationErrors))
+            <div class="gf-notification-errors">
+                <ul>
+                    @foreach($gfValidationErrors as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <button
+            type="button"
+            class="gf-notification-button"
+            id="gfNotificationOkay">
+
+            <i data-lucide="check"></i>
+            <span>Okay, got it</span>
+
+        </button>
+
+    </div>
+
+</div>
+
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -870,8 +1180,6 @@ document.addEventListener('DOMContentLoaded', function () {
     |--------------------------------------------------------------------------
     | CUSTOM DROPDOWN INITIALIZATION
     |--------------------------------------------------------------------------
-    | Native selects are kept hidden inside the form.
-    | Custom dropdowns copy their options and preserve original values.
     */
 
     const selectWrappers = new Map();
@@ -1008,6 +1316,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         trigger.addEventListener('click', function () {
 
+            if (trigger.disabled) return;
+
             const isOpen = wrapper.classList.contains('open');
 
             closeAllDropdowns(wrapper);
@@ -1130,40 +1440,114 @@ document.addEventListener('DOMContentLoaded', function () {
     const field = document.getElementById('registered-customer-field');
     const select = document.getElementById('registered_guarantor_id');
 
-    if (!checkbox || !field || !select) return;
+    if (checkbox && field && select) {
 
-    function toggleRegisteredCustomer() {
+        function toggleRegisteredCustomer() {
 
-        field.classList.toggle('hidden', !checkbox.checked);
+            field.classList.toggle('hidden', !checkbox.checked);
 
-        select.disabled = !checkbox.checked;
+            select.disabled = !checkbox.checked;
 
-        const wrapper = selectWrappers.get(select);
+            const wrapper = selectWrappers.get(select);
 
-        if (wrapper) {
-            wrapper.classList.toggle('gf-select-disabled', !checkbox.checked);
+            if (wrapper) {
+                wrapper.classList.toggle(
+                    'gf-select-disabled',
+                    !checkbox.checked
+                );
 
-            const trigger = wrapper.querySelector('.gf-select-trigger');
+                const trigger = wrapper.querySelector('.gf-select-trigger');
 
-            if (trigger) {
-                trigger.disabled = !checkbox.checked;
+                if (trigger) {
+                    trigger.disabled = !checkbox.checked;
+                }
+            }
+
+            if (!checkbox.checked) {
+                select.value = '';
+
+                refreshDropdown(select);
+            }
+
+        }
+
+        checkbox.addEventListener('change', toggleRegisteredCustomer);
+
+        toggleRegisteredCustomer();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SUCCESS / ERROR NOTIFICATION MODAL
+    |--------------------------------------------------------------------------
+    */
+
+    const overlay = document.getElementById('gfNotificationOverlay');
+
+    if (overlay) {
+
+        const closeButton = document.getElementById('gfNotificationClose');
+        const okayButton = document.getElementById('gfNotificationOkay');
+
+        let previousFocus = null;
+
+        function openNotification() {
+            previousFocus = document.activeElement;
+
+            overlay.classList.add('gf-notification-open');
+            overlay.setAttribute('aria-hidden', 'false');
+
+            document.body.style.overflow = 'hidden';
+
+            okayButton?.focus();
+        }
+
+        function closeNotification() {
+            overlay.classList.remove('gf-notification-open');
+            overlay.setAttribute('aria-hidden', 'true');
+
+            document.body.style.overflow = '';
+
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
             }
         }
 
-        if (!checkbox.checked) {
-            select.value = '';
+        closeButton?.addEventListener('click', closeNotification);
+        okayButton?.addEventListener('click', closeNotification);
 
-            refreshDropdown(select);
-        }
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) {
+                closeNotification();
+            }
+        });
 
+        document.addEventListener('keydown', function (event) {
+
+            if (
+                event.key === 'Escape' &&
+                overlay.classList.contains('gf-notification-open')
+            ) {
+                closeNotification();
+            }
+
+        });
+
+        @if($gfShowNotification)
+            openNotification();
+        @endif
     }
 
-    checkbox.addEventListener('change', toggleRegisteredCustomer);
+    /*
+    |--------------------------------------------------------------------------
+    | LUCIDE ICON REFRESH
+    |--------------------------------------------------------------------------
+    */
 
-    toggleRegisteredCustomer();
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
 
 });
 </script>
 @endpush
-
-@endsection

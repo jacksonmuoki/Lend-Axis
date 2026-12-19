@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Record Manual Repayment')
@@ -58,6 +59,12 @@
         --mr-info-bg: #172b4b;
         --mr-info-text: #bfdbfe;
         --mr-info-border: #304e78;
+    }
+
+    .manual-repayment *,
+    .manual-repayment *::before,
+    .manual-repayment *::after {
+        box-sizing: border-box;
     }
 
     .manual-repayment .mr-card {
@@ -151,6 +158,8 @@
         background: var(--mr-soft);
     }
 
+    /* Inputs */
+
     .manual-repayment .mr-search-wrap {
         position: relative;
     }
@@ -220,6 +229,164 @@
         line-height: 1.5;
     }
 
+    /* =========================================
+       CUSTOM DROPDOWN
+       ORGANISATION FORM STYLE
+    ========================================= */
+
+    .manual-repayment .mr-custom-dropdown {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .manual-repayment .mr-custom-trigger {
+        display: flex;
+        width: 100%;
+        min-height: 42px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--mr-field-border);
+        border-radius: 6px;
+        background: var(--mr-input);
+        color: var(--mr-text);
+        text-align: left;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color .15s ease, background .15s ease;
+    }
+
+    .manual-repayment .mr-custom-trigger:hover {
+        border-color: #94a3b8;
+    }
+
+    .manual-repayment .mr-custom-trigger:focus-visible {
+        outline: none;
+        border-color: var(--mr-primary);
+    }
+
+    .manual-repayment .mr-custom-trigger.is-open {
+        border-color: var(--mr-primary);
+    }
+
+    .manual-repayment .mr-custom-trigger.is-placeholder {
+        color: var(--mr-muted);
+        font-weight: 500;
+    }
+
+    .manual-repayment .mr-custom-trigger-content {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 9px;
+    }
+
+    .manual-repayment .mr-custom-trigger-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .manual-repayment .mr-custom-chevron {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        color: var(--mr-muted);
+        transition: transform .15s ease;
+    }
+
+    .manual-repayment .mr-custom-trigger.is-open .mr-custom-chevron {
+        transform: rotate(180deg);
+    }
+
+    .manual-repayment .mr-custom-menu {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 0;
+        z-index: 1000;
+        width: 100%;
+        max-height: 240px;
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid var(--mr-border);
+        border-radius: 7px;
+        background: var(--mr-surface);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, .10);
+        scrollbar-width: thin;
+        scrollbar-color: var(--mr-border) transparent;
+    }
+
+    .dark .manual-repayment .mr-custom-menu {
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .25);
+    }
+
+    .manual-repayment .mr-custom-option {
+        display: flex;
+        width: 100%;
+        min-height: 38px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--mr-text);
+        text-align: left;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background .12s ease, color .12s ease;
+    }
+
+    .manual-repayment .mr-custom-option:hover {
+        background: var(--mr-soft-hover);
+    }
+
+    .manual-repayment .mr-custom-option.is-selected {
+        background: var(--mr-info-bg);
+        color: var(--mr-info-text);
+    }
+
+    .manual-repayment .mr-custom-option:focus-visible {
+        outline: 1px solid var(--mr-primary);
+        outline-offset: -1px;
+    }
+
+    .manual-repayment .mr-custom-option-label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .manual-repayment .mr-custom-option-check {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        color: var(--mr-primary);
+    }
+
+    .dark .manual-repayment .mr-custom-option-check {
+        color: #93b4ff;
+    }
+
+    .manual-repayment .mr-custom-menu [x-cloak] {
+        display: none !important;
+    }
+
+    .manual-repayment .mr-custom-dropdown [x-cloak] {
+        display: none !important;
+    }
+
+    /* Customer search results */
+
     .manual-repayment .mr-customer-result {
         display: flex;
         width: 100%;
@@ -283,6 +450,8 @@
         font-size: 13px;
         font-weight: 800;
     }
+
+    /* Loan selection */
 
     .manual-repayment .mr-loan-card {
         width: 100%;
@@ -410,6 +579,8 @@
         font-weight: 800;
     }
 
+    /* Alerts */
+
     .manual-repayment .mr-alert {
         padding: 11px 12px;
         border: 1px solid;
@@ -441,6 +612,8 @@
         background: var(--mr-success-bg);
         border-color: var(--mr-success-border);
     }
+
+    /* Buttons */
 
     .manual-repayment .mr-button {
         display: inline-flex;
@@ -480,6 +653,8 @@
         cursor: not-allowed;
         opacity: .5;
     }
+
+    /* Confirmation and validation */
 
     .manual-repayment .mr-confirmation {
         padding: 15px;
@@ -549,6 +724,10 @@
 
         .manual-repayment .mr-button {
             width: 100%;
+        }
+
+        .manual-repayment .mr-custom-menu {
+            max-height: 210px;
         }
     }
 </style>
@@ -757,6 +936,13 @@
             :value="selectedLoan?.id || ''"
         >
 
+        {{-- Hidden native value for server-side form submission --}}
+        <input
+            type="hidden"
+            name="payment_method"
+            :value="paymentMethod"
+        >
+
         <section class="mr-card mr-card-padding">
             <div class="mr-section-header">
                 <div class="mr-section-icon">
@@ -843,23 +1029,68 @@
                     </p>
                 </div>
 
-                {{-- Payment method --}}
-                <div>
+                {{-- Custom payment method dropdown --}}
+                <div
+                    class="mr-custom-dropdown"
+                    @click.outside="paymentMethodOpen = false"
+                    @keydown.escape.window="paymentMethodOpen = false"
+                >
                     <label class="mr-field-label">
                         Payment method <span class="text-red-500">*</span>
                     </label>
 
-                    <select
-                        name="payment_method"
-                        x-model="paymentMethod"
-                        required
-                        class="mr-select"
+                    <button
+                        type="button"
+                        class="mr-custom-trigger"
+                        :class="{
+                            'is-open': paymentMethodOpen,
+                            'is-placeholder': !paymentMethod
+                        }"
+                        @click="paymentMethodOpen = !paymentMethodOpen"
+                        :aria-expanded="paymentMethodOpen.toString()"
+                        aria-haspopup="listbox"
+                        aria-label="Select payment method"
                     >
-                        <option value="">Select payment method</option>
-                        <option value="cash">Cash</option>
-                        <option value="mpesa">M-Pesa</option>
-                        <option value="bank">Bank</option>
-                    </select>
+                        <span class="mr-custom-trigger-content">
+                            <span
+                                class="mr-custom-trigger-text"
+                                x-text="paymentMethodLabel || 'Select payment method'"
+                            ></span>
+                        </span>
+
+                        <span class="mr-custom-chevron">
+                            <i data-lucide="chevron-down" class="h-4 w-4"></i>
+                        </span>
+                    </button>
+
+                    <div
+                        x-show="paymentMethodOpen"
+                        x-cloak
+                        x-transition.opacity.duration.100ms
+                        class="mr-custom-menu"
+                        role="listbox"
+                        aria-label="Payment methods"
+                    >
+                        <template x-for="option in paymentMethodOptions" :key="option.value">
+                            <button
+                                type="button"
+                                role="option"
+                                :aria-selected="paymentMethod === option.value"
+                                class="mr-custom-option"
+                                :class="paymentMethod === option.value ? 'is-selected' : ''"
+                                @click="selectPaymentMethod(option)"
+                            >
+                                <span class="mr-custom-option-label" x-text="option.label"></span>
+
+                                <span
+                                    class="mr-custom-option-check"
+                                    x-show="paymentMethod === option.value"
+                                >
+                                    <i data-lucide="check" class="h-4 w-4"></i>
+                                </span>
+                            </button>
+                        </template>
+                    </div>
                 </div>
 
                 {{-- Payment date --}}
@@ -965,7 +1196,23 @@
             selectedLoan: null,
             amount: '',
             paymentMethod: '',
+            paymentMethodOpen: false,
+
+            paymentMethodOptions: [
+                { value: 'cash', label: 'Cash' },
+                { value: 'mpesa', label: 'M-Pesa' },
+                { value: 'bank', label: 'Bank' }
+            ],
+
             loading: false,
+
+            get paymentMethodLabel() {
+                const selected = this.paymentMethodOptions.find(
+                    option => option.value === this.paymentMethod
+                );
+
+                return selected ? selected.label : '';
+            },
 
             get excessAmount() {
                 if (!this.selectedLoan) {
@@ -979,11 +1226,17 @@
                 );
             },
 
+            selectPaymentMethod(option) {
+                this.paymentMethod = option.value;
+                this.paymentMethodOpen = false;
+            },
+
             async searchCustomers() {
                 this.selectedCustomer = null;
                 this.selectedLoan = null;
                 this.amount = '';
                 this.paymentMethod = '';
+                this.paymentMethodOpen = false;
                 this.customers = [];
 
                 if (this.search.trim().length < 2) {
@@ -1027,11 +1280,13 @@
                 this.selectedLoan = null;
                 this.amount = '';
                 this.paymentMethod = '';
+                this.paymentMethodOpen = false;
             },
 
             selectLoan(loan) {
                 this.selectedLoan = loan;
                 this.amount = '';
+                this.paymentMethodOpen = false;
             },
 
             money(value) {

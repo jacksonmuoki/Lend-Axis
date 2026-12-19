@@ -12,6 +12,37 @@
         ($savings->customer?->first_name ?? '') . ' ' .
         ($savings->customer?->last_name ?? '')
     );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Modal Feedback
+    |--------------------------------------------------------------------------
+    | Error and validation messages take priority over success messages.
+    */
+
+    $feedbackType = null;
+    $feedbackTitle = null;
+    $feedbackMessage = null;
+    $feedbackErrors = [];
+
+    if ($errors->any()) {
+        $feedbackType = 'error';
+        $feedbackTitle = 'Please Check Your Input';
+        $feedbackMessage = 'Some information needs your attention before continuing.';
+        $feedbackErrors = $errors->all();
+    } elseif (session('error') || session('danger')) {
+        $feedbackType = 'error';
+        $feedbackTitle = 'Unable to Complete Request';
+        $feedbackMessage = session('error') ?? session('danger');
+    } elseif (session('success')) {
+        $feedbackType = 'success';
+        $feedbackTitle = 'Success';
+        $feedbackMessage = session('success');
+    } elseif (session('status')) {
+        $feedbackType = 'success';
+        $feedbackTitle = 'Completed Successfully';
+        $feedbackMessage = session('status');
+    }
 @endphp
 
 <style>
@@ -33,6 +64,7 @@
         --ss-hover: #dce7f8;
 
         width: 100%;
+        min-width: 0;
         color: var(--ss-text);
     }
 
@@ -53,8 +85,6 @@
     .savings-show *::after {
         box-sizing: border-box;
     }
-
-    /* Cards */
 
     .savings-show .ss-card {
         min-width: 0;
@@ -221,7 +251,7 @@
     }
 
     /* =========================================
-       CUSTOMER DETAILS - MATCH CUSTOMER PROFILE
+       CUSTOMER DETAILS
     ========================================= */
 
     .savings-show .ss-customer-card {
@@ -495,6 +525,471 @@
     }
 
     /* =========================================
+       FEEDBACK MODAL - CENTERED CONTENT
+    ========================================= */
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    .ss-feedback-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, .62);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+
+    .ss-feedback-modal {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 440px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        background: #ffffff;
+        border: 1px solid #dbe3ef;
+        border-radius: 12px;
+        color: #1e293b;
+        text-align: center;
+        animation: ss-modal-enter .25s cubic-bezier(.2,.8,.25,1) both;
+    }
+
+    .dark .ss-feedback-modal {
+        background: #111c31;
+        border-color: #334155;
+        color: #e2e8f0;
+    }
+
+    @keyframes ss-modal-enter {
+        from {
+            opacity: 0;
+            transform: translateY(16px) scale(.94);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .ss-feedback-modal-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 13px;
+        padding: 25px 25px 15px;
+        text-align: center;
+    }
+
+    .ss-feedback-heading {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .ss-feedback-title {
+        margin: 0;
+        color: #172f70;
+        font-size: 19px;
+        font-weight: 850;
+        line-height: 1.45;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .ss-feedback-title {
+        color: #bfdbfe;
+    }
+
+    .ss-feedback-description {
+        max-width: 350px;
+        margin: 8px auto 0;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 550;
+        line-height: 1.75;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    .dark .ss-feedback-description {
+        color: #94a3b8;
+    }
+
+    .ss-feedback-body {
+        padding: 0 23px 20px;
+        text-align: left;
+    }
+
+    .ss-feedback-error-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        margin-top: 8px;
+        padding: 13px 15px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fff7f7;
+        color: #991b1b;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.6;
+    }
+
+    .dark .ss-feedback-error-list {
+        background: #2b1118;
+        border-color: #7f1d1d;
+        color: #fca5a5;
+    }
+
+    .ss-feedback-error-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .ss-feedback-error-item i {
+        margin-top: 3px;
+        flex: 0 0 auto;
+    }
+
+    .ss-feedback-footer {
+        display: flex;
+        justify-content: center;
+        padding: 17px 23px 22px;
+        margin-top: auto;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .dark .ss-feedback-footer {
+        border-color: #334155;
+        background: #17243a;
+    }
+
+    .ss-feedback-ok {
+        display: inline-flex;
+        width: 100%;
+        max-width: 190px;
+        min-height: 41px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border: 1px solid #1e3a8a;
+        border-radius: 7px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease, transform .15s ease;
+    }
+
+    .ss-feedback-ok:hover {
+        background: #172f70;
+        border-color: #172f70;
+        transform: translateY(-1px);
+    }
+
+    .ss-feedback-ok:active {
+        transform: translateY(0);
+    }
+
+    .ss-feedback-ok:focus-visible {
+        outline: 2px solid #60a5fa;
+        outline-offset: 3px;
+    }
+
+    /* =========================================
+       CENTERED ERROR ICON
+    ========================================= */
+
+    .ss-error-feedback-icon {
+        display: flex;
+        width: 58px;
+        height: 58px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 2px;
+        border-radius: 50%;
+        background: #fee2e2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        animation: ss-error-icon-pop .3s ease-out both;
+    }
+
+    .dark .ss-error-feedback-icon {
+        background: #450a0a;
+        color: #fca5a5;
+        border-color: #7f1d1d;
+    }
+
+    @keyframes ss-error-icon-pop {
+        0% {
+            opacity: 0;
+            transform: scale(.7);
+        }
+
+        75% {
+            opacity: 1;
+            transform: scale(1.08);
+        }
+
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* =========================================
+       CELEBRATION SUCCESS ANIMATION
+       GREEN TICK + BURSTING CONFETTI
+    ========================================= */
+
+    .ss-success-celebration {
+        position: relative;
+        display: flex;
+        width: 92px;
+        height: 92px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 5px;
+        isolation: isolate;
+    }
+
+    .ss-success-celebration::before {
+        content: "";
+        position: absolute;
+        inset: 5px;
+        z-index: -1;
+        border-radius: 50%;
+        background: rgba(34, 197, 94, .16);
+        filter: blur(12px);
+        animation: ss-success-glow 1.6s ease-out both;
+    }
+
+    .ss-success-circle {
+        display: flex;
+        width: 68px;
+        height: 68px;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #86efac;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #f0fdf4, #dcfce7);
+        box-shadow:
+            0 0 0 5px rgba(34, 197, 94, .08),
+            0 8px 22px rgba(22, 163, 74, .12);
+        animation: ss-success-circle-pop .55s cubic-bezier(.2,.8,.25,1.25) both;
+    }
+
+    .dark .ss-success-circle {
+        background: linear-gradient(145deg, #064e3b, #052e16);
+        border-color: #22c55e;
+        box-shadow:
+            0 0 0 5px rgba(34, 197, 94, .1),
+            0 8px 22px rgba(22, 163, 74, .15);
+    }
+
+    .ss-success-tick {
+        width: 36px;
+        height: 36px;
+        overflow: visible;
+    }
+
+    .ss-success-tick-path {
+        fill: none;
+        stroke: #16a34a;
+        stroke-width: 4.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 40;
+        stroke-dashoffset: 40;
+        animation: ss-success-tick-draw .42s .35s ease-out forwards;
+    }
+
+    .dark .ss-success-tick-path {
+        stroke: #4ade80;
+    }
+
+    .ss-success-particles {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+
+    .ss-success-particle {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 7px;
+        height: 7px;
+        border-radius: 2px;
+        opacity: 0;
+        animation: ss-success-particle-burst .8s .22s cubic-bezier(.15,.75,.25,1) forwards;
+    }
+
+    .ss-success-particle:nth-child(1) {
+        background: #22c55e;
+        --ss-particle-x: -38px;
+        --ss-particle-y: -27px;
+    }
+
+    .ss-success-particle:nth-child(2) {
+        background: #86efac;
+        width: 6px;
+        height: 9px;
+        --ss-particle-x: 0px;
+        --ss-particle-y: -43px;
+    }
+
+    .ss-success-particle:nth-child(3) {
+        background: #16a34a;
+        --ss-particle-x: 39px;
+        --ss-particle-y: -25px;
+    }
+
+    .ss-success-particle:nth-child(4) {
+        background: #4ade80;
+        width: 6px;
+        height: 8px;
+        --ss-particle-x: 45px;
+        --ss-particle-y: 7px;
+    }
+
+    .ss-success-particle:nth-child(5) {
+        background: #15803d;
+        --ss-particle-x: 30px;
+        --ss-particle-y: 37px;
+    }
+
+    .ss-success-particle:nth-child(6) {
+        background: #86efac;
+        width: 6px;
+        height: 9px;
+        --ss-particle-x: -8px;
+        --ss-particle-y: 43px;
+    }
+
+    .ss-success-particle:nth-child(7) {
+        background: #22c55e;
+        --ss-particle-x: -39px;
+        --ss-particle-y: 24px;
+    }
+
+    .ss-success-particle:nth-child(8) {
+        background: #4ade80;
+        width: 6px;
+        height: 8px;
+        --ss-particle-x: -45px;
+        --ss-particle-y: -7px;
+    }
+
+    @keyframes ss-success-circle-pop {
+        0% {
+            opacity: 0;
+            transform: scale(.35) rotate(-18deg);
+        }
+
+        65% {
+            opacity: 1;
+            transform: scale(1.12) rotate(5deg);
+        }
+
+        82% {
+            transform: scale(.96) rotate(-2deg);
+        }
+
+        100% {
+            opacity: 1;
+            transform: scale(1) rotate(0);
+        }
+    }
+
+    @keyframes ss-success-tick-draw {
+        to {
+            stroke-dashoffset: 0;
+        }
+    }
+
+    @keyframes ss-success-particle-burst {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.2) rotate(0);
+        }
+
+        20% {
+            opacity: 1;
+        }
+
+        75% {
+            opacity: 1;
+        }
+
+        100% {
+            opacity: 0;
+            transform:
+                translate(
+                    calc(-50% + var(--ss-particle-x)),
+                    calc(-50% + var(--ss-particle-y))
+                )
+                scale(.65)
+                rotate(150deg);
+        }
+    }
+
+    @keyframes ss-success-glow {
+        0% {
+            opacity: 0;
+            transform: scale(.5);
+        }
+
+        45% {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        100% {
+            opacity: .65;
+            transform: scale(1);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ss-feedback-modal,
+        .ss-error-feedback-icon,
+        .ss-success-celebration::before,
+        .ss-success-circle,
+        .ss-success-tick-path,
+        .ss-success-particle {
+            animation: none !important;
+        }
+
+        .ss-success-circle {
+            opacity: 1;
+            transform: none;
+        }
+
+        .ss-success-tick-path {
+            stroke-dashoffset: 0;
+        }
+
+        .ss-success-particle {
+            display: none;
+        }
+    }
+
+    /* =========================================
        RESPONSIVE
     ========================================= */
 
@@ -547,6 +1042,26 @@
         .savings-show .ss-customer-fields {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
+
+        .ss-feedback-overlay {
+            padding: 15px;
+        }
+
+        .ss-feedback-modal {
+            max-height: calc(100vh - 30px);
+        }
+
+        .ss-feedback-modal-header {
+            padding: 22px 18px 14px;
+        }
+
+        .ss-feedback-body {
+            padding: 0 18px 18px;
+        }
+
+        .ss-feedback-footer {
+            padding: 15px 18px 19px;
+        }
     }
 
     @media (max-width: 380px) {
@@ -585,18 +1100,14 @@
         .savings-show .ss-detail-value {
             font-size: 12px;
         }
+
+        .ss-feedback-title {
+            font-size: 17px;
+        }
     }
 </style>
 
 <div class="savings-show mx-auto max-w-7xl space-y-5">
-
-    {{-- SUCCESS MESSAGE --}}
-    @if(session('success'))
-        <div class="ss-alert">
-            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
 
     {{-- ACCOUNT AND CUSTOMER SUMMARY --}}
     <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
@@ -606,7 +1117,6 @@
 
             <div class="ss-balance-top">
 
-                {{-- Balance information --}}
                 <div class="ss-balance-information">
                     <p class="text-xs font-semibold text-blue-100">
                         Available Savings Balance
@@ -617,7 +1127,6 @@
                     </h2>
                 </div>
 
-                {{-- Actions stay at the far right --}}
                 <div class="ss-balance-actions">
                     @if($isActive && auth()->user()->can('manage savings'))
                         <a href="{{ route('savings.deposit.create', $savings) }}"
@@ -625,11 +1134,10 @@
                             Record Deposit
                         </a>
                     @endif
-
                 </div>
+
             </div>
 
-            {{-- Account number and status --}}
             <div class="ss-account-meta">
 
                 <div class="ss-account-meta-item">
@@ -642,7 +1150,6 @@
                     </p>
                 </div>
 
-                {{-- Account status remains right-aligned --}}
                 <div class="ss-account-meta-item text-right">
                     <p class="ss-account-meta-label">
                         Account Status
@@ -688,40 +1195,28 @@
             <div class="ss-customer-fields">
 
                 <div class="ss-detail-field">
-                    <p class="ss-detail-label">
-                        National ID
-                    </p>
-
+                    <p class="ss-detail-label">National ID</p>
                     <p class="ss-detail-value">
                         {{ $savings->customer?->national_id ?? '—' }}
                     </p>
                 </div>
 
                 <div class="ss-detail-field">
-                    <p class="ss-detail-label">
-                        Phone Number
-                    </p>
-
+                    <p class="ss-detail-label">Phone Number</p>
                     <p class="ss-detail-value">
                         {{ $savings->customer?->phone ?? '—' }}
                     </p>
                 </div>
 
                 <div class="ss-detail-field">
-                    <p class="ss-detail-label">
-                        Branch
-                    </p>
-
+                    <p class="ss-detail-label">Branch</p>
                     <p class="ss-detail-value">
                         {{ $savings->branch?->name ?? '—' }}
                     </p>
                 </div>
 
                 <div class="ss-detail-field">
-                    <p class="ss-detail-label">
-                        Opened On
-                    </p>
-
+                    <p class="ss-detail-label">Opened On</p>
                     <p class="ss-detail-value">
                         {{ $savings->opened_at?->format('d M Y') ?? '—' }}
                     </p>
@@ -785,56 +1280,48 @@
 
                         <tr>
 
-                            {{-- TRANSACTION NUMBER --}}
                             <td>
                                 <span class="font-extrabold ss-primary">
                                     {{ $transaction->transaction_number }}
                                 </span>
                             </td>
 
-                            {{-- DATE --}}
                             <td>
                                 <span class="font-semibold">
                                     {{ $transaction->created_at?->format('d M Y') ?? '—' }}
                                 </span>
                             </td>
 
-                            {{-- TIME --}}
                             <td>
                                 <span class="font-semibold tabular-nums">
                                     {{ $transaction->created_at?->format('h:i A') ?? '—' }}
                                 </span>
                             </td>
 
-                            {{-- TYPE --}}
                             <td>
                                 <span class="ss-badge {{ $isDeposit ? 'ss-badge-deposit' : 'ss-badge-other' }}">
                                     {{ $typeLabels[$transaction->type] ?? ucfirst($transaction->type) }}
                                 </span>
                             </td>
 
-                            {{-- METHOD --}}
                             <td>
                                 <span class="font-semibold capitalize">
                                     {{ $transaction->payment_method ?? '—' }}
                                 </span>
                             </td>
 
-                            {{-- AMOUNT --}}
                             <td>
                                 <span class="font-extrabold tabular-nums {{ $isDeposit ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
                                     {{ $isDeposit ? '+' : '-' }}KES {{ number_format((float) $transaction->amount, 2) }}
                                 </span>
                             </td>
 
-                            {{-- BALANCE AFTER --}}
                             <td>
                                 <span class="font-extrabold tabular-nums ss-heading">
                                     KES {{ number_format((float) $transaction->balance_after, 2) }}
                                 </span>
                             </td>
 
-                            {{-- RECEIVED BY --}}
                             <td class="ss-received-by">
                                 <span class="font-semibold">
                                     {{ $transaction->receivedBy?->name ?? 'System' }}
@@ -886,5 +1373,218 @@
     </section>
 
 </div>
+
+{{-- =========================================
+     SUCCESS / ERROR FEEDBACK MODAL
+     CENTERED CONTENT - OK BUTTON ONLY
+========================================= --}}
+
+@if($feedbackType)
+    <div
+        id="ssFeedbackOverlay"
+        class="ss-feedback-overlay"
+        role="presentation"
+    >
+
+        <section
+            id="ssFeedbackModal"
+            class="ss-feedback-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="ssFeedbackTitle"
+            aria-describedby="ssFeedbackDescription"
+            tabindex="-1"
+        >
+
+            <div class="ss-feedback-modal-header">
+
+                {{-- SUCCESS CELEBRATION --}}
+                @if($feedbackType === 'success')
+
+                    <div class="ss-feedback-heading">
+
+                        <div class="ss-success-celebration"
+                             aria-hidden="true">
+
+                            <div class="ss-success-circle">
+
+                                <svg class="ss-success-tick"
+                                     viewBox="0 0 36 36"
+                                     xmlns="http://www.w3.org/2000/svg">
+
+                                    <path
+                                        class="ss-success-tick-path"
+                                        d="M7 18.5 L14.5 26 L29 10"
+                                    />
+
+                                </svg>
+
+                            </div>
+
+                            <div class="ss-success-particles">
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                                <span class="ss-success-particle"></span>
+                            </div>
+
+                        </div>
+
+                        <h2 id="ssFeedbackTitle" class="ss-feedback-title">
+                            {{ $feedbackTitle }}
+                        </h2>
+
+                        <p id="ssFeedbackDescription" class="ss-feedback-description">
+                            {{ $feedbackMessage }}
+                        </p>
+
+                    </div>
+
+                @else
+
+                    {{-- CENTERED ERROR / VALIDATION ICON --}}
+                    <div class="ss-feedback-heading">
+
+                        <div class="ss-error-feedback-icon"
+                             aria-hidden="true">
+                            <i data-lucide="alert-circle" class="h-7 w-7"></i>
+                        </div>
+
+                        <h2 id="ssFeedbackTitle" class="ss-feedback-title">
+                            {{ $feedbackTitle }}
+                        </h2>
+
+                        <p id="ssFeedbackDescription" class="ss-feedback-description">
+                            {{ $feedbackMessage }}
+                        </p>
+
+                    </div>
+
+                @endif
+
+            </div>
+
+            {{-- VALIDATION ERRORS --}}
+            @if(count($feedbackErrors))
+                <div class="ss-feedback-body">
+
+                    <div class="ss-feedback-error-list">
+
+                        @foreach($feedbackErrors as $feedbackError)
+
+                            <div class="ss-feedback-error-item">
+                                <i data-lucide="alert-triangle" class="h-3.5 w-3.5"></i>
+                                <span>{{ $feedbackError }}</span>
+                            </div>
+
+                        @endforeach
+
+                    </div>
+
+                </div>
+            @endif
+
+            {{-- ONLY CLOSE BUTTON --}}
+            <div class="ss-feedback-footer">
+
+                <button
+                    type="button"
+                    id="ssFeedbackOk"
+                    class="ss-feedback-ok"
+                    onclick="closeSavingsFeedbackModal()"
+                    autofocus
+                >
+                    <span>Okay</span>
+                    <i data-lucide="check" class="h-4 w-4"></i>
+                </button>
+
+            </div>
+
+        </section>
+
+    </div>
+@endif
+
+<script>
+    (() => {
+        const overlay = document.getElementById('ssFeedbackOverlay');
+
+        if (!overlay) {
+            return;
+        }
+
+        const modal = document.getElementById('ssFeedbackModal');
+        const okButton = document.getElementById('ssFeedbackOk');
+
+        let previousFocusedElement = document.activeElement;
+        let isClosed = false;
+        let previousBodyOverflow = document.body.style.overflow;
+
+        function closeModal() {
+            if (isClosed || !overlay) {
+                return;
+            }
+
+            isClosed = true;
+
+            overlay.style.display = 'none';
+            document.body.style.overflow = previousBodyOverflow;
+
+            if (previousFocusedElement &&
+                typeof previousFocusedElement.focus === 'function') {
+                previousFocusedElement.focus();
+            }
+        }
+
+        window.closeSavingsFeedbackModal = closeModal;
+
+        document.body.style.overflow = 'hidden';
+
+        if (okButton) {
+            okButton.focus();
+        } else if (modal) {
+            modal.focus();
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !isClosed) {
+                closeModal();
+                return;
+            }
+
+            /*
+             * Keep keyboard focus inside the modal while it is open.
+             * Since OK is the only button, it remains the main focus target.
+             */
+
+            if (event.key === 'Tab' && !isClosed && modal) {
+                const focusableElements = modal.querySelectorAll(
+                    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                );
+
+                if (!focusableElements.length) {
+                    event.preventDefault();
+                    modal.focus();
+                    return;
+                }
+
+                const firstElement = focusableElements[0];
+                const lastElement = focusableElements[focusableElements.length - 1];
+
+                if (event.shiftKey && document.activeElement === firstElement) {
+                    event.preventDefault();
+                    lastElement.focus();
+                } else if (!event.shiftKey && document.activeElement === lastElement) {
+                    event.preventDefault();
+                    firstElement.focus();
+                }
+            }
+        });
+    })();
+</script>
 
 @endsection
