@@ -12,7 +12,9 @@ use Illuminate\Support\Str;
 
 class ReportController extends Controller
 {
-    use BrowsesReports;   // ← new
+    use BrowsesReports {
+        browser as private browseReportsWithoutOrganisationOptions;
+    }
 
     private const PER_PAGE = 100;
 
@@ -87,17 +89,145 @@ class ReportController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function index()
+    /**
+     * Reports overview.
+     *
+     * The shared BrowsesReports trait prepares every variable required by
+     * resources/views/reports/index.blade.php. Keep the Blade view unchanged
+     * and use the trait as the single browser entry point.
+     */
+    public function index(Request $request)
     {
-        $groups = collect($this->catalog())
-            ->map(fn($meta, $slug) => $meta + ['slug' => $slug])
-            ->groupBy('group');
+        return $this->browser($request);
+    }
 
-        $saved = Schema::hasTable('saved_reports')
-            ? DB::table('saved_reports')->orderBy('name')->get()
+    /**
+     * The report browser trait supplies the report data and filtering flow.
+     * This wrapper replaces its organisation dropdown datasets with values
+     * read directly from the configured Region, Area and Branch tables.
+     * It deliberately uses the real database columns rather than requiring
+     * optional ReportSchema column aliases for region and area names.
+     */
+    public function browser(Request $request)
+    {
+        $view = $this->browseReportsWithoutOrganisationOptions($request);
+
+        if (!$view instanceof \Illuminate\View\View) {
+            return $view;
+        }
+
+        $tableFor = function (string $logical, string $fallback): ?string {
+            $table = S::table($logical);
+
+            if ($table && Schema::hasTable($table)) {
+                return $table;
+            }
+
+            return Schema::hasTable($fallback) ? $fallback : null;
+        };
+
+        $columnFor = function (?string $table, string $logical, string $field, array $fallbacks): ?string {
+            if (!$table) {
+                return null;
+            }
+
+            $mapped = S::col($logical, $field);
+            if ($mapped && Schema::hasColumn($table, $mapped)) {
+                return $mapped;
+            }
+
+            foreach ($fallbacks as $column) {
+                if (Schema::hasColumn($table, $column)) {
+                    return $column;
+                }
+            }
+
+            return null;
+        };
+
+        $regionTable = $tableFor('regions', 'regions');
+        $areaTable = $tableFor('areas', 'areas');
+        $branchTable = $tableFor('branches', 'branches');
+
+        $regionName = $columnFor($regionTable, 'regions', 'name', ['name', 'region_name', 'title']);
+        $areaName = $columnFor($areaTable, 'areas', 'name', ['name', 'area_name', 'title']);
+        $branchName = $columnFor($branchTable, 'branches', 'name', ['name', 'branch_name', 'title']);
+        $areaRegion = $columnFor($areaTable, 'areas', 'region_id', ['region_id']);
+        $branchArea = $columnFor($branchTable, 'branches', 'area_id', ['area_id']);
+        $branchRegion = $columnFor($branchTable, 'branches', 'region_id', ['region_id']);
+
+        $regions = $regionTable && $regionName
+            ? DB::table($regionTable)
+                ->select('id', DB::raw("`{$regionName}` as name"))
+                ->orderBy('name')
+                ->get()
             : collect();
 
-        return view('reports.index', ['groups' => $groups, 'saved' => $saved]);
+        $areas = $areaTable && $areaName
+            ? DB::table($areaTable)
+                ->select('id', DB::raw("`{$areaName}` as name"))
+                ->when($areaRegion, fn ($query) => $query->addSelect($areaRegion . ' as region_id'))
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        $branches = collect();
+
+        if ($branchTable && $branchName) {
+            $query = DB::table($branchTable . ' as report_branches')
+                ->select('report_branches.id')
+                ->addSelect(DB::raw("report_branches.`{$branchName}` as name"));
+
+            if ($branchArea) {
+                $query->addSelect(DB::raw("report_branches.`{$branchArea}` as area_id"));
+            }
+
+            if ($branchRegion) {
+                $query->addSelect(DB::raw("report_branches.`{$branchRegion}` as region_id"));
+            } elseif ($branchArea && $areaTable && $areaRegion) {
+                $query->leftJoin($areaTable . ' as report_areas', 'report_areas.id', '=', 'report_branches.' . $branchArea)
+                    ->addSelect(DB::raw("report_areas.`{$areaRegion}` as region_id"));
+            }
+
+            $branches = $query->orderBy('name')->get();
+        }
+
+        // Build the Status dropdown from the selected report's own filter
+        // options. A single global status list mixes loan, customer, savings,
+        // ageing and installment values, which can produce invalid filters.
+        $viewData = $view->getData();
+        $selectedReport = trim((string) ($viewData['selectedReport'] ?? $request->input('report', '')));
+        $statusMap = [];
+
+        if ($selectedReport !== '') {
+            $builder = 'build' . Str::studly($selectedReport);
+
+            if (method_exists($this, $builder)) {
+                $reportFilters = (array) ($viewData['filters'] ?? []);
+                $reportFilters['status'] = '';
+
+                $reportData = $this->{$builder}($reportFilters);
+                $statusOptions = is_array($reportData['status_options'] ?? null)
+                    ? $reportData['status_options']
+                    : [];
+
+                // The Blade view already supplies the blank "All statuses"
+                // option, so do not duplicate empty option keys.
+                $statusMap = array_values(array_filter(
+                    array_map('strval', array_keys($statusOptions)),
+                    fn ($status) => $status !== ''
+                ));
+            }
+        }
+
+        $view->with([
+            'regions' => $regions,
+            'areas' => $areas,
+            'branches' => $branches,
+            'statusMap' => $statusMap,
+        ]);
+
+        return $view;
     }
 
     public function diagnostics()
@@ -146,6 +276,8 @@ class ReportController extends Controller
         $request->validate([
             'from' => 'nullable|date',
             'to' => 'nullable|date',
+            'region_id' => 'nullable|integer',
+            'area_id' => 'nullable|integer',
             'branch_id' => 'nullable|integer',
             'status' => 'nullable|string|max:60',
             'q' => 'nullable|string|max:100',
@@ -156,6 +288,8 @@ class ReportController extends Controller
         $filters = [
             'from' => $request->input('from') ?: $from,
             'to' => $request->input('to') ?: $to,
+            'region_id' => $request->input('region_id'),
+            'area_id' => $request->input('area_id'),
             'branch_id' => $request->input('branch_id'),
             'status' => (string) ($request->input('status') ?? ($meta['status_default'] ?? '')),
             'q' => trim((string) $request->input('q', '')),
@@ -186,6 +320,34 @@ class ReportController extends Controller
         }
 
         $branchTable = S::table('branches');
+        $areaTable = S::table('areas');
+        $regionTable = S::table('regions');
+
+        $regions = $regionTable && Schema::hasColumn($regionTable, 'name')
+            ? DB::table($regionTable)->select('id', 'name')->orderBy('name')->get()
+            : collect();
+
+        $areas = $areaTable && Schema::hasColumn($areaTable, 'name')
+            ? DB::table($areaTable)->select('id', 'name')
+                ->when(Schema::hasColumn($areaTable, 'region_id'), fn($q) => $q->addSelect('region_id'))
+                ->orderBy('name')->get()
+            : collect();
+
+        $branches = collect();
+        if ($branchTable) {
+            $branchesQuery = DB::table($branchTable . ' as bs')
+                ->selectRaw('bs.id, ' . (Schema::hasColumn($branchTable, 'name') ? 'bs.name' : 'CAST(bs.id AS CHAR)') . ' as name');
+            if (Schema::hasColumn($branchTable, 'area_id')) {
+                $branchesQuery->addSelect('bs.area_id');
+            }
+            if (Schema::hasColumn($branchTable, 'region_id')) {
+                $branchesQuery->addSelect('bs.region_id');
+            } elseif ($areaTable && Schema::hasColumn($branchTable, 'area_id') && Schema::hasColumn($areaTable, 'region_id')) {
+                $branchesQuery->leftJoin($areaTable . ' as ba', 'ba.id', '=', 'bs.area_id')
+                    ->addSelect(DB::raw('ba.region_id as region_id'));
+            }
+            $branches = $branchesQuery->orderBy('name')->get();
+        }
 
         return view('reports.show', $data + [
             'slug' => $report,
@@ -196,9 +358,9 @@ class ReportController extends Controller
             'statusOptions' => $data['status_options'],
             'statusLabel' => $data['status_label'],
             'searchable' => $data['searchable'],
-            'branches' => $branchTable
-                ? DB::table($branchTable)->selectRaw('id, ' . (S::col('branches', 'name') ?? 'id') . ' as name')->orderBy('name')->get()
-                : collect(),
+            'regions' => $regions,
+            'areas' => $areas,
+            'branches' => $branches,
         ]);
     }
 
@@ -426,10 +588,74 @@ class ReportController extends Controller
         return $q;
     }
 
+    /**
+     * Build the set of branches matching the selected Region → Area → Branch.
+     * The relationship is discovered from the actual schema so this works
+     * whether region_id lives directly on branches or through areas.
+     */
+    private function branchScopeQuery(array $f)
+    {
+        $table = S::table('branches');
+
+        if (!$table) {
+            return null;
+        }
+
+        $branchArea = Schema::hasColumn($table, 'area_id') ? 'area_id' : null;
+        $branchRegion = Schema::hasColumn($table, 'region_id') ? 'region_id' : null;
+        $areaTable = S::table('areas');
+        $areaRegion = $areaTable && Schema::hasColumn($areaTable, 'region_id') ? 'region_id' : null;
+
+        $query = DB::table($table . ' as scope_b')->select('scope_b.id');
+
+        if (!empty($f['branch_id'])) {
+            $query->where('scope_b.id', $f['branch_id']);
+        }
+
+        if (!empty($f['area_id'])) {
+            if ($branchArea) {
+                $query->where('scope_b.' . $branchArea, $f['area_id']);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        if (!empty($f['region_id'])) {
+            if ($branchRegion) {
+                $query->where('scope_b.' . $branchRegion, $f['region_id']);
+            } elseif ($branchArea && $areaTable && $areaRegion) {
+                $query->whereIn('scope_b.' . $branchArea, function ($areas) use ($areaTable, $areaRegion, $f) {
+                    $areas->select('scope_a.id')->from($areaTable . ' as scope_a')
+                        ->where('scope_a.' . $areaRegion, $f['region_id']);
+                });
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        return $query;
+    }
+
+    private function hasBranchScope(array $f): bool
+    {
+        return !empty($f['region_id']) || !empty($f['area_id']) || !empty($f['branch_id']);
+    }
+
     private function applyBranch($q, array $f): void
     {
-        if (!empty($f['branch_id']) && ($ref = $this->branchRef())) {
-            $q->where($ref, $f['branch_id']);
+        if (!$this->hasBranchScope($f)) {
+            return;
+        }
+
+        $ref = $this->branchRef();
+        $scope = $this->branchScopeQuery($f);
+
+        if ($ref && $scope) {
+            $q->whereIn($ref, $scope);
+        } else {
+            // Fail closed: never return an unfiltered report when a requested
+            // organisational scope cannot be resolved.
+            $q->whereRaw('1 = 0');
         }
     }
 
@@ -1397,8 +1623,13 @@ class ReportController extends Controller
             $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', "c.$branchCol");
         }
 
-        if (!empty($f['branch_id']) && $branchCol) {
-            $q->where("c.$branchCol", $f['branch_id']);
+        if ($this->hasBranchScope($f)) {
+            $scope = $this->branchScopeQuery($f);
+            if ($branchCol && $scope) {
+                $q->whereIn("c.$branchCol", $scope);
+            } else {
+                $q->whereRaw('1 = 0');
+            }
         }
 
         $created = S::col('customers', 'created_at');
@@ -1559,8 +1790,13 @@ class ReportController extends Controller
             $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', "c.$branchCol");
         }
 
-        if (!empty($f['branch_id']) && $joinC && $branchCol) {
-            $q->where("c.$branchCol", $f['branch_id']);
+        if ($this->hasBranchScope($f)) {
+            $scope = $this->branchScopeQuery($f);
+            if ($joinC && $branchCol && $scope) {
+                $q->whereIn("c.$branchCol", $scope);
+            } else {
+                $q->whereRaw('1 = 0');
+            }
         }
 
         $created = S::col('applications', 'created_at');
@@ -1637,8 +1873,13 @@ class ReportController extends Controller
             $q->leftJoin(S::table('branches') . ' as b', 'b.id', '=', "c.$branchCol");
         }
 
-        if (!empty($f['branch_id']) && $joinC && $branchCol) {
-            $q->where("c.$branchCol", $f['branch_id']);
+        if ($this->hasBranchScope($f)) {
+            $scope = $this->branchScopeQuery($f);
+            if ($joinC && $branchCol && $scope) {
+                $q->whereIn("c.$branchCol", $scope);
+            } else {
+                $q->whereRaw('1 = 0');
+            }
         }
 
         $statusCol = S::col('savings', 'status');

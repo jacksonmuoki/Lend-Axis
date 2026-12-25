@@ -1,9 +1,75 @@
 
-@extends('layouts.app')
+@extends(request()->boolean('standalone') ? 'layouts.report-standalone' : 'layouts.app')
 
 @section('title', 'Reports')
 
 @section('content')
+
+@php
+    $standalone = request()->boolean('standalone');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Organisation details
+    |--------------------------------------------------------------------------
+    */
+
+    $organisationRecord = $organisation
+        ?? $organization
+        ?? $company
+        ?? null;
+
+    $printOrganisationName = $companyName
+        ?? data_get($organisationRecord, 'name')
+        ?? config('app.name', 'Lend-Axis');
+
+    $printOrganisationAddress = $companyAddress
+        ?? data_get($organisationRecord, 'address');
+
+    $printOrganisationPhone = $companyPhone
+        ?? data_get($organisationRecord, 'phone');
+
+    $printOrganisationEmail = $companyEmail
+        ?? data_get($organisationRecord, 'email');
+
+    $printOrganisationWebsite = $companyWebsite
+        ?? data_get($organisationRecord, 'website');
+
+    $printOrganisationLogo = $companyLogo
+        ?? data_get($organisationRecord, 'logo');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Report details
+    |--------------------------------------------------------------------------
+    */
+
+    $currentReportTitle = $reportTitle
+        ?? (is_string($selectedReport ?? null)
+            ? data_get($reportsMeta ?? [], $selectedReport . '.title')
+            : data_get($selectedReport ?? null, 'title'))
+        ?? 'Report';
+
+    $printGeneratedAt = now()->format('d M Y, h:i:s A');
+
+    $reportFrom = $filters['from'] ?? null;
+    $reportTo = $filters['to'] ?? null;
+
+    if ($reportFrom && $reportTo) {
+        $printReportPeriod = $reportFrom . ' to ' . $reportTo;
+    } elseif ($reportFrom) {
+        $printReportPeriod = 'From ' . $reportFrom;
+    } elseif ($reportTo) {
+        $printReportPeriod = 'Up to ' . $reportTo;
+    } else {
+        $printReportPeriod = $periodLabel
+            ?? ucwords(str_replace('_', ' ', $filters['period'] ?? 'All time'));
+    }
+
+    $recordCount = isset($rows) && method_exists($rows, 'total')
+        ? $rows->total()
+        : (isset($rows) ? count($rows) : 0);
+@endphp
 
 <style>
     /* =========================================================
@@ -15,17 +81,18 @@
         --rp-primary: #1e3a8a;
         --rp-primary-hover: #172f70;
         --rp-text: #243653;
-        --rp-muted: #526987;
+        --rp-muted: #64748b;
         --rp-border: #d6dfed;
         --rp-header: #e4eaf6;
         --rp-surface: #ffffff;
-        --rp-soft: #f5f7fb;
-        --rp-hover: #edf3fc;
+        --rp-soft: #f3f6fc;
+        --rp-hover: #dce7f8;
         --rp-danger: #b91c1c;
 
         color: var(--rp-text);
-        padding: 16px;
+        padding: 12px;
         min-width: 0;
+        width: 100%;
     }
 
     .report-page *,
@@ -34,48 +101,24 @@
         box-sizing: border-box;
     }
 
-    .report-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 14px;
-        margin-bottom: 15px;
-        min-width: 0;
-    }
-
-    .report-head h1 {
-        font-size: 20px;
-        line-height: 1.3;
-        font-weight: 800;
-        color: var(--rp-text);
-        margin: 0;
-    }
-
-    .report-sub {
-        font-size: 11px;
-        color: var(--rp-muted);
-        margin-top: 4px;
-        line-height: 1.5;
-    }
+    /* =========================================================
+       PANELS AND FILTERS
+    ========================================================= */
 
     .report-panel {
         background: var(--rp-surface);
         border: 1px solid var(--rp-border);
         border-radius: 8px;
-        padding: 15px;
+        padding: 15px 18px;
         margin-bottom: 15px;
         min-width: 0;
         box-shadow: none;
     }
 
-    /* =========================================================
-       FILTER GRID
-    ========================================================= */
-
     .report-filters {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 13px;
+        gap: 12px;
         align-items: end;
     }
 
@@ -94,18 +137,17 @@
     .report-filters input {
         display: block;
         width: 100%;
-        height: 40px;
+        height: 38px;
         min-width: 0;
         border: 1px solid var(--rp-border);
-        border-radius: 7px;
-        padding: 8px 10px;
+        border-radius: 8px;
+        padding: 0 12px;
         font-size: 12px;
         font-weight: 500;
         color: var(--rp-text);
         background: var(--rp-surface);
         outline: none;
         box-shadow: none;
-        transition: border-color .15s ease, background .15s ease;
     }
 
     .report-filters input:focus {
@@ -119,7 +161,7 @@
     }
 
     /* =========================================================
-       LEND-AXIS CUSTOM DROPDOWNS
+       CUSTOM DROPDOWNS
     ========================================================= */
 
     .report-page .rp-select {
@@ -142,7 +184,7 @@
         height: 40px;
         padding: 0 11px;
         border: 1px solid var(--rp-border);
-        border-radius: 7px;
+        border-radius: 8px;
         background: var(--rp-surface);
         color: var(--rp-text);
         font-size: 12px;
@@ -151,7 +193,6 @@
         cursor: pointer;
         outline: none;
         box-shadow: none;
-        transition: border-color .15s ease, background .15s ease;
     }
 
     .report-page .rp-select-trigger:hover {
@@ -199,7 +240,7 @@
         overflow-x: hidden;
         padding: 4px;
         border: 1px solid var(--rp-border);
-        border-radius: 7px;
+        border-radius: 8px;
         background: var(--rp-surface);
         box-shadow: none;
     }
@@ -224,8 +265,6 @@
         font-weight: 550;
         text-align: left;
         cursor: pointer;
-        outline: none;
-        box-shadow: none;
     }
 
     .report-page .rp-select-option:hover,
@@ -262,7 +301,7 @@
     }
 
     /* =========================================================
-       ACTIONS
+       BUTTONS
     ========================================================= */
 
     .report-actions {
@@ -297,7 +336,7 @@
         gap: 6px;
         min-height: 36px;
         border: 1px solid var(--rp-border);
-        border-radius: 7px;
+        border-radius: 8px;
         padding: 7px 12px;
         font-size: 11px;
         font-weight: 750;
@@ -329,17 +368,194 @@
         color: #fff;
     }
 
-    .report-title {
-        font-size: 15px;
-        line-height: 1.4;
-        font-weight: 800;
+    /* =========================================================
+       COMBINED REPORT HEADER
+       Organisation + report details + actions in one row
+    ========================================================= */
+
+    .report-combined-panel {
+        padding: 0;
+        overflow: visible;
+        margin-bottom: 15px;
+    }
+
+    .report-combined-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 1.4fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 112px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rp-border);
+        background: var(--rp-surface);
+        border-radius: 8px 8px 0 0;
+    }
+
+    .report-organisation {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .organisation-logo {
+        display: block;
+        flex-shrink: 0;
+        max-width: 70px;
+        max-height: 58px;
+        object-fit: contain;
+    }
+
+    .organisation-information {
+        min-width: 0;
+    }
+
+    .organisation-name {
+        margin: 0 0 3px;
         color: var(--rp-text);
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .organisation-contact {
+        color: var(--rp-muted);
+        font-size: 9px;
+        font-weight: 500;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+    }
+
+    .organisation-contact div {
         margin: 0;
+    }
+
+    .report-centre {
+        min-width: 0;
+        text-align: center;
+        align-self: center;
+    }
+
+    .report-centre-title {
+        margin: 0;
+        color: var(--rp-text);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .organisation-name {
+    margin: 0;
+        color: var(--rp-text);
+        font-size: 15px;
+        font-weight: 800;
+        line-height: 1.4;
+
+    }
+
+    .report-centre-organisation {
+        margin-top: 2px;
+        color: var(--rp-muted);
+        font-size: 10px;
+        font-weight: 500;
+    }
+
+    .report-centre-meta {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        margin-top: 5px;
+        color: var(--rp-muted);
+        font-size: 9px;
+        line-height: 1.4;
+    }
+
+    .report-centre-meta strong {
+        color: var(--rp-text);
+        font-weight: 700;
+    }
+
+    .report-header-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .report-action-dropdown {
+        position: relative;
+    }
+
+    .report-action-toggle {
+        min-width: 112px;
+    }
+
+    .report-action-toggle .action-chevron {
+        display: inline-flex;
+        transition: transform .15s ease;
+    }
+
+    .report-action-dropdown.open .action-chevron {
+        transform: rotate(180deg);
+    }
+
+    .report-action-menu {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 10060;
+        min-width: 155px;
+        padding: 5px;
+        border: 1px solid var(--rp-border);
+        border-radius: 8px;
+        background: var(--rp-surface);
+    }
+
+    .report-action-dropdown.open .report-action-menu {
+        display: block;
+    }
+
+    .report-action-menu a,
+    .report-action-menu button {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 34px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--rp-text);
+        font-size: 11px;
+        font-weight: 650;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .report-action-menu a:hover,
+    .report-action-menu button:hover {
+        background: var(--rp-soft);
+        color: var(--rp-primary);
+    }
+
+    .report-action-menu .action-divider {
+        height: 1px;
+        margin: 4px 2px;
+        background: var(--rp-border);
     }
 
     /* =========================================================
        REPORT TABLE
     ========================================================= */
+
+    .report-results-content {
+        padding: 0 15px 14px;
+    }
 
     .report-table-wrap {
         width: 100%;
@@ -363,25 +579,25 @@
         font-weight: 800;
         text-align: left;
         border: 1px solid #cbd7e8;
-        padding: 10px 9px;
+        padding: 10px 12px;
         position: sticky;
         top: 0;
         z-index: 1;
     }
 
     .report-table td {
-        border: 1px solid #e1e7f0;
-        padding: 8px 9px;
+        border: 1px solid #d6dfed;
+        padding: 8px 12px;
         vertical-align: middle;
         color: var(--rp-text);
     }
 
     .report-table tbody tr:nth-child(even) {
-        background: #f7f9fd;
+        background: #eaf0fa;
     }
 
     .report-table tbody tr:hover {
-        background: #edf3fc;
+        background: #dce7f8;
     }
 
     .report-empty {
@@ -392,7 +608,7 @@
     }
 
     /* =========================================================
-       NOTICES
+       NOTICES AND PAGINATION
     ========================================================= */
 
     .report-notice {
@@ -400,16 +616,35 @@
         background: #fff8e6;
         border: 1px solid #f0d58a;
         border-left: 3px solid #d69e19;
-        border-radius: 6px;
+        border-radius: 8px;
         color: #765500;
         font-size: 11px;
-        margin-bottom: 10px;
+        margin: 12px 0;
         line-height: 1.5;
     }
 
+    .report-pagination {
+        margin-top: 13px;
+    }
+
     /* =========================================================
-       REPORT QUICK LINKS
+       REPORT SHORTCUTS
     ========================================================= */
+
+    .report-title {
+        font-size: 15px;
+        line-height: 1.4;
+        font-weight: 800;
+        color: var(--rp-text);
+        margin: 0;
+    }
+
+    .report-sub {
+        font-size: 11px;
+        color: var(--rp-muted);
+        margin-top: 4px;
+        line-height: 1.5;
+    }
 
     .report-quick {
         display: grid;
@@ -425,7 +660,7 @@
         min-width: 0;
         min-height: 70px;
         border: 1px solid var(--rp-border);
-        border-radius: 7px;
+        border-radius: 8px;
         padding: 12px;
         text-decoration: none;
         color: var(--rp-text);
@@ -437,6 +672,14 @@
     .report-quick a:hover {
         border-color: #7895c5;
         background: #f5f8fe;
+    }
+
+    .report-quick a:focus-visible,
+    .report-btn:focus-visible,
+    .report-page .rp-select-trigger:focus-visible,
+    .report-page .rp-select-option:focus-visible {
+        outline: 2px solid #1e3a8a;
+        outline-offset: 2px;
     }
 
     .report-quick strong {
@@ -464,10 +707,6 @@
         border-bottom: 1px solid var(--rp-border);
     }
 
-    .report-pagination {
-        margin-top: 13px;
-    }
-
     /* =========================================================
        DARK MODE
     ========================================================= */
@@ -483,10 +722,13 @@
         color: var(--rp-text);
     }
 
-    .dark .report-head h1,
-    .dark .report-title,
     .dark .report-filters label,
-    .dark .report-category-title {
+    .dark .report-title,
+    .dark .report-category-title,
+    .dark .report-centre-title,
+    .organisation-name,
+    .dark .report-centre-meta strong,
+    .dark .organisation-name {
         color: var(--rp-text);
     }
 
@@ -506,22 +748,12 @@
         border-color: #42536b;
     }
 
-    .dark .report-page .rp-select-trigger:hover {
-        border-color: #647b9a;
-    }
-
-    .dark .report-page .rp-select-trigger:focus,
-    .dark .report-page .rp-select.open .rp-select-trigger {
-        border-color: #60a5fa;
-    }
-
     .dark .report-page .rp-select-menu {
         background: #172337;
         border-color: #42536b;
     }
 
     .dark .report-page .rp-select-option {
-        background: transparent;
         color: #e2e8f0;
     }
 
@@ -558,8 +790,20 @@
         color: #fff;
     }
 
-    .dark .report-btn.primary:hover {
-        background: #1d4ed8;
+    .dark .report-action-menu {
+        background: #172337;
+        border-color: #42536b;
+    }
+
+    .dark .report-action-menu a,
+    .dark .report-action-menu button {
+        color: #e2e8f0;
+    }
+
+    .dark .report-action-menu a:hover,
+    .dark .report-action-menu button:hover {
+        background: #24364e;
+        color: #bfdbfe;
     }
 
     .dark .report-table-wrap {
@@ -579,11 +823,11 @@
     }
 
     .dark .report-table tbody tr:nth-child(even) {
-        background: #1b2a40;
+        background: #202f49;
     }
 
     .dark .report-table tbody tr:hover {
-        background: #293c57;
+        background: #2a4063;
     }
 
     .dark .report-quick a {
@@ -615,6 +859,10 @@
         .report-filters {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
+
+        .report-combined-header {
+            grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) minmax(0, 1fr);
+        }
     }
 
     @media (max-width: 700px) {
@@ -631,12 +879,31 @@
             gap: 11px;
         }
 
-        .report-head {
-            align-items: flex-start;
+        .report-combined-panel {
+            padding: 0;
         }
 
-        .report-head h1 {
-            font-size: 18px;
+        .report-combined-header {
+            grid-template-columns: 1fr;
+            gap: 12px;
+            padding: 13px;
+        }
+
+        .report-organisation {
+            justify-content: center;
+            text-align: left;
+        }
+
+        .report-centre {
+            grid-row: 1;
+        }
+
+        .report-header-actions {
+            justify-content: center;
+        }
+
+        .report-results-content {
+            padding: 0 10px 12px;
         }
 
         .report-quick {
@@ -667,15 +934,6 @@
             grid-template-columns: minmax(0, 1fr);
         }
 
-        .report-head {
-            gap: 8px;
-        }
-
-        .report-head .report-btn {
-            padding: 7px 9px;
-            font-size: 10px;
-        }
-
         .report-quick {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 7px;
@@ -694,19 +952,20 @@
             font-size: 9px;
             line-height: 1.4;
         }
-
-        .report-actions {
-            gap: 6px;
-        }
-
-        .report-btn {
-            padding: 7px 10px;
-        }
     }
 
     /* =========================================================
-       PRINT
+       STANDALONE AND PRINT
     ========================================================= */
+
+    .report-page.standalone {
+        padding: 0;
+        width: 100%;
+    }
+
+    .report-page.standalone .report-combined-panel {
+        margin-bottom: 0;
+    }
 
     @media print {
         @page {
@@ -719,27 +978,46 @@
         }
 
         .report-page {
-            padding: 0;
+            padding: 0 !important;
             color: #111827 !important;
         }
 
         .no-print,
         .report-filters,
-        .report-head .report-btn {
+        .report-action-dropdown {
             display: none !important;
         }
 
-        .report-panel {
-            border: 0;
-            padding: 0;
-            box-shadow: none;
+        .report-combined-panel {
+            border: 0 !important;
+            border-radius: 0 !important;
             background: #fff !important;
         }
 
-        .report-head h1,
-        .report-title,
-        .report-sub {
+        .report-combined-header {
+            min-height: 85px;
+            padding: 5px 0 10px;
+            border: 0 !important;
+            border-bottom: 1px solid #aaa !important;
+            border-radius: 0 !important;
+            background: #fff !important;
+        }
+
+        .report-centre-title,
+        .organisation-name,
+        .organisation-name,
+        .report-centre-meta strong {
             color: #111827 !important;
+        }
+
+        .organisation-contact,
+        .report-centre-organisation,
+        .report-centre-meta {
+            color: #444 !important;
+        }
+
+        .report-results-content {
+            padding: 10px 0 0;
         }
 
         .report-table-wrap {
@@ -770,299 +1048,449 @@
         .report-table tbody tr:nth-child(even) {
             background: #f8fafc !important;
         }
+
+        table {
+            page-break-inside: auto;
+        }
+
+        tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        tfoot {
+            display: table-footer-group;
+        }
     }
 </style>
 
-<div class="report-page">
+<div class="report-page {{ $standalone ? 'standalone' : '' }}">
 
-    {{-- Report filters --}}
-    <form method="GET"
-          action="{{ route('reports.browser') }}"
-          class="report-panel no-print">
+    {{-- =====================================================
+         REPORT BUILDER
+    ====================================================== --}}
 
-        <div class="report-filters">
+    @unless($standalone)
 
-            <div class="report-field">
-                <label for="major">Report Category</label>
-                <select id="major" name="major">
-                    <option value="">All categories</option>
+        <form method="GET"
+              action="{{ route('reports.browser') }}"
+              target="_blank"
+              rel="noopener"
+              class="report-panel no-print">
 
-                    @foreach(array_keys($tree) as $category)
-                        <option value="{{ $category }}"
-                            @selected(($filters['major'] ?? '') === $category)>
-                            {{ $category }}
-                        </option>
-                    @endforeach
-                </select>
+            <input type="hidden" name="standalone" value="1">
+
+            <div class="report-filters">
+
+                <div class="report-field">
+                    <label for="major">Report Category</label>
+                    <select id="major" name="major">
+                        <option value="">All categories</option>
+
+                        @foreach(array_keys($tree) as $category)
+                            <option value="{{ $category }}"
+                                @selected(($filters['major'] ?? '') === $category)>
+                                {{ $category }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-field">
+                    <label for="report">Report</label>
+                    <select id="report" name="report">
+                        <option value="">Select report</option>
+
+                        @foreach($reportsMeta as $key => $meta)
+                            <option value="{{ $key }}"
+                                    data-major="{{ $meta['major'] }}"
+                                    @selected($selectedReport === $key)>
+                                {{ $meta['title'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-field">
+                    <label for="period">Period</label>
+                    <select id="period" name="period">
+                        @foreach($periods as $period)
+                            <option value="{{ $period }}"
+                                @selected(($filters['period'] ?? 'month') === $period)>
+                                {{ ucwords(str_replace('_', ' ', $period)) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-field">
+                    <label for="q">Search</label>
+                    <input id="q"
+                           name="q"
+                           value="{{ $filters['q'] ?? '' }}"
+                           placeholder="Loan, customer, receipt, phone...">
+                </div>
+
+                <div class="report-field {{ ($filters['period'] ?? 'month') !== 'custom' ? 'custom-date-hidden' : '' }}"
+                     id="from-filter">
+                    <label for="from">From</label>
+                    <input type="date"
+                           id="from"
+                           name="from"
+                           value="{{ $filters['from'] ?? '' }}">
+                </div>
+
+                <div class="report-field {{ ($filters['period'] ?? 'month') !== 'custom' ? 'custom-date-hidden' : '' }}"
+                     id="to-filter">
+                    <label for="to">To</label>
+                    <input type="date"
+                           id="to"
+                           name="to"
+                           value="{{ $filters['to'] ?? '' }}">
+                </div>
+
+                <div class="report-field">
+                    <label for="region_id">Region</label>
+                    <select id="region_id" name="region_id">
+                        <option value="">All regions</option>
+
+                        @foreach($regions as $region)
+                            <option value="{{ $region->id }}"
+                                @selected((string)($filters['region_id'] ?? '') === (string)$region->id)>
+                                {{ $region->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-field">
+                    <label for="area_id">Area</label>
+                    <select id="area_id" name="area_id">
+                        <option value="">All areas</option>
+
+                        @foreach($areas as $area)
+                            <option value="{{ $area->id }}"
+                                    data-region="{{ $area->region_id }}"
+                                    @selected((string)($filters['area_id'] ?? '') === (string)$area->id)>
+                                {{ $area->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-field">
+                    <label for="branch_id">Branch</label>
+                    <select id="branch_id" name="branch_id">
+                        <option value="">All branches</option>
+
+                        @foreach($branches as $branch)
+                            <option value="{{ $branch->id }}"
+                                    data-area="{{ $branch->area_id }}"
+                                    @selected((string)($filters['branch_id'] ?? '') === (string)$branch->id)>
+                                {{ $branch->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-field">
+                    <label for="status">Status</label>
+                    <select id="status" name="status">
+                        <option value="">All statuses</option>
+
+                        @foreach($statusMap as $status)
+                            <option value="{{ $status }}"
+                                @selected(($filters['status'] ?? '') === $status)>
+                                {{ ucwords(str_replace('_', ' ', $status)) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="report-actions report-filter-actions">
+                    <a class="report-btn"
+                       href="{{ route('reports.browser') }}">
+                        Reset
+                    </a>
+
+                    <button class="report-btn primary" type="submit">
+                        Run Report
+                    </button>
+                </div>
+
+            </div>
+        </form>
+
+        {{-- REPORT SHORTCUTS --}}
+
+        @if(!$selectedReport)
+
+            <div class="report-panel">
+
+                <h2 class="report-title">Choose a report</h2>
+
+                <div class="report-sub">
+                    Select a report above or open one of the available reports below.
+                </div>
+
+                @foreach($tree as $category => $items)
+
+                    <h3 class="report-category-title">
+                        {{ $category }}
+                    </h3>
+
+                    <div class="report-quick">
+
+                        @foreach($items as $item)
+
+                            <a target="_blank"
+                               rel="noopener"
+                               href="{{ route('reports.browser', array_merge(
+                                   request()->only([
+                                       'period',
+                                       'from',
+                                       'to',
+                                       'region_id',
+                                       'area_id',
+                                       'branch_id',
+                                       'q',
+                                       'status'
+                                   ]),
+                                   [
+                                       'report' => $item['key'],
+                                       'major' => $category,
+                                       'standalone' => 1
+                                   ]
+                               )) }}">
+
+                                <strong>{{ $item['title'] }}</strong>
+                                <small>{{ $item['description'] }}</small>
+
+                            </a>
+
+                        @endforeach
+
+                    </div>
+
+                @endforeach
+
             </div>
 
-            <div class="report-field">
-                <label for="report">Report</label>
-                <select id="report" name="report">
-                    <option value="">Select report</option>
+        @endif
 
-                    @foreach($reportsMeta as $key => $meta)
-                        <option value="{{ $key }}"
-                                data-major="{{ $meta['major'] }}"
-                                @selected($selectedReport === $key)>
-                            {{ $meta['title'] }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+    @endunless
 
-            <div class="report-field">
-                <label for="period">Period</label>
-                <select id="period" name="period">
-                    @foreach($periods as $period)
-                        <option value="{{ $period }}"
-                            @selected(($filters['period'] ?? 'month') === $period)>
-                            {{ ucwords(str_replace('_', ' ', $period)) }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+    {{-- =====================================================
+         COMBINED REPORT HEADER AND TABLE
+         All report output is inside this single panel.
+    ====================================================== --}}
 
-            <div class="report-field">
-                <label for="q">Search</label>
-                <input id="q"
-                       name="q"
-                       value="{{ $filters['q'] ?? '' }}"
-                       placeholder="Loan, customer, receipt, phone...">
-            </div>
-
-            {{-- Custom date fields --}}
-            <div class="report-field {{ ($filters['period'] ?? 'month') !== 'custom' ? 'custom-date-hidden' : '' }}"
-                 id="from-filter">
-                <label for="from">From</label>
-                <input type="date"
-                       id="from"
-                       name="from"
-                       value="{{ $filters['from'] ?? '' }}">
-            </div>
-
-            <div class="report-field {{ ($filters['period'] ?? 'month') !== 'custom' ? 'custom-date-hidden' : '' }}"
-                 id="to-filter">
-                <label for="to">To</label>
-                <input type="date"
-                       id="to"
-                       name="to"
-                       value="{{ $filters['to'] ?? '' }}">
-            </div>
-
-            <div class="report-field">
-                <label for="region_id">Region</label>
-                <select id="region_id" name="region_id">
-                    <option value="">All regions</option>
-
-                    @foreach($regions as $region)
-                        <option value="{{ $region->id }}"
-                            @selected((string)($filters['region_id'] ?? '') === (string)$region->id)>
-                            {{ $region->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="report-field">
-                <label for="area_id">Area</label>
-                <select id="area_id" name="area_id">
-                    <option value="">All areas</option>
-
-                    @foreach($areas as $area)
-                        <option value="{{ $area->id }}"
-                                data-region="{{ $area->region_id }}"
-                                @selected((string)($filters['area_id'] ?? '') === (string)$area->id)>
-                            {{ $area->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="report-field">
-                <label for="branch_id">Branch</label>
-                <select id="branch_id" name="branch_id">
-                    <option value="">All branches</option>
-
-                    @foreach($branches as $branch)
-                        <option value="{{ $branch->id }}"
-                                data-area="{{ $branch->area_id }}"
-                                @selected((string)($filters['branch_id'] ?? '') === (string)$branch->id)>
-                            {{ $branch->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="report-field">
-                <label for="status">Status</label>
-                <select id="status" name="status">
-                    <option value="">All statuses</option>
-
-                    @foreach($statusMap as $status)
-                        <option value="{{ $status }}"
-                            @selected(($filters['status'] ?? '') === $status)>
-                            {{ ucwords(str_replace('_', ' ', $status)) }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Actions --}}
-            <div class="report-actions report-filter-actions">
-                <a class="report-btn"
-                   href="{{ route('reports.browser') }}">
-                    Reset
-                </a>
-
-                <button class="report-btn primary" type="submit">
-                    Run Report
-                </button>
-            </div>
-
-        </div>
-    </form>
-
-    {{-- Selected report --}}
     @if($selectedReport && $rows)
 
-        <div class="report-panel">
+        <section class="report-panel report-combined-panel">
 
-            <div class="report-head">
-                <div>
-                    <h2 class="report-title">{{ $reportTitle }}</h2>
+            {{-- Single combined header --}}
+            <header class="report-combined-header">
 
-                    <div class="report-sub">
-                        Period: {{ $filters['from'] ?? 'Any' }}
-                        to {{ $filters['to'] ?? 'Any' }}
+                {{-- Organisation information --}}
+                <div class="report-organisation">
 
-                        &nbsp; | &nbsp;
+                    @if($printOrganisationLogo)
+                        <img
+                            src="{{ preg_match('/^(https?:\/\/|data:)/i', $printOrganisationLogo) ? $printOrganisationLogo : asset($printOrganisationLogo) }}"
+                            alt="{{ $printOrganisationName }} Logo"
+                            class="organisation-logo"
+                        >
+                    @endif
 
-                        Records: {{ number_format($rows->total()) }}
+                    <div class="organisation-information">
+                        <div class="organisation-contact">
+
+                            @if($printOrganisationAddress)
+                                <div>{{ $printOrganisationAddress }}</div>
+                            @endif
+
+                            @if($printOrganisationPhone)
+                                <div>Tel: {{ $printOrganisationPhone }}</div>
+                            @endif
+
+                            @if($printOrganisationEmail)
+                                <div>{{ $printOrganisationEmail }}</div>
+                            @endif
+
+                            @if($printOrganisationWebsite)
+                                <div>{{ $printOrganisationWebsite }}</div>
+                            @endif
+
+                        </div>
                     </div>
                 </div>
 
-                <div class="report-actions no-print">
-                    <a class="report-btn primary"
-                       href="{{ request()->fullUrlWithQuery(['export' => 1]) }}">
-                        Export CSV
-                    </a>
+                {{-- Centred report information --}}
+                <div class="report-centre">
+                    <h2 class="organisation-name"> {{ $printOrganisationName }}
+</h2>
 
-                    <button class="report-btn"
-                            type="button"
-                            onclick="window.print()">
-                        Print
-                    </button>
+                    <h2 class="report-centre-title">
+                        {{ $currentReportTitle }}
+                    </h2>
+
+                    
+
+                    <div class="report-centre-meta">
+
+                        <div>
+                            <strong>Period:</strong>
+                            {{ $printReportPeriod }}
+                        </div>
+
+
+                        <div>
+                            Generated on: {{ $printGeneratedAt }}
+                        </div>
+
+                    </div>
                 </div>
-            </div>
 
-            {{-- Notices --}}
-            @foreach($notices as $notice)
-                <div class="report-notice">
-                    {{ $notice }}
+                {{-- One toggle button for report actions --}}
+                <div class="report-header-actions no-print">
+
+                    <div class="report-action-dropdown">
+
+                        <button type="button"
+                                class="report-btn primary report-action-toggle"
+                                aria-haspopup="true"
+                                aria-expanded="false">
+
+                            Report Actions
+
+                            <svg class="action-chevron"
+                                 width="13"
+                                 height="13"
+                                 viewBox="0 0 20 20"
+                                 fill="none"
+                                 aria-hidden="true">
+                                <path d="M5 7.5L10 12.5L15 7.5"
+                                      stroke="currentColor"
+                                      stroke-width="1.8"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"/>
+                            </svg>
+
+                        </button>
+
+                        <div class="report-action-menu">
+
+                            <a href="{{ request()->fullUrlWithQuery(['export' => 1]) }}">
+                                Export CSV
+                            </a>
+
+                            <div class="action-divider"></div>
+
+                            <button type="button"
+                                    class="report-print-action">
+                                Print Report
+                            </button>
+
+                        </div>
+
+                    </div>
+
                 </div>
-            @endforeach
 
-            {{-- Report table --}}
-            <div class="report-table-wrap">
-                <table class="report-table">
+            </header>
 
-                    <thead>
-                        <tr>
-                            <th>#</th>
+            {{-- Notices and table remain joined to the header --}}
+            <div class="report-results-content">
 
-                            @foreach($columns as $field => $label)
-                                <th>{{ $label }}</th>
-                            @endforeach
-                        </tr>
-                    </thead>
+                @foreach($notices as $notice)
+                    <div class="report-notice">
+                        {{ $notice }}
+                    </div>
+                @endforeach
 
-                    <tbody>
-                        @forelse($rows as $index => $row)
+                <div class="report-table-wrap">
 
+                    <table class="report-table">
+
+                        <thead>
                             <tr>
-                                <td>{{ $rows->firstItem() + $index }}</td>
+                                <th>#</th>
 
                                 @foreach($columns as $field => $label)
-
-                                    @php($value = data_get($row, $field))
-
-                                    <td>
-                                        @if(is_numeric($value) && preg_match('/amount|balance|principal|income|due|paid/i', $field))
-
-                                            {{ number_format((float)$value, 2) }}
-
-                                        @elseif(is_bool($value) || in_array($field, ['is_active'], true))
-
-                                            {{ $value ? 'Yes' : 'No' }}
-
-                                        @else
-
-                                            {{ $value ?? '—' }}
-
-                                        @endif
-                                    </td>
-
+                                    <th>{{ $label }}</th>
                                 @endforeach
                             </tr>
+                        </thead>
 
-                        @empty
+                        <tbody>
 
-                            <tr>
-                                <td colspan="{{ count($columns) + 1 }}"
-                                    class="report-empty">
-                                    No records found for the selected filters.
-                                </td>
-                            </tr>
+                            @forelse($rows as $index => $row)
 
-                        @endforelse
-                    </tbody>
+                                <tr>
+                                    <td>{{ $rows->firstItem() + $index }}</td>
 
-                </table>
-            </div>
+                                    @foreach($columns as $field => $label)
 
-            {{-- Pagination --}}
-            <div class="report-pagination no-print">
-                {{ $rows->links() }}
-            </div>
+                                        @php($value = data_get($row, $field))
 
-        </div>
+                                        <td>
+                                            @if(is_numeric($value) && preg_match('/amount|balance|principal|income|due|paid/i', $field))
 
-    @elseif(!$selectedReport)
+                                                {{ number_format((float)$value, 2) }}
 
-        {{-- Report selection --}}
-        <div class="report-panel">
+                                            @elseif(is_bool($value) || in_array($field, ['is_active'], true))
 
-            <h2 class="report-title">Choose a report</h2>
+                                                {{ $value ? 'Yes' : 'No' }}
 
-            <div class="report-sub">
-                Select a report above or open one of the available reports below.
-            </div>
+                                            @else
 
-            @foreach($tree as $category => $items)
+                                                {{ $value ?? '—' }}
 
-                <h3 class="report-category-title">
-                    {{ $category }}
-                </h3>
+                                            @endif
+                                        </td>
 
-                <div class="report-quick">
+                                    @endforeach
+                                </tr>
 
-                    @foreach($items as $item)
+                            @empty
 
-                        <a href="{{ route('reports.browser', ['report' => $item['key']]) }}">
+                                <tr>
+                                    <td colspan="{{ count($columns) + 1 }}"
+                                        class="report-empty">
+                                        No records found for the selected filters.
+                                    </td>
+                                </tr>
 
-                            <strong>{{ $item['title'] }}</strong>
+                            @endforelse
 
-                            <small>{{ $item['description'] }}</small>
+                        </tbody>
 
-                        </a>
-
-                    @endforeach
+                    </table>
 
                 </div>
 
-            @endforeach
+                <div class="report-pagination no-print">
+                    {{ $rows->appends(request()->query())->links() }}
+                </div>
 
+            </div>
+
+        </section>
+
+    @elseif($standalone)
+
+        <div class="report-panel">
+            <h2 class="report-title">Report unavailable</h2>
+
+            <div class="report-sub">
+                No report was selected or the requested report could not be loaded.
+                Close this tab and select a report from the Reports page.
+            </div>
         </div>
 
     @endif
@@ -1076,15 +1504,6 @@
     const page = document.querySelector('.report-page');
 
     if (!page) return;
-
-    /*
-    |--------------------------------------------------------------------------
-    | CUSTOM SELECT INITIALIZATION
-    |--------------------------------------------------------------------------
-    | Native select remains in the form for GET submission.
-    | A custom Lend-Axis dropdown is created beside it.
-    | Existing option values and data attributes are preserved.
-    */
 
     const selectWrappers = new Map();
 
@@ -1157,6 +1576,7 @@
 
         const arrow = document.createElement('span');
         arrow.className = 'rp-select-arrow';
+
         arrow.innerHTML = `
             <svg width="14" height="14" viewBox="0 0 20 20"
                  fill="none" aria-hidden="true">
@@ -1293,37 +1713,32 @@
 
     page.querySelectorAll('select').forEach(initializeDropdown);
 
-    /*
-    |--------------------------------------------------------------------------
-    | CLOSE DROPDOWNS WHEN CLICKING OUTSIDE
-    |--------------------------------------------------------------------------
-    */
-
     document.addEventListener('click', event => {
         if (!page.contains(event.target)) {
             closeAllDropdowns();
+            closeReportActions();
             return;
         }
 
         if (!event.target.closest('.rp-select')) {
             closeAllDropdowns();
         }
+
+        if (!event.target.closest('.report-action-dropdown')) {
+            closeReportActions();
+        }
     });
 
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
             closeAllDropdowns();
+            closeReportActions();
         }
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | OPTION VISIBILITY HELPERS
-    |--------------------------------------------------------------------------
-    | Apply option filtering to both the native select and custom menu.
-    */
-
     function filterOptions(select, predicate) {
+        if (!select) return;
+
         [...select.options].forEach((option, index) => {
             if (index === 0) return;
 
@@ -1333,11 +1748,7 @@
         refreshDropdown(select);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | REPORT CATEGORY -> REPORT
-    |--------------------------------------------------------------------------
-    */
+    /* REPORT CATEGORY -> REPORT */
 
     const major = document.getElementById('major');
     const report = document.getElementById('report');
@@ -1353,11 +1764,7 @@
         refreshDropdown(report);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | REGION -> AREA
-    |--------------------------------------------------------------------------
-    */
+    /* REGION -> AREA */
 
     const region = document.getElementById('region_id');
     const area = document.getElementById('area_id');
@@ -1378,11 +1785,7 @@
         refreshDropdown(area);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | AREA -> BRANCH
-    |--------------------------------------------------------------------------
-    */
+    /* AREA -> BRANCH */
 
     area?.addEventListener('change', () => {
         filterOptions(branch, option => {
@@ -1395,11 +1798,7 @@
         refreshDropdown(branch);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | PRESERVE SELECTED HIERARCHY ON PAGE LOAD
-    |--------------------------------------------------------------------------
-    */
+    /* PRESERVE SELECTED HIERARCHY ON PAGE LOAD */
 
     const selectedRegion = region?.value;
     const selectedArea = area?.value;
@@ -1416,11 +1815,7 @@
         });
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | CUSTOM DATE VISIBILITY
-    |--------------------------------------------------------------------------
-    */
+    /* CUSTOM DATE VISIBILITY */
 
     const period = document.getElementById('period');
 
@@ -1468,6 +1863,37 @@
     });
 
     updateCustomDateVisibility();
+
+    /* REPORT ACTIONS TOGGLE */
+
+    const actionDropdown = page.querySelector('.report-action-dropdown');
+    const actionToggle = page.querySelector('.report-action-toggle');
+    const printAction = page.querySelector('.report-print-action');
+
+    function closeReportActions() {
+        if (!actionDropdown || !actionToggle) return;
+
+        actionDropdown.classList.remove('open');
+        actionToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    actionToggle?.addEventListener('click', event => {
+        event.stopPropagation();
+
+        const isOpen = actionDropdown.classList.contains('open');
+
+        closeReportActions();
+
+        if (!isOpen) {
+            actionDropdown.classList.add('open');
+            actionToggle.setAttribute('aria-expanded', 'true');
+        }
+    });
+
+    printAction?.addEventListener('click', () => {
+        closeReportActions();
+        window.print();
+    });
 
 })();
 </script>

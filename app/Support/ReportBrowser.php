@@ -29,29 +29,120 @@ class ReportBrowser
     }
 
     private static function catalog(): array
-    {
-        return [
-            'active_loans' => ['Loans / Portfolio', 'Active Loans', 'Loans currently being serviced'],
-            'loan_register' => ['Loans / Portfolio', 'Loan Register', 'Complete loan register'],
-            'closed_loans' => ['Loans / Portfolio', 'Closed Loans', 'Fully settled loans'],
-            'loans_in_arrears' => ['Loans / Arrears and Risk', 'Loans in Arrears', 'Loans with overdue instalments'],
-            'npl' => ['Loans / Arrears and Risk', 'Non-Performing Loans', 'Loans with overdue instalments or arrears'],
-            'written_off' => ['Loans / Arrears and Risk', 'Written-Off Loans', 'Loans marked as written off'],
-            'maturing' => ['Loans / Arrears and Risk', 'Maturing Loans', 'Loans approaching maturity'],
-            'disbursements' => ['Loans / Disbursements', 'Disbursements', 'Loan disbursement transactions'],
-            'loans_due_today' => ['Loans / Dues and Collections', 'Loans Due Today', 'Instalments due today'],
-            'installment_dues' => ['Loans / Dues and Collections', 'Instalment Dues', 'Repayment schedule and due amounts'],
-            'loans_collected' => ['Loans / Dues and Collections', 'Loan Collections', 'Posted loan repayments'],
-            'income_report' => ['Loans / Dues and Collections', 'Interest Income', 'Interest allocated to repayments'],
-            'all_customers' => ['Customers / Clients', 'All Customers', 'Customer register'],
-            'new_customers' => ['Customers / Clients', 'New Customers', 'Customers registered in the selected period'],
-            'dormant_customers' => ['Customers / Clients', 'Dormant Customers', 'Customers without active loans'],
-            'pending_approval' => ['Applications / Loan Applications', 'Pending Approval', 'Applications awaiting a decision'],
-            'all_applications' => ['Applications / Loan Applications', 'All Applications', 'Complete loan application register'],
-            'savings_accounts' => ['Savings / Accounts', 'Savings Accounts', 'Customer savings account register'],
-            'all_users' => ['Administration / Users', 'All Users', 'Staff and system users'],
-        ];
-    }
+{
+    return [
+        // Portfolio
+        'active_loans' => [
+            'Portfolio',
+            'Active Loans',
+            'Loans currently being serviced',
+        ],
+        'loan_register' => [
+            'Portfolio',
+            'Loan Register',
+            'Complete loan register',
+        ],
+        'closed_loans' => [
+            'Portfolio',
+            'Closed Loans',
+            'Fully settled loans',
+        ],
+
+        // Arrears and risk
+        'loans_in_arrears' => [
+            'Arrears and risk',
+            'Loans in Arrears',
+            'Loans with overdue instalments',
+        ],
+        'npl' => [
+            'Arrears and risk',
+            'Non-Performing Loans',
+            'Loans with overdue instalments or arrears',
+        ],
+        'written_off' => [
+            'Arrears and risk',
+            'Written-Off Loans',
+            'Loans marked as written off',
+        ],
+        'maturing' => [
+            'Arrears and risk',
+            'Maturing Loans',
+            'Loans approaching maturity',
+        ],
+
+        // Disbursements
+        'disbursements' => [
+            'Disbursements',
+            'Disbursements',
+            'Loan disbursement transactions',
+        ],
+
+        // Dues and collections
+        'loans_due_today' => [
+            'Dues and collections',
+            'Loans Due Today',
+            'Instalments due today',
+        ],
+        'installment_dues' => [
+            'Dues and collections',
+            'Instalment Dues',
+            'Repayment schedule and due amounts',
+        ],
+        'loans_collected' => [
+            'Dues and collections',
+            'Loan Collections',
+            'Posted loan repayments',
+        ],
+        'income_report' => [
+            'Income',
+            'Interest Income',
+            'Interest allocated to repayments',
+        ],
+
+        // Clients
+        'all_customers' => [
+            'Clients',
+            'All Customers',
+            'Customer register',
+        ],
+        'new_customers' => [
+            'Clients',
+            'New Customers',
+            'Customers registered in the selected period',
+        ],
+        'dormant_customers' => [
+            'Clients',
+            'Dormant Customers',
+            'Customers without active loans',
+        ],
+
+        // Applications
+        'pending_approval' => [
+            'Clients',
+            'Pending Approval',
+            'Applications awaiting a decision',
+        ],
+        'all_applications' => [
+            'Clients',
+            'All Applications',
+            'Complete loan application register',
+        ],
+
+        // Savings
+        'savings_accounts' => [
+            'Savings',
+            'Savings Accounts',
+            'Customer savings account register',
+        ],
+
+        // Administration
+        'all_users' => [
+            'Administration',
+            'All Users',
+            'Staff and system users',
+        ],
+    ];
+}
 
     public static function reports(): array
     {
