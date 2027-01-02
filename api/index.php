@@ -1,4 +1,6 @@
 <?php
+require __DIR__ . '/../public/index.php';
+
 echo "PHP works<br>";
 
 register_shutdown_function(function () {

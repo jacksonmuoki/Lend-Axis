@@ -4,6 +4,16 @@
   "functions": {
     "api/index.php": { "runtime": "vercel-php@0.9.0" }
   },
+  "env": {
+    "LOG_CHANNEL": "stderr",
+    "SESSION_DRIVER": "cookie",
+    "VIEW_COMPILED_PATH": "/tmp",
+    "APP_SERVICES_CACHE": "/tmp/services.php",
+    "APP_PACKAGES_CACHE": "/tmp/packages.php",
+    "APP_CONFIG_CACHE": "/tmp/config.php",
+    "APP_ROUTES_CACHE": "/tmp/routes.php",
+    "APP_EVENTS_CACHE": "/tmp/events.php"
+  },
   "routes": [
     { "src": "/build/(.*)", "dest": "/build/$1" },
     { "src": "/(favicon.ico|robots.txt)", "dest": "/$1" },
