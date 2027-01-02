@@ -1,9 +1,15 @@
 <?php
-ini_set('display_errors', '1');
-error_reporting(E_ALL);
-
 echo "PHP works<br>";
 
-require __DIR__ . '/../public/index.php';
+register_shutdown_function(function () {
+    $e = error_get_last();
+    echo "<br>Status: " . http_response_code();
+    echo "<br>Error: " . ($e ? htmlspecialchars($e['message'] . ' in ' . $e['file'] . ':' . $e['line']) : 'none');
+});
 
-echo "<br>Laravel finished, status: " . http_response_code();
+try {
+    require __DIR__ . '/../public/index.php';
+    echo "<br>Laravel finished";
+} catch (\Throwable $t) {
+    echo "<br>Caught: " . htmlspecialchars($t->getMessage() . ' in ' . $t->getFile() . ':' . $t->getLine());
+}
